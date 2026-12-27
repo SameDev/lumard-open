@@ -503,24 +503,6 @@ pub async fn handoff(
     Ok((StatusCode::CREATED, Json(data)))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn request_bodies_use_the_camel_case_keys_the_clients_send() {
-        let answer: AnswerBody = serde_json::from_value(
-            json!({ "choice": "approve", "seen": "x", "confirmText": "aprovar" }),
-        )
-        .unwrap();
-        assert_eq!(answer.confirm_text.as_deref(), Some("aprovar"));
-        let review: ReviewBody =
-            serde_json::from_value(json!({ "decision": "accepted", "commitMessage": "feat: x" }))
-                .unwrap();
-        assert_eq!(review.commit_message.as_deref(), Some("feat: x"));
-    }
-}
-
 fn known_worktrees(state: &SharedState) -> Vec<String> {
     state
         .db
@@ -609,4 +591,22 @@ pub async fn discard_hunk(
         .await
         .map(|result| Json(json!({ "cleaned": result })))
         .map_err(|message| ApiError::bad_request("HUNK_REFUSED", &message))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn request_bodies_use_the_camel_case_keys_the_clients_send() {
+        let answer: AnswerBody = serde_json::from_value(
+            json!({ "choice": "approve", "seen": "x", "confirmText": "aprovar" }),
+        )
+        .unwrap();
+        assert_eq!(answer.confirm_text.as_deref(), Some("aprovar"));
+        let review: ReviewBody =
+            serde_json::from_value(json!({ "decision": "accepted", "commitMessage": "feat: x" }))
+                .unwrap();
+        assert_eq!(review.commit_message.as_deref(), Some("feat: x"));
+    }
 }

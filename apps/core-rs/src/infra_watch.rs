@@ -79,7 +79,7 @@ fn gigabytes(bytes: u64) -> f64 {
 fn disk_percent(source: &InfraSource) -> Option<(f64, u64, u64)> {
     let host = source.host.as_ref()?;
     let (used, total) = (host.disk_used_bytes?, host.disk_total_bytes?);
-    (total > 0).then(|| (used as f64 / total as f64 * 100.0, used, total))
+    (total > 0).then_some((used as f64 / total as f64 * 100.0, used, total))
 }
 
 /// Hours until the disk is full if the last samples keep their pace
