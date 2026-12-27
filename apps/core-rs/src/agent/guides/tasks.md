@@ -1,0 +1,1 @@
+`task.list`, `task.create` e `task.update` cuidam da lista pessoal local guardada no próprio Lumard; `task.create` e `task.update` ficam aguardando a confirmação do usuário. As ferramentas `clickup.*` tratam das tarefas que vivem no ClickUp. Se não ficar claro em qual das duas uma tarefa deve entrar, pergunte antes de preparar a ação.

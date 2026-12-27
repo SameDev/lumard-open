@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Lumard
+Comment=Abre o app do Lumard (e sobe o que estiver parado)
+Exec=systemctl --user start lumard-core.service lumard-desktop-dev.service
+Icon=utilities-terminal
+Terminal=false
+NoDisplay=false
+Categories=Utility;

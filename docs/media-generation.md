@@ -1,0 +1,19 @@
+# Modelos e geração de mídia
+
+O catálogo é consultado nas APIs configuradas; a lista do Gemini segue `nextPageToken`. Embeddings, moderação e transcrição ficam fora do catálogo. A finalidade exibida é uma estimativa pelo nome (mostrada no tooltip); nomes desconhecidos ficam como “Não informada”. Modelos especializados sem integração de conversa ficam desabilitados.
+
+No chat, modelo e modo ficam sempre visíveis acima do compositor. Uma escolha explícita de modelo não cai silenciosamente em outro modelo após falha. O modo Privado continua exclusivo do Ollama.
+
+Selecionar um modelo de imagem, TTS ou vídeo e enviar uma descrição já autoriza `media.generate`, sem uma segunda confirmação. A execução auditada roda em segundo plano, independente da conexão HTTP da tela. Também é possível pedir geração ao assistente usando um modelo de conversa: o grupo `media_generation` expõe `media.generate` e `media.get_result`. Não precisa ativar Controle local. A geração é `write`; chamadas propostas pelo agente ainda exigem GO, enquanto o envio direto com um modelo de mídia selecionado dispensa essa etapa. Tem auditoria normal e envia apenas o prompt preparado ao provedor. Pode gerar cobrança na conta configurada. Geração hospedada fica bloqueada em Privado.
+
+Implementações:
+
+- OpenAI: imagens (`/images/generations`), fala WAV (`/audio/speech`) e vídeo Sora (`/videos`, quatro segundos, 1280×720).
+- Gemini: imagem/voz via `generateContent`, Imagen via `predict`, Nano Banana e modelos Gemini 3.8 de mídia via Interactions; vídeo Omni via Interactions. Veo Preview encerrado é recusado com mensagem explícita.
+- OpenAI Codex e Pro usam Responses com `store: false`, preservando chamadas de ferramentas e raciocínio criptografado entre rodadas. Outros modelos de conversa continuam em Chat Completions. Responses retorna o texto completo antes de enviá-lo à voz; não transmite tokens incrementalmente.
+
+Arquivos e registros ficam em `<data_dir>/generated-media`. `GET /v1/media?sessionId=…` lista os registros e `GET /v1/media/:id/content` serve o arquivo com autenticação, sem chave na URL. O campo `sourceMessageId` liga a prévia, o skeleton e qualquer erro à solicitação original; a tela usa os IDs reais das mensagens, inclusive logo após o envio. A conversa mostra cada mídia abaixo da solicitação, com imagem em prévia, player de áudio/vídeo e opção de download. Enquanto a geração está pendente, um skeleton ocupa o lugar da prévia. Vídeos consultam o estado a cada 5 segundos pela ferramenta de leitura auditada, sem iniciar outra geração. O identificador remoto é salvo para consultas após reinício. Uma geração interrompida antes de receber esse identificador é marcada como falha no próximo início do Core, sem reenvio automático. O cliente limita a conexão a 20 segundos e a geração inteira a 4 minutos; falhas são persistidas. Logs registram o endpoint e, ao receber resposta, o status HTTP e o request ID, sem prompt nem chave.
+
+Limites atuais: geração a partir de texto (até 4 mil caracteres), um arquivo por pedido, até 100 MB; sem edição por referência, streaming de áudio em tempo real ou geração musical. Disponibilidade efetiva depende de permissões, saldo e limites da API. Assinaturas de ChatGPT/Gemini não substituem as chaves das respectivas APIs. Testes usam servidores locais simulados e arquivos temporários, sem chamadas pagas.
+
+Referências dos contratos implementados: [OpenAI Models](https://developers.openai.com/api/docs/models), [Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses), [OpenAI Images](https://developers.openai.com/api/docs/guides/image-generation), [Sora](https://developers.openai.com/api/docs/guides/video-generation), [Gemini Models](https://ai.google.dev/api/models), [Gemini Images](https://ai.google.dev/gemini-api/docs/image-generation), [Gemini TTS](https://ai.google.dev/gemini-api/docs/speech-generation), [Gemini Omni](https://ai.google.dev/gemini-api/docs/omni).

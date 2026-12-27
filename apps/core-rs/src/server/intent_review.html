@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lumard · Revisão de intents</title>
+<style>
+  :root {
+    --bg: #f5f4f0; --surface: #ffffff; --text: #1c1b19; --muted: #6b6860; --line: #dcd9d0;
+    --accent: #1f5fd1; --accent-text: #ffffff; --ok: #1d7a46; --bad: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121211; --surface: #1c1c1a; --text: #ecebe6; --muted: #9a978d; --line: #33322e;
+      --accent: #6b9cf2; --accent-text: #0d1424; --ok: #5fcf8f; --bad: #f2877f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 20px; }
+  h1 { font-size: 1.15rem; margin: 0; }
+  .counts { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+  .counts b { color: var(--text); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 8px; }
+  .text { font-size: 1.25rem; line-height: 1.4; margin: 0 0 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+  select { width: 100%; padding: 8px 10px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font: inherit; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  button.danger { color: var(--bad); }
+  kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-left: 6px; opacity: 0.8; }
+  .empty, .gate { text-align: center; padding: 32px 16px; }
+  .gate input { width: 100%; max-width: 360px; padding: 9px 10px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; margin: 12px 0; }
+  .error { color: var(--bad); margin-top: 12px; min-height: 1.5em; }
+  footer { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; color: var(--muted); font-size: 0.85rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Revisão de intents</h1>
+    <div class="counts" id="counts" aria-live="polite"></div>
+  </header>
+
+  <p class="hint"><b>agent</b> = precisa de uma ferramenta (bater ponto, listar reuniões, tocar, lançar um Claude, mexer em processo). <b>chat</b> = só conversa, opinião, texto colado ou pedir um prompt. Frase que depende do contexto anterior ("sim", "tenta de novo"): descarte.</p>
+
+  <section class="card gate" id="gate" hidden>
+    <p>Cole o token local do Lumard para continuar.</p>
+    <input id="tokenInput" type="password" autocomplete="off" placeholder="Token" aria-label="Token do Lumard">
+    <div><button class="primary" id="tokenSave">Entrar</button></div>
+    <p class="hint">Fica só neste navegador. Arquivo: <code>~/.local/share/lumard/auth.token</code></p>
+  </section>
+
+  <section class="card" id="review" hidden>
+    <div class="meta" id="meta"></div>
+    <p class="text" id="sampleText"></p>
+    <div class="fields">
+      <div>
+        <label for="label">Intent</label>
+        <select id="label"></select>
+        <div class="hint" id="labelHint"></div>
+      </div>
+      <div>
+        <label for="tier">Tier</label>
+        <select id="tier"></select>
+        <div class="hint" id="tierHint"></div>
+      </div>
+      <div>
+        <label for="sensitivity">Sensibilidade</label>
+        <select id="sensitivity"></select>
+        <div class="hint" id="sensitivityHint"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="approve">Aprovar<kbd>Enter</kbd></button>
+      <button class="danger" id="reject">Descartar<kbd>X</kbd></button>
+      <button id="skip">Pular<kbd>S</kbd></button>
+    </div>
+  </section>
+
+  <section class="card empty" id="empty" hidden>
+    <p id="emptyText">Nada pendente.</p>
+  </section>
+
+  <div class="error" id="error" role="alert"></div>
+
+  <footer id="footer" hidden>
+    <span>Descartar remove a frase do treino. Aprovar grava o rótulo exibido.</span>
+    <button id="export">Baixar aprovadas (.jsonl)</button>
+  </footer>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const storageKey = "lumard.token";
+  const queue = [];
+  let meta = { labels: [], tiers: [], sensitivities: [] };
+  let current = null;
+  let busy = false;
+
+  function readToken() {
+    try { return localStorage.getItem(storageKey) || ""; } catch { return ""; }
+  }
+  function saveToken(value) {
+    try { localStorage.setItem(storageKey, value); } catch { /* in-memory only */ }
+  }
+  let token = readToken();
+  const fragment = new URLSearchParams(location.hash.slice(1)).get("token");
+  if (fragment) {
+    token = fragment;
+    saveToken(token);
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+
+  function showError(message) { $("error").textContent = message || ""; }
+
+  async function api(path, options = {}) {
+    const response = await fetch(path, {
+      ...options,
+      headers: { authorization: "Bearer " + token, ...(options.body ? { "content-type": "application/json" } : {}) },
+    });
+    if (response.status === 401) { token = ""; saveToken(""); show("gate"); throw new Error("Token inválido."); }
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new Error((body && body.message) || "Falha na requisição (" + response.status + ").");
+    }
+    return response;
+  }
+
+  function show(name) {
+    for (const id of ["gate", "review", "empty"]) $(id).hidden = id !== name;
+    $("footer").hidden = name === "gate";
+  }
+
+  function fill(select, values, selected) {
+    select.replaceChildren(...values.map((value) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      option.selected = value === selected;
+      return option;
+    }));
+  }
+
+  function percent(value) { return value == null ? "" : "o modelo previu com " + Math.round(value * 100) + "%"; }
+
+  function render() {
+    current = queue[0] || null;
+    if (!current) { show("empty"); return; }
+    show("review");
+    $("meta").textContent = current.channel + " · " + new Date(current.createdAt).toLocaleString("pt-BR");
+    $("sampleText").textContent = current.text;
+    const labels = meta.labels.includes(current.predictedLabel) || !current.predictedLabel ? meta.labels : [current.predictedLabel, ...meta.labels];
+    fill($("label"), labels, current.predictedLabel);
+    fill($("tier"), meta.tiers, current.predictedTier);
+    fill($("sensitivity"), meta.sensitivities, current.predictedSensitivity);
+    $("labelHint").textContent = percent(current.predictedConfidence);
+    $("tierHint").textContent = percent(current.predictedTierConfidence);
+    $("sensitivityHint").textContent = current.publicProbability == null ? "" : "chance de ser pública: " + Math.round(current.publicProbability * 100) + "%";
+    $("approve").focus();
+  }
+
+  function renderCounts(counts) {
+    $("counts").innerHTML = "";
+    for (const [key, label] of [["pending", "pendentes"], ["approved", "aprovadas"], ["rejected", "descartadas"]]) {
+      const item = document.createElement("span");
+      const number = document.createElement("b");
+      number.textContent = counts[key];
+      item.append(number, " " + label + (key === "rejected" ? "" : "  "));
+      $("counts").append(item);
+    }
+  }
+
+  async function load() {
+    showError("");
+    const data = await (await api("/v1/intent-samples?limit=30")).json();
+    meta = { labels: data.labels, tiers: data.tiers, sensitivities: data.sensitivities };
+    queue.splice(0, queue.length, ...data.samples);
+    renderCounts(data.counts);
+    $("emptyText").textContent = data.counts.pending ? "Carregando…" : "Nada pendente. Tudo revisado.";
+    render();
+  }
+
+  async function send(action) {
+    if (!current || busy) return;
+    busy = true;
+    const done = current;
+    try {
+      await api("/v1/intent-samples/" + encodeURIComponent(done.id) + "/review", {
+        method: "POST",
+        body: JSON.stringify(action === "approve"
+          ? { action, label: $("label").value, tier: $("tier").value, sensitivity: $("sensitivity").value }
+          : { action }),
+      });
+      queue.shift();
+      if (queue.length) { render(); const data = await (await api("/v1/intent-samples?limit=1")).json(); renderCounts(data.counts); }
+      else await load();
+    } catch (error) {
+      showError(error.message);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function skip() {
+    if (queue.length < 2) return;
+    queue.push(queue.shift());
+    render();
+  }
+
+  $("approve").addEventListener("click", () => send("approve"));
+  $("reject").addEventListener("click", () => send("reject"));
+  $("skip").addEventListener("click", skip);
+  $("tokenSave").addEventListener("click", () => {
+    token = $("tokenInput").value.trim();
+    if (!token) return;
+    saveToken(token);
+    start();
+  });
+  $("tokenInput").addEventListener("keydown", (event) => { if (event.key === "Enter") $("tokenSave").click(); });
+  $("export").addEventListener("click", async () => {
+    try {
+      const blob = await (await api("/v1/intent-samples/export")).blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "intents-reviewed.jsonl";
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch (error) { showError(error.message); }
+  });
+  document.addEventListener("keydown", (event) => {
+    if ($("review").hidden || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target instanceof HTMLSelectElement) return;
+    const key = event.key.toLowerCase();
+    if (key === "x") { event.preventDefault(); send("reject"); }
+    else if (key === "s") { event.preventDefault(); skip(); }
+  });
+
+  async function start() {
+    if (!token) { show("gate"); $("tokenInput").focus(); return; }
+    try { await load(); } catch (error) { showError(error.message); }
+  }
+  start();
+})();
+</script>
+</body>
+</html>

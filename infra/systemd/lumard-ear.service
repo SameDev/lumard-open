@@ -1,0 +1,14 @@
+[Unit]
+Description=Lumard Ear (wake word "Lumard" + voz)
+After=lumard-core.service pipewire.service
+Wants=lumard-core.service
+
+[Service]
+Type=simple
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/apps/ear-rs/target/release/lumard-ear run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

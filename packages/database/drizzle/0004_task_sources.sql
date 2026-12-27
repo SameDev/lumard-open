@@ -1,0 +1,2 @@
+ALTER TABLE tasks ADD COLUMN source TEXT NOT NULL DEFAULT 'lumard';
+ALTER TABLE tasks ADD COLUMN external_id TEXT;

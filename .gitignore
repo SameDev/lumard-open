@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.turbo/
+.env
+*.db
+*.db-shm
+*.db-wal
+**/src-tauri/target/
+**/src-tauri/gen/schemas/
+apps/core-rs/target/
+apps/ear-rs/target/
+apps/cli/target/
+/graphify-out
+apps/brain-rs/target/
+__pycache__/

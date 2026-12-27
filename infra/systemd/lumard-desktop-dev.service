@@ -1,0 +1,15 @@
+[Unit]
+Description=Lumard Desktop (modo dev: Vite + tauri dev)
+After=lumard-core.service graphical-session.target
+Wants=lumard-core.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/infra/systemd/desktop-dev.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=graphical-session.target

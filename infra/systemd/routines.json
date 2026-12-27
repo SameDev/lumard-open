@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Abertura do dia",
+    "dailyAt": "09:00",
+    "prompt": "Abertura do dia (roda às 09:00 ou assim que o computador ligar depois disso). Consulte, só leitura: task.list e system.sitrep. Não altere nada. Depois chame notify.alert_user uma única vez, com título \"Bom dia\" e uma mensagem para ser falada em voz alta: no máximo 4 frases curtas, sem markdown e sem listas — as 2 ou 3 prioridades e o que ficou pendente nos projetos. Se alguma consulta falhar, diga isso em uma frase em vez de inventar."
+  },
+  {
+    "name": "Fechamento do dia",
+    "dailyAt": "18:30",
+    "prompt": "Fechamento do dia. Consulte, só leitura: task.list e system.sitrep. Não altere nada. Chame notify.alert_user uma única vez, com título \"Fechamento\" e uma mensagem para ser falada: no máximo 3 frases curtas, sem markdown — projetos com mudanças não commitadas e o que ficou aberto para amanhã. Se não houver nada relevante, não chame notify."
+  },
+  {
+    "name": "Briefing de notícias",
+    "dailyAt": "10:30",
+    "prompt": "Procure as últimas notícias de IA (web.search) e escolha as 3 mais relevantes para uma pessoa desenvolvedora. Depois chame notify.alert_user uma única vez, com título \"Notícias\" e uma mensagem para ser falada em voz alta: no máximo 4 frases curtas, sem markdown e sem links. Deixe os links completos na sua resposta nesta conversa, não no aviso."
+  }
+]

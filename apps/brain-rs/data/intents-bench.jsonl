@@ -1,0 +1,37 @@
+{"text": "toca aí Back in Black", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "Lumard, toque Back in Black do AC/DC", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "bota Pink Floyd pra mim", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "lumard toque salvatore da lana del rey", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca a música Wish You Were Here no Spotify", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca Cássia Eller", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "Toque para mim é perliste de focos", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "Toque, para mim, a perliste, focos.", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a playlist Foco Total", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "bota a playlist de jazz", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca minha playlist de rock", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o Spotify", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o discord", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o firefox pra mim", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "inicia o obsidian", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "pausa a música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "próxima", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "volta a música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "continua", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pula essa", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "me lembra às 15h de ligar pro cliente", "label": "reminder", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "lembra amanhã de manhã de pagar a luz", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "anota pra mim: o cliente quer o site em azul", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "lembra que eu prefiro respostas curtas", "label": "remember", "tier": "direct", "sensitivity": "public"}
+{"text": "confirma", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "pode confirmar", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "sim, pode registrar", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "rejeita", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "cancela isso", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não, deixa pra lá", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "o que tu melhoraria no seu projeto?", "label": "chat", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "lança um claude então com um prompt sugerido", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "como está o tempo hoje?", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "me explica o que é um mutex", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "abre um claude no projeto lumard", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "quanto é 15 vezes 12?", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "oi lumard tá aí?", "label": "chat", "tier": "fast", "sensitivity": "public"}

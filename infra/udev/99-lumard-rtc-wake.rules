@@ -1,0 +1,4 @@
+# Deixa o Lumard programar o religamento do PC (power.action com wakeAt).
+# Instalar: sudo cp infra/udev/99-lumard-rtc-wake.rules /etc/udev/rules.d/
+#           sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=rtc
+ACTION=="add|change", SUBSYSTEM=="rtc", KERNEL=="rtc0", RUN+="/bin/chmod 0666 /sys/class/rtc/rtc0/wakealarm"

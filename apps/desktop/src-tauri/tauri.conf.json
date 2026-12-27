@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Lumard",
+  "version": "0.1.0",
+  "identifier": "dev.lumard.desktop",
+  "build": { "beforeDevCommand": "pnpm --filter @lumard/core-rs dev & pnpm --filter @lumard/desktop dev", "beforeBuildCommand": "pnpm build", "devUrl": "http://127.0.0.1:5173", "frontendDist": "../dist" },
+  "app": { "windows": [{ "label": "main", "title": "Lumard", "width": 1100, "height": 720, "minWidth": 720, "minHeight": 500, "dragDropEnabled": false }], "security": { "csp": null } },
+  "bundle": { "active": true, "targets": ["appimage", "deb"], "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.png"] }
+}

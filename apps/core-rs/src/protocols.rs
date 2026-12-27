@@ -1,0 +1,121 @@
+use rusqlite::{params, Connection};
+use serde::{Deserialize, Serialize};
+use std::sync::{Arc, Mutex};
+
+use crate::tools::local_control::mpris_call;
+use crate::tools::run_git;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ProtocolKind {
+    Focus { project: Option<String> },
+    EndOfDay,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProtocolOutcome {
+    pub success: bool,
+    pub protocol: String,
+    pub message: String,
+    pub actions_taken: Vec<String>,
+}
+
+pub async fn run_protocol(db: &Arc<Mutex<Connection>>, kind: ProtocolKind) -> ProtocolOutcome {
+    match kind {
+        ProtocolKind::Focus { project } => run_focus_protocol(db, project).await,
+        ProtocolKind::EndOfDay => run_end_of_day_protocol(db).await,
+    }
+}
+
+async fn run_focus_protocol(
+    db: &Arc<Mutex<Connection>>,
+    project_name: Option<String>,
+) -> ProtocolOutcome {
+    let mut actions = Vec::new();
+
+    // 1. Iniciar ou retomar música no Spotify
+    if mpris_call("Play", &[]).await {
+        actions.push("Música iniciada no Spotify".to_string());
+    }
+
+    // 2. Se um projeto foi especificado, abrir VS Code no diretório
+    let mut project_msg = String::new();
+    if let Some(target) = project_name {
+        let conn = db.lock().expect("db mutex poisoned");
+        let proj_path: Option<String> = conn
+            .query_row(
+                "SELECT path FROM projects WHERE slug = ?1 OR name LIKE ?2 LIMIT 1",
+                params![target, format!("%{target}%")],
+                |row| row.get(0),
+            )
+            .ok();
+
+        if let Some(path) = proj_path {
+            let _ = tokio::process::Command::new("code").arg(&path).spawn();
+            actions.push(format!("Editor aberto em {path}"));
+            project_msg = format!(" Ambiente aberto no projeto {target}.");
+        } else {
+            project_msg = format!(" Não encontrei o projeto {target}.");
+        }
+    }
+
+    let message = format!("Protocolo Foco ativado.{project_msg} Foco total em execução.");
+    ProtocolOutcome {
+        success: true,
+        protocol: "foco".to_string(),
+        message,
+        actions_taken: actions,
+    }
+}
+
+async fn run_end_of_day_protocol(db: &Arc<Mutex<Connection>>) -> ProtocolOutcome {
+    let mut actions = Vec::new();
+
+    // 1. Pausar Spotify
+    if mpris_call("Pause", &[]).await {
+        actions.push("Música pausada no Spotify".to_string());
+    }
+
+    // 2. Verificar repositórios Git
+    let projects: Vec<(String, String)> = {
+        let conn = db.lock().expect("db mutex poisoned");
+        conn.prepare("SELECT name, path FROM projects")
+            .and_then(|mut stmt| {
+                let rows = stmt
+                    .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                    .filter_map(Result::ok)
+                    .collect();
+                Ok(rows)
+            })
+            .unwrap_or_default()
+    };
+
+    let mut dirty_names = Vec::new();
+    for (name, path) in projects {
+        if let Ok(out) = run_git(&path, &["status", "--porcelain"]).await {
+            if !out.trim().is_empty() {
+                dirty_names.push(name);
+            }
+        }
+    }
+
+    let git_msg = if !dirty_names.is_empty() {
+        let list = dirty_names.join(", ");
+        actions.push(format!("Repositórios com arquivos pendentes: {list}"));
+        format!(" Atenção aos projetos com alterações não salvas: {list}.")
+    } else {
+        actions.push("Todos os projetos locais limpos".to_string());
+        " Todos os projetos locais estão sincronizados e limpos.".to_string()
+    };
+
+    let message = format!(
+        "Protocolo Fim de Expediente ativado. Música pausada.{git_msg} {farewell}",
+        farewell = crate::util::addressed("Bom descanso", crate::util::user_name().as_deref())
+    );
+    ProtocolOutcome {
+        success: true,
+        protocol: "fim_de_expediente".to_string(),
+        message,
+        actions_taken: actions,
+    }
+}

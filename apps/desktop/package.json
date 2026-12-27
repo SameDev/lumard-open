@@ -1,0 +1,40 @@
+{
+  "name": "@lumard/desktop",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "tauri:dev": "env WINIT_UNIX_BACKEND=x11 GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 tauri dev",
+    "lint": "eslint src",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@fontsource-variable/space-grotesk": "^5.3.0",
+    "@fontsource/fira-sans": "^5.3.0",
+    "@fontsource/space-mono": "^5.3.0",
+    "@fortawesome/fontawesome-free": "^6.7.2",
+    "@lumard/contracts": "workspace:*",
+    "@tauri-apps/api": "^2.5.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "dompurify": "^3.5.2",
+    "highlight.js": "^11.12.0",
+    "marked": "^18.0.13",
+    "pinia": "^2.3.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "autoprefixer": "^10.4.20",
+    "daisyui": "^4.12.23",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "vite": "^6.0.5",
+    "vue-tsc": "^2.2.0"
+  }
+}

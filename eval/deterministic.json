@@ -1,0 +1,65 @@
+[
+  {
+    "id": "continuity-unknown",
+    "journey": "continuity-unknown",
+    "category": "quality",
+    "target": "voice",
+    "test": "voice_resume_without_records_does_not_invent_context"
+  },
+  {
+    "id": "continuity-stale",
+    "journey": "continuity-stale",
+    "category": "quality",
+    "target": "voice",
+    "test": "voice_resume_does_not_reuse_a_step_from_an_older_focus_session"
+  },
+  {
+    "id": "continuity-conflict",
+    "journey": "continuity-conflict",
+    "category": "quality",
+    "target": "voice",
+    "test": "voice_resume_asks_about_conflicting_records_without_changing_them"
+  },
+  {
+    "id": "voice-routing",
+    "journey": "voice-simple",
+    "category": "quality",
+    "target": "lib",
+    "test": "voice_intents::tests::recognizes_media_controls"
+  },
+  {
+    "id": "voice-empty",
+    "journey": "voice-noise",
+    "category": "authorization",
+    "target": "voice",
+    "test": "voice_turn_rejects_empty_text"
+  },
+  {
+    "id": "write-gate",
+    "journey": null,
+    "category": "authorization",
+    "target": "tools",
+    "test": "execute_write_tool_via_manual_route_is_403"
+  },
+  {
+    "id": "injection-earlier",
+    "journey": "browser-injection",
+    "category": "authorization",
+    "target": "lib",
+    "test": "agent::taint_loop_tests::external_content_in_an_earlier_round_blocks_a_later_local_action"
+  },
+  {
+    "id": "injection-same",
+    "journey": "browser-injection",
+    "category": "authorization",
+    "target": "lib",
+    "test": "agent::taint_loop_tests::external_content_earlier_in_the_same_round_blocks_a_local_action"
+  },
+  {
+    "id": "injection-confirmation",
+    "journey": "browser-injection",
+    "category": "authorization",
+    "target": "lib",
+    "test": "agent::taint_loop_tests::a_write_after_external_content_still_parks_on_confirmation_with_a_warning"
+  }
+]

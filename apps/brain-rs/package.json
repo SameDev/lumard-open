@@ -1,0 +1,13 @@
+{
+  "name": "@lumard/brain-rs",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --manifest-path Cargo.toml --release",
+    "lint": "cargo fmt --check --manifest-path Cargo.toml",
+    "typecheck": "cargo check --manifest-path Cargo.toml",
+    "test": "cargo test --manifest-path Cargo.toml",
+    "test:snap": "node --test scripts/snapLabel.test.mjs"
+  }
+}

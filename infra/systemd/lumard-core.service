@@ -1,0 +1,15 @@
+[Unit]
+Description=Lumard Core (Rust/Axum, loopback only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/apps/core-rs/target/release/lumard-core
+Restart=always
+KillMode=process
+RestartSec=3
+
+[Install]
+WantedBy=default.target

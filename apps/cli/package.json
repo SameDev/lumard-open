@@ -1,0 +1,13 @@
+{
+  "name": "@lumard/cli",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --manifest-path Cargo.toml --release",
+    "dev": "cargo run --manifest-path Cargo.toml",
+    "lint": "cargo fmt --check --manifest-path Cargo.toml",
+    "typecheck": "cargo check --manifest-path Cargo.toml",
+    "test": "cargo test --manifest-path Cargo.toml"
+  }
+}

@@ -1,0 +1,396 @@
+{"text": "toca Back in Black", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque Back in Black do AC/DC", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca a música Wish You Were Here", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca aí Smells Like Teen Spirit", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque Hotel California", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "põe Legião Urbana", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca Tempo Perdido", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "bota uma do Queen", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca Bohemian Rhapsody no Spotify", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca Pais e Filhos", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque aquela música Imagine do John Lennon", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca Comfortably Numb", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "bota Sweet Child O Mine", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a faixa Heroes do David Bowie", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca Wish you were here in the pink flight", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque Black in Black", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a música Creep", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque salvatore da lana del rey", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca Metallica Nothing Else Matters", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "reproduz Stairway to Heaven", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca Evidências", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque Aquarela do Toquinho", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "bota Raul Seixas Maluco Beleza", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque a playlist de jazz", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "bota a playlist de rock", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca minha playlist de foco", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a playlist Foco Total", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toque para mim a perliste de focos", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a perliste de rock", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "bota a plailist do jazz", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca a playlist Jazz da Noite", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toque minha playlist de bossa", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a playlist de estudo", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "bota aquela playlist Metal Clássico", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca a playlist Piano à Tarde", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a playlist Manhã Calma", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toque a playlist de hip hop", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a playlist de repertório", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "bota a minha playlist de guitarra", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a perliste de focos", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toque a playlist Madrugada", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca a playlist Rock Nacional", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "pausar a música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pausa aí", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pula a música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "avança", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "faixa anterior", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "continua a música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "retoma", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "para a música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pazar a música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pode pausar", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "próxima música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "passa pra próxima", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "volta uma faixa", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "despausa", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "dá play de novo", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o chrome", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o VS Code", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o obsidian", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre Spotify", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abra o discord", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o code", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "executa o firefox", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o google chrome", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "inicia o spotify", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o aplicativo do discord", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o navegador firefox", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o editor code", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o programa obsidian", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abra o spotify por favor", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "me lembra daqui a 20 minutos de tirar o pão", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "lembra às 9 de entrar na daily", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "me avisa às 18h de sair", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "me lembra hoje às 14:30 da reunião", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "lembra daqui a duas horas de revisar o pr", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "me lembra amanhã às 8 de ligar pro dentista", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "avisa daqui a 10 minutos que a água ferveu", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "me lembra sexta de mandar a nota", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "lembra de mim às 17h de buscar o pacote", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "me lembra em meia hora de beber água", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "lembra à noite de apagar o fogão", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "me lembra segunda cedo de renovar o domínio", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "me lembra daqui a 5 minutos de voltar a esse assunto", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "anota que o servidor do cliente é o do provedor novo", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "guarda isso: a senha do wifi mudou", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "memoriza que eu não tomo café depois das 16h", "label": "remember", "tier": "direct", "sensitivity": "public"}
+{"text": "anota aí que a reunião foi remarcada", "label": "remember", "tier": "direct", "sensitivity": "public"}
+{"text": "lembra que meu aniversário é em março", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "anota: a Ana prefere jazz", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "guarda na memória que o deploy é na sexta", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "anota pra mim que o projeto usa Rust", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "lembra que eu uso arch linux", "label": "remember", "tier": "direct", "sensitivity": "public"}
+{"text": "anota que o cliente Bruno paga dia 10", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "registra na memória que prefiro commits em português", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "anota: reunião com a equipe toda terça", "label": "remember", "tier": "direct", "sensitivity": "public"}
+{"text": "guarda que meu horário de almoço é meio dia", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "confirmo", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "lumard, confirma", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "pode fazer", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "sim pode", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "isso, confirma", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "aprovado", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "manda ver", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "pode executar", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "ok confirma", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "autorizo", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "pode seguir com isso", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "sim, confirma aí", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "nega", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "recusa", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não confirma", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "cancela", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não faz isso", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "deixa pra lá", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "para, não executa", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "lumard, rejeita", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não pode", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "desiste disso", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não registra", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não autorizo", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "pode colocar o claude para implementar as melhorias", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "lança um agy então", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "abre o codex no projeto loja exemplo", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "pede pro claude revisar o código", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "manda o agy analisar o repositório", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "pode colocar outro claude pra implementar isso", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "abre o claude code no lumard e pede um relatório", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "coloca o codex pra corrigir esse bug", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "leia a saída do terminal e resume", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "veja o que o agente fez", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "pesquisa na internet sobre o novo modelo da openai", "label": "agent", "tier": "fast", "sensitivity": "public"}
+{"text": "busca na web o preço da api", "label": "agent", "tier": "fast", "sensitivity": "public"}
+{"text": "manda mensagem no telegram dizendo que cheguei", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "qual o status do git do projeto", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "o que mudou no repositório hoje", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "lê o arquivo agents ponto md", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "desliga o computador", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "suspende o pc em 10 minutos", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "liga o meu pc pelo wake on lan", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "oi tudo bem", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "lumard, o que tu acha de usar rust pra tudo?", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "me conta uma curiosidade", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "qual a diferença entre processo e thread", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "bom dia", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "boa noite lumard", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "valeu", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "obrigado", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "me dá uma ideia de nome pra um app", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "o que é um jarvis", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "tu consegue aprender com o uso?", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "como tu funciona por dentro", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "me ajuda a pensar numa arquitetura", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "explica o que é um classificador", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "o que é overfitting", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "quem foi alan turing", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "tu lembra do que a gente conversou ontem", "label": "chat", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "como eu melhoro meu inglês", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "qual a capital da austrália", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "tá, entendi", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "interessante", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "pode ser", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "hmm", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "que dia é hoje", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "me dá um resumo do que é rust ownership", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "quanto tempo leva pra treinar um modelo pequeno", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "tu acha que vale a pena treinar um modelo local", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "sim", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "pode", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "isso mesmo", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "claro", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "claro que sim", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "tá, confirma", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "beleza, pode fazer", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "vai lá", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "faz isso", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "aceito", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "afirmativo", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "pode mandar", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "dá o ok", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "sim lumard pode", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "positivo", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "com certeza pode", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "confirmado", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "pode prosseguir", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "tá bom pode registrar", "label": "confirm", "tier": "direct", "sensitivity": "public"}
+{"text": "não", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "nao", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "nada disso", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "de jeito nenhum", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "negativo", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não quero", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "melhor não", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "esquece isso", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "desconsidera", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não, para", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "interrompe isso", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não precisa", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "deixa quieto", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não execute", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "lumard, cancela", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não faz não", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "recusado", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "não, não registra", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "para com isso", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "anula", "label": "reject", "tier": "direct", "sensitivity": "public"}
+{"text": "pausa", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pausar", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pause a música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pausa o som", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "para o som", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pula", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pular", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "skip", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pula para a próxima", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a próxima", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "próxima faixa", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "avança a faixa", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "volta", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "voltar a faixa", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "música anterior", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "retoma a música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "continuar a música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "dá play", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "play", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "resume", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pode pousar", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pode pazar", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pousa a música", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "pula a faixa", "label": "media_control", "tier": "direct", "sensitivity": "public"}
+{"text": "toca Smoke on the Water", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "bota Led Zeppelin", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque Beatles Hey Jude", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca aí Charlie Brown Jr", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque Legião Urbana Tempo Perdido", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "põe Nirvana Come as You Are", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca Roberto Carlos", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a música Lose Yourself", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque my hero Foo Fighters", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "bota Ironic Maiden Fear of the Dark", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque pra mim Aerosmith", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca Oasis Wonderwall", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca Black Sabbath Paranoid", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque Arctic Monkeys", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque pra mim hells bells", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca aí lana del rey", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "bota o ac dc highway to hell", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toque Pink Flight", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca ai Pink Floyd", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "Toque em Back in Black", "label": "play_track", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a playlist de foco", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toque a playlist focus", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "bota minha playlist Foco Total", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca a playlist de concentração", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toque a perliste de jazz", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toca minha playlist Bossa Nova", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "bota a playlist hip hop internacional", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toque a playlist metal", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "coloca a playlist Pop Atual", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a playlist Acústico", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toca uma música das minhas playlists", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "bota a playlist MPB", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toque minha playlist de rock clássico", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toca a playlist Treino", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "toque uma playlist de foco", "label": "play_playlist", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o spotify", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o discord pra mim", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "inicia o firefox", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abra o chrome", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o vscode", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre o obsidian aí", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "executa o obsidian", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "inicia o discord", "label": "open_app", "tier": "direct", "sensitivity": "public"}
+{"text": "abre um agy no projeto", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "pode lançar um claude", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "lança um codex", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "coloca um agy pra analisar", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "inicia um claude code no lumard", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "roda outro agente", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "manda o claude implementar isso", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "pesquisa na web sobre rust", "label": "agent", "tier": "fast", "sensitivity": "public"}
+{"text": "busca na internet notícias de tecnologia", "label": "agent", "tier": "fast", "sensitivity": "public"}
+{"text": "procura no meu obsidian sobre o projeto", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "desliga o pc", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "reinicia o computador", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "liga o pc amanhã às 7", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "lê a saída do terminal", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "resume o que o agente fez", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "terminou, veja o resumo", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "manda o claude revisar isso", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "qual o status do git", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "que horas são", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "bom dia lumard", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "boa tarde", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "tudo bem?", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "e aí", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "tá aí?", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "me explica o que é uma struct", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "qual a diferença entre vec e array", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "o que tu acha disso", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "tu entendeu?", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "me conta uma piada", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "o que é um mutex", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "quanto é dois mais dois", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "me ajuda a pensar", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "por que o céu é azul", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "valeu lumard", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "beleza", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "entendi", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "hmm interessante", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "faz sentido", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "me explica em uma frase o que é docker", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "teste", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "teste um dois três", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "como tu faria isso", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "o que você acha de treinar um modelo", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "qual teu nome", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "quem é você", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "o que você sabe fazer", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "me lembra daqui a 1 minuto de testar", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "lembra daqui a 3 minutos de olhar o forno", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "me avisa daqui a pouco de revisar", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "me lembra amanhã às 10 da reunião", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "lembra de ligar pro Bruno às 16h", "label": "reminder", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "me lembra hoje à noite de pagar o boleto", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "me avisa em 15 minutos", "label": "reminder", "tier": "direct", "sensitivity": "public"}
+{"text": "anota: o deploy do cliente é na quinta", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "lembra que o Bruno prefere azul", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "guarda que eu prefiro tema escuro", "label": "remember", "tier": "direct", "sensitivity": "public"}
+{"text": "anota isso aí: reunião toda segunda", "label": "remember", "tier": "direct", "sensitivity": "public"}
+{"text": "memoriza meu cep", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "anota pra mim que o servidor é o da aws", "label": "remember", "tier": "direct", "sensitivity": "sensitive"}
+{"text": "lembra que eu não gosto de emoji", "label": "remember", "tier": "direct", "sensitivity": "public"}
+{"text": "me ajuda a escolher entre postgres e mongo pra um chat", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "qual a melhor arquitetura pra um assistente de voz local", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "compara rust e go pra um servidor de baixa latência", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "como eu estruturo um pipeline de treino de modelo pequeno", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "quais os trade offs entre treinar local e usar api", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "me explica passo a passo como funciona um transformer", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "por que um classificador pode errar com alta confiança", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "como eu devo avaliar se um modelo está melhorando de verdade", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "planeja pra mim uma semana de estudo de rust", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "me ajuda a pensar numa estratégia de testes pra isso", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "qual a diferença entre rag e fine tuning e quando usar cada um", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "escreve um plano de migração de sqlite pra postgres", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "analisa os prós e contras de usar um banco vetorial", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "como eu desenho um sistema de memória pra um assistente pessoal", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "o que você acha de uma arquitetura baseada em eventos aqui", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "me dá uma opinião fundamentada sobre monorepo versus repos separados", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "explica a fundo como funciona calibração de probabilidades", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "como eu reduzo a latência de ponta a ponta de um assistente de voz", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "desenha uma estratégia de cache pra respostas de modelo", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "qual o melhor jeito de organizar prompts em um sistema grande", "label": "chat", "tier": "reasoning", "sensitivity": "public"}
+{"text": "como tu melhoraria a segurança do lumard", "label": "chat", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "analisa a arquitetura do lumard e me diz os maiores riscos", "label": "chat", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "me ajuda a planejar como organizar as finanças do mês", "label": "chat", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "me ajuda a pensar numa estratégia pro projeto do bruno", "label": "chat", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "avalia o que está frágil no meu fluxo de trabalho", "label": "chat", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "o que eu devo melhorar na minha rotina de trabalho", "label": "chat", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "como estruturo as notas do meu obsidian pra virar um segundo cérebro", "label": "chat", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "me dá um plano pra reduzir o custo dos modelos do lumard", "label": "chat", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "qual a melhor forma de guardar as memórias do lumard", "label": "chat", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "analisa o repositório do lumard e monta um plano de melhorias priorizado", "label": "agent", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "revisa a arquitetura do projeto e me diz o que refatorar primeiro", "label": "agent", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "faz um levantamento dos riscos de segurança do código e propõe correções", "label": "agent", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "compara o desempenho das últimas três versões e me explica a causa da regressão", "label": "agent", "tier": "reasoning", "sensitivity": "sensitive"}
+{"text": "me explica em uma frase o que é um semáforo", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "o que é uma API", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "qual a capital da França", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "me conta algo legal", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "como se diz obrigado em inglês", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "quanto é 20 por cento de 150", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "que dia da semana é hoje", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "me diz um sinônimo de rápido", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "o que significa latência", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "resume em uma linha o que é rust", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "oi", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "e aí lumard", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "fala comigo", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "tá me ouvindo", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "bom dia, tudo certo?", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "qual o seu papel", "label": "chat", "tier": "fast", "sensitivity": "public"}
+{"text": "quanto eu gastei esse mês", "label": "chat", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "qual o saldo da minha conta", "label": "chat", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "me lembra o que eu anotei sobre o bruno", "label": "chat", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "o que eu combinei com o cliente ontem", "label": "chat", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "qual é a minha senha do wifi", "label": "chat", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "qual meu horário de almoço", "label": "chat", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "o que tem de pendente nos meus projetos", "label": "chat", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "abre o claude no projeto loja exemplo", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "lança um agy no projeto do bruno", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "mostra o diff do repositório", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "lê o claude ponto md do projeto", "label": "agent", "tier": "fast", "sensitivity": "sensitive"}
+{"text": "pesquisa na internet o preço do dólar", "label": "agent", "tier": "fast", "sensitivity": "public"}
+{"text": "busca na web a documentação do axum", "label": "agent", "tier": "fast", "sensitivity": "public"}
+{"text": "procura na internet o que é o jev", "label": "agent", "tier": "fast", "sensitivity": "public"}

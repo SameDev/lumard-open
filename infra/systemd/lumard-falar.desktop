@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Lumard: falar
+Comment=Faz o Lumard começar a ouvir agora, sem dizer "Lumard"
+Exec=systemctl --user kill -s USR2 lumard-ear
+Icon=audio-input-microphone
+Terminal=false
+NoDisplay=false
+Categories=Utility;

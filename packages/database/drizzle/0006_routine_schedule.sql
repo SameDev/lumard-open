@@ -1,0 +1,4 @@
+ALTER TABLE routines ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE routines ADD COLUMN daily_at TEXT;
+ALTER TABLE routines ADD COLUMN last_run_at TEXT;
+ALTER TABLE routines ADD COLUMN session_id TEXT;

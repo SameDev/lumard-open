@@ -1,0 +1,487 @@
+#[cfg(target_os = "linux")]
+use std::time::{SystemTime, UNIX_EPOCH};
+use std::{env, path::PathBuf};
+#[cfg(target_os = "linux")]
+use std::{fs, process::Command};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder,
+    WindowEvent,
+};
+
+#[cfg(target_os = "linux")]
+const KWIN_SCRIPT_ID: &str = "lumard-sticky-workspaces-v1";
+#[cfg(target_os = "linux")]
+const KWIN_STICKY_SCRIPT: &str = include_str!("../kwin-sticky.js");
+
+#[cfg(target_os = "linux")]
+fn run_qdbus(args: &[&str]) -> Result<std::process::Output, String> {
+    let mut last_error = String::from("qdbus6 não encontrado");
+    for binary in ["qdbus6", "qdbus"] {
+        match Command::new(binary).args(args).output() {
+            Ok(output) if output.status.success() => return Ok(output),
+            Ok(output) => {
+                last_error = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+                break;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Err(last_error)
+}
+
+#[cfg(target_os = "linux")]
+fn enable_kde_workspace_pinning(app: &tauri::AppHandle) -> Result<(), String> {
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    if !desktop
+        .split(':')
+        .any(|name| name.eq_ignore_ascii_case("kde"))
+    {
+        return Ok(());
+    }
+
+    let script_path = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| error.to_string())?
+        .join("kwin-sticky.js");
+    let parent = script_path
+        .parent()
+        .ok_or_else(|| String::from("Diretório do script KWin inválido"))?;
+    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    fs::write(&script_path, KWIN_STICKY_SCRIPT).map_err(|error| error.to_string())?;
+    let script_path = script_path
+        .to_str()
+        .ok_or_else(|| String::from("Caminho do script KWin inválido"))?;
+
+    let _ = run_qdbus(&[
+        "org.kde.KWin",
+        "/Scripting",
+        "org.kde.kwin.Scripting.unloadScript",
+        KWIN_SCRIPT_ID,
+    ]);
+
+    let loaded = run_qdbus(&[
+        "org.kde.KWin",
+        "/Scripting",
+        "org.kde.kwin.Scripting.loadScript",
+        script_path,
+        KWIN_SCRIPT_ID,
+    ])?;
+    let script_instance = String::from_utf8_lossy(&loaded.stdout)
+        .trim()
+        .parse::<u32>()
+        .map_err(|error| format!("KWin retornou um ID de script inválido: {error}"))?;
+    let object_path = format!("/Scripting/Script{script_instance}");
+    run_qdbus(&["org.kde.KWin", &object_path, "org.kde.kwin.Script.run"])?;
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn is_kde_session() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP")
+        .unwrap_or_default()
+        .split(':')
+        .any(|name| name.eq_ignore_ascii_case("kde"))
+}
+
+#[cfg(target_os = "linux")]
+fn openwhispr_dictation_shortcut_names() -> Result<std::process::Output, String> {
+    run_qdbus(&[
+        "org.kde.kglobalaccel",
+        "/component/openwhispr",
+        "org.kde.kglobalaccel.Component.shortcutNames",
+    ])
+}
+
+#[tauri::command]
+fn openwhispr_dictation_available() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        if !is_kde_session() {
+            return false;
+        }
+        openwhispr_dictation_shortcut_names()
+            .map(|output| {
+                String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .any(|name| name.trim() == "dictation")
+            })
+            .unwrap_or(false)
+    }
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
+#[tauri::command]
+fn toggle_openwhispr_dictation() -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        if !is_kde_session() {
+            return Err(String::from("O acionamento integrado do OpenWhispr está disponível nesta versão para KDE Plasma."));
+        }
+        let shortcuts = openwhispr_dictation_shortcut_names().map_err(|_| {
+            String::from("Não encontrei o OpenWhispr ativo no serviço de atalhos do KDE.")
+        })?;
+        let has_dictation = String::from_utf8_lossy(&shortcuts.stdout)
+            .lines()
+            .any(|name| name.trim() == "dictation");
+        if !has_dictation {
+            return Err(String::from(
+                "O atalho de ditado do OpenWhispr não está registrado no KDE.",
+            ));
+        }
+        run_qdbus(&[
+            "org.kde.kglobalaccel",
+            "/component/openwhispr",
+            "org.kde.kglobalaccel.Component.invokeShortcut",
+            "dictation",
+        ])
+        .map_err(|error| format!("Não consegui acionar o OpenWhispr: {error}"))?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "linux"))]
+    Err(String::from(
+        "O acionamento integrado do OpenWhispr ainda não está disponível nesta plataforma.",
+    ))
+}
+
+/// Opens Spectacle's interactive region picker. The image stays in a private
+/// temporary directory only until it has been read for the chat draft.
+#[tauri::command]
+async fn capture_screen_region() -> Result<Vec<u8>, String> {
+    #[cfg(target_os = "linux")]
+    {
+        tauri::async_runtime::spawn_blocking(|| {
+            use std::os::unix::fs::DirBuilderExt;
+
+            let nonce = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_err(|error| error.to_string())?
+                .as_nanos();
+            let dir =
+                env::temp_dir().join(format!("lumard-capture-{}-{nonce}", std::process::id()));
+            fs::DirBuilder::new()
+                .mode(0o700)
+                .create(&dir)
+                .map_err(|error| format!("Não consegui preparar a captura: {error}"))?;
+            let path = dir.join("capture.png");
+            let result = (|| {
+                let status = Command::new("spectacle")
+                    .args(["--background", "--nonotify", "--region", "--output"])
+                    .arg(&path)
+                    .status()
+                    .map_err(|_| {
+                        String::from("Spectacle não está disponível para capturar a tela.")
+                    })?;
+                if !status.success() {
+                    return Err(String::from("Captura cancelada ou indisponível."));
+                }
+                let data = fs::read(&path).map_err(|_| String::from("A captura não foi salva."))?;
+                if !data.starts_with(b"\x89PNG\r\n\x1a\n") {
+                    return Err(String::from("A captura retornou um formato inesperado."));
+                }
+                if data.len() > 8_000_000 {
+                    return Err(String::from(
+                        "A captura excedeu 8 MB. Selecione uma região menor.",
+                    ));
+                }
+                Ok(data)
+            })();
+            let _ = fs::remove_file(&path);
+            let _ = fs::remove_dir(&dir);
+            result
+        })
+        .await
+        .map_err(|error| format!("Falha ao capturar a tela: {error}"))?
+    }
+    #[cfg(not(target_os = "linux"))]
+    Err(String::from(
+        "A captura integrada está disponível nesta versão para KDE Plasma.",
+    ))
+}
+
+#[tauri::command]
+fn read_local_auth_token() -> Result<String, String> {
+    let configured =
+        env::var("LUMARD_DATA_DIR").unwrap_or_else(|_| String::from("~/.local/share/lumard"));
+    let data_dir = if let Some(relative) = configured.strip_prefix("~/") {
+        let home = env::var_os("HOME").ok_or_else(|| String::from("HOME não está disponível."))?;
+        PathBuf::from(home).join(relative)
+    } else {
+        PathBuf::from(configured)
+    };
+    let token_path = data_dir.join("auth.token");
+    let token = std::fs::read_to_string(&token_path)
+        .map_err(|_| String::from("Token local não encontrado."))?;
+    let token = token.trim().to_owned();
+    if token.is_empty() {
+        return Err(String::from("Token local vazio."));
+    }
+    Ok(token)
+}
+
+fn hide_window(app: &AppHandle, label: &str) {
+    if let Some(window) = app.get_webview_window(label) {
+        let _ = window.hide();
+    }
+}
+
+fn place_widget_next_to_launcher(app: &AppHandle, widget: &tauri::WebviewWindow) {
+    let launcher = app.get_webview_window("launcher");
+    let monitor = launcher
+        .as_ref()
+        .and_then(|window| window.current_monitor().ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+    let Some(monitor) = monitor else { return };
+    let area = monitor.work_area();
+    let launcher_position = launcher
+        .as_ref()
+        .and_then(|window| window.outer_position().ok())
+        .unwrap_or_else(|| {
+            PhysicalPosition::new(
+                area.position.x + area.size.width as i32 - 58 - 24,
+                area.position.y + area.size.height as i32 - 58 - 24,
+            )
+        });
+    let launcher_size = launcher
+        .as_ref()
+        .and_then(|window| window.outer_size().ok())
+        .unwrap_or(PhysicalSize::new(58, 58));
+    let widget_size = PhysicalSize::new(420, 300);
+    let gap = 8;
+    let left = launcher_position.x - widget_size.width - gap;
+    let right = launcher_position.x + launcher_size.width as i32 + gap;
+    let desired_x = if left >= area.position.x { left } else { right };
+    let max_x = area.position.x + area.size.width as i32 - widget_size.width;
+    let max_y = area.position.y + area.size.height as i32 - widget_size.height;
+    let x = desired_x.clamp(area.position.x, max_x.max(area.position.x));
+    let y = (launcher_position.y + launcher_size.height as i32 - widget_size.height)
+        .clamp(area.position.y, max_y.max(area.position.y));
+    let _ = widget.set_position(PhysicalPosition::new(x, y));
+}
+
+fn show_window(app: &AppHandle, label: &str) {
+    if let Some(window) = app.get_webview_window(label) {
+        if label == "launcher" || label == "widget" {
+            let (width, height) = if label == "launcher" {
+                (58, 58)
+            } else {
+                (420, 300)
+            };
+            let _ = window.set_size(PhysicalSize::new(width, height));
+        }
+        if label == "widget" {
+            place_widget_next_to_launcher(app, &window);
+        } else if label == "launcher" {
+            let monitor = app.primary_monitor().ok().flatten().or_else(|| {
+                app.available_monitors()
+                    .ok()
+                    .and_then(|mut monitors| monitors.pop())
+            });
+            if let Some(monitor) = monitor {
+                let area = monitor.work_area();
+                let (width, height, margin) = (58, 58, 24);
+                let x = area.position.x + area.size.width as i32 - width - margin;
+                let y = area.position.y + area.size.height as i32 - height - margin;
+                let _ = window.set_position(PhysicalPosition::new(x, y));
+            }
+        }
+        let _ = window.show();
+        if label == "launcher" || label == "widget" {
+            let _ = window.set_visible_on_all_workspaces(true);
+        }
+        let _ = window.set_focus();
+    }
+    if label == "main" {
+        hide_window(app, "launcher");
+    }
+}
+
+/// WebKitGTK (Tauri's Linux webview) never connects its own `permission-request`
+/// signal, so `getUserMedia` is denied by default with no prompt at all. The
+/// Livechat mic capture needs this wired explicitly, scoped to media requests only.
+#[cfg(target_os = "linux")]
+fn allow_media_permissions(window: &tauri::WebviewWindow) {
+    use webkit2gtk::{
+        glib::ObjectExt, PermissionRequestExt, UserMediaPermissionRequest, WebViewExt,
+    };
+    let _ = window.with_webview(|platform_webview| {
+        let webview = platform_webview.inner();
+        webview.connect_permission_request(|_, request| {
+            if request.is::<UserMediaPermissionRequest>() {
+                request.allow();
+                true
+            } else {
+                false
+            }
+        });
+    });
+}
+
+fn app_url(path: &str) -> WebviewUrl {
+    #[cfg(debug_assertions)]
+    {
+        WebviewUrl::External(
+            format!("http://127.0.0.1:5173/{path}")
+                .parse::<tauri::Url>()
+                .expect("URL local do desktop inválida"),
+        )
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        WebviewUrl::App(path.into())
+    }
+}
+
+#[tauri::command]
+fn open_widget(app: AppHandle) {
+    show_window(&app, "widget");
+}
+
+#[tauri::command]
+fn open_main(app: AppHandle) {
+    show_window(&app, "main");
+    hide_window(&app, "widget");
+}
+
+/// Grows the launcher to show what the ear heard and answered, keeping its
+/// bottom-right corner where the user left it, and shrinks it back after.
+#[tauri::command]
+fn set_launcher_size(app: AppHandle, mode: String) {
+    let Some(window) = app.get_webview_window("launcher") else {
+        return;
+    };
+    let (width, height): (u32, u32) = match mode.as_str() {
+        "wide" => (380, 140),
+        _ => (58, 58),
+    };
+    let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) else {
+        return;
+    };
+    let x = position.x + size.width as i32 - width as i32;
+    let y = position.y + size.height as i32 - height as i32;
+    let _ = window.set_min_size(Some(PhysicalSize::new(width, height)));
+    let _ = window.set_max_size(Some(PhysicalSize::new(width, height)));
+    let _ = window.set_size(PhysicalSize::new(width, height));
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+#[tauri::command]
+fn main_closed(app: AppHandle) {
+    hide_window(&app, "main");
+    show_window(&app, "launcher");
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            #[cfg(target_os = "linux")]
+            if let Err(error) = enable_kde_workspace_pinning(app.handle()) {
+                eprintln!("Lumard: não foi possível configurar desktops do KWin: {error}");
+            }
+
+            #[cfg(target_os = "linux")]
+            if let Some(main_window) = app.get_webview_window("main") {
+                allow_media_permissions(&main_window);
+            }
+
+            WebviewWindowBuilder::new(app, "widget", app_url("index.html?mode=widget"))
+                .title("Lumard · Mini chat")
+                .inner_size(420.0, 300.0)
+                .min_inner_size(360.0, 240.0)
+                .visible(false)
+                .resizable(false)
+                .decorations(false)
+                .visible_on_all_workspaces(true)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .build()?;
+            WebviewWindowBuilder::new(app, "launcher", app_url("index.html?mode=launcher"))
+                .title("Lumard · Launcher")
+                .inner_size(58.0, 58.0)
+                .min_inner_size(58.0, 58.0)
+                .max_inner_size(58.0, 58.0)
+                .visible(false)
+                .resizable(false)
+                .decorations(false)
+                .transparent(true)
+                .visible_on_all_workspaces(true)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .build()?;
+            let open_main =
+                MenuItem::with_id(app, "open-main", "Abrir Lumard", true, None::<&str>)?;
+            let open_widget =
+                MenuItem::with_id(app, "open-widget", "Abrir mini chat", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open_main, &open_widget, &quit])?;
+
+            TrayIconBuilder::new()
+                .icon(
+                    app.default_window_icon()
+                        .cloned()
+                        .expect("Lumard default icon must be configured"),
+                )
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open-main" => show_window(app, "main"),
+                    "open-widget" => show_window(app, "widget"),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_window(tray.app_handle(), "widget");
+                    }
+                })
+                .build(app)?;
+
+            if env::args().any(|arg| arg == "--hidden") {
+                hide_window(app.handle(), "main");
+                show_window(app.handle(), "launcher");
+            }
+
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let label = window.label();
+                    let _ = window.hide();
+                    if label == "main" {
+                        show_window(window.app_handle(), "launcher");
+                    }
+                }
+                // Alguns compositores entregam o fechamento como Destroyed em
+                // vez de CloseRequested. O núcleo continua vivo e reapresenta
+                // o launcher nesse caso também.
+                WindowEvent::Destroyed if window.label() == "main" => {
+                    show_window(window.app_handle(), "launcher");
+                }
+                _ => {}
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            open_widget,
+            open_main,
+            main_closed,
+            set_launcher_size,
+            read_local_auth_token,
+            openwhispr_dictation_available,
+            toggle_openwhispr_dictation,
+            capture_screen_region
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Lumard desktop");
+}
