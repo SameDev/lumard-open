@@ -30,6 +30,15 @@ Um assistente pessoal que roda na sua própria máquina Linux. Você fala ou dig
 - [Pacotes de sistema do Tauri](https://v2.tauri.app/start/prerequisites/) para o app desktop.
 - Pelo menos um modelo: [Ollama](https://ollama.com) ou uma chave de API.
 
+## Teste o demo
+
+```bash
+pnpm install
+pnpm demo
+```
+
+O Lumard abre no navegador em `http://127.0.0.1:5199`, com projetos e tarefas de mentira. Não precisa de chave de API nem de modelo: as respostas do chat são prontas, mas as ferramentas rodam de verdade, dentro de uma pasta temporária apagada quando você aperta Ctrl+C. Precisa das versões de Rust, Node.js e pnpm listadas acima.
+
 ## Primeiros passos
 
 ```bash
