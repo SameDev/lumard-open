@@ -213,3 +213,28 @@ async fn skills_listing_requires_token_and_answers_with_empty_index() {
     let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(json["skills"], serde_json::json!([]));
 }
+
+#[tokio::test]
+async fn the_desktop_may_use_every_method_the_api_exposes() {
+    let app = build_router(test_state("secret"));
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("OPTIONS")
+                .uri("/v1/focus/preferences")
+                .header("origin", "http://127.0.0.1:5173")
+                .header("access-control-request-method", "PUT")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let allowed = response.headers()["access-control-allow-methods"]
+        .to_str()
+        .unwrap();
+    for method in ["GET", "POST", "PUT", "PATCH", "DELETE"] {
+        assert!(allowed.contains(method), "{method} missing from {allowed}");
+    }
+}
