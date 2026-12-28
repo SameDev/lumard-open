@@ -2,26 +2,53 @@
 
 [Português](README.pt-BR.md)
 
-A personal assistant that runs on your own Linux machine. You talk or type, it reads the state of your projects, tasks and containers, and it asks for your GO before it changes anything outside a few local actions you opt into.
+Lumard is a personal agent for developers that runs on your own Linux machine.
+
+It watches your coding agents, repositories, tasks and containers, and tells you when something needs you. You can talk or type to it, and it can hand work to Claude Code, Codex, OpenCode or Antigravity and show you the diff afterwards. Apart from a few local actions that you turn on yourself, it asks for your GO before changing anything.
 
 > Lumard speaks Brazilian Portuguese. The interface, the voice commands and the replies are in PT-BR; there is no English version of the app yet.
 
-## What it does
+![The Agentes page: one agent waiting for a permission, two working and one finished](docs/images/agents-page.png)
 
-- **Voice and chat.** A wake word ("Lumard"), local transcription with whisper.cpp and local speech with Piper, Kokoro or Supertonic.
-- **Your choice of model.** Ollama on your machine, or OpenAI, Anthropic and Gemini with your own keys. Private mode uses only Ollama and turns web access off.
-- **Local control, off by default.** Opens apps and projects, plays music on Spotify, reads and writes files inside the folders you allow.
-- **Coding agents.** Hands a task to Claude Code, Codex, OpenCode or Antigravity in a terminal, then shows you the Git diff to review.
-- **Integrations.** Telegram, GitHub (read only), ClickUp (creating or moving a task needs your confirmation), Obsidian, Docker and CasaOS.
-- **Daily tools.** Tasks, reminders, focus sessions, routines and memory that is only saved when you say so.
+## Every coding agent in one place
+
+If you run several coding agents at once, sooner or later one of them stops to ask you something and you don't notice. Lumard finds every Claude Code, Codex, OpenCode and Antigravity session open on the machine, including the ones you started yourself. The Agentes page shows which ones need you and which are still working or already done.
+
+<p align="center">
+  <img src="docs/images/agents-pill.png" width="420" alt="The floating pill: closed while agents work, outlined in orange when one needs you, and open with the list of agents">
+</p>
+
+The same summary sits in a small pill on top of your windows, with an orange outline when an agent needs you. Click an agent to jump to its window (this needs KDE Plasma 6).
+
+Lumard learns what a session is doing from hooks in that agent's configuration. You install and remove them on the Agentes page, and your own hooks stay as they are. The hooks write small files in memory on your machine and send nothing over the network.
+
+| Agent | Working / done | Permission prompts | Questions |
+| --- | --- | --- | --- |
+| Claude Code | yes | yes | yes |
+| Codex (trust the hooks once in `/hooks`) | yes | yes | no |
+| OpenCode 1.x | yes | yes | yes |
+| Antigravity | yes | no | yes |
+
+The screenshots show the real interface with made-up projects.
+
+## What else it does
+
+You can talk to Lumard by saying its name. Speech is transcribed on your machine with whisper.cpp, and it answers with Piper, Kokoro or Supertonic, which also run locally. Typing in the chat works too.
+
+It runs on the model you pick: Ollama on your machine, or OpenAI, Anthropic and Gemini with your own keys. Private mode uses only Ollama and turns web access off.
+
+- Give a task to a coding agent in a terminal and review its Git diff when it finishes. Agents you opened yourself are only shown: Lumard never types into them or stops them.
+- Let it open apps and projects, play music on Spotify, and read and write files in the folders you allow. This is called local control, and it is off by default.
+- Connect Telegram, GitHub (read only), ClickUp, Obsidian, Docker and CasaOS. Creating or moving a ClickUp task needs your confirmation.
+- Keep tasks, reminders, focus sessions and routines in it. It only saves something to memory when you say so.
 
 ## How it keeps you in control
 
-- The server listens on `127.0.0.1` and every route except `/health` needs a token created on first run.
-- Every tool is marked `read`, `write` or `dangerous`. Writes wait for your confirmation; dangerous ones also ask you to type the tool's name.
-- Local control is the exception: once you turn it on, actions you ask for directly, such as opening an app or writing a file, run without a second confirmation.
-- After Lumard reads outside content (web, GitHub, ClickUp, Telegram), local control stays blocked until your next message.
-- Every tool call is recorded and visible in the app.
+The server listens on `127.0.0.1`, and every route except `/health` needs a token created on the first run.
+
+Each tool is marked `read`, `write` or `dangerous`. Writes wait for your confirmation, and dangerous tools also ask you to type the tool's name. Local control is the exception: once it is on, things you ask for directly, such as opening an app or writing a file, run without a second confirmation.
+
+After Lumard reads content from outside (web, GitHub, ClickUp, Telegram), local control stays blocked until your next message. Every tool call is recorded, and you can see the record in the app.
 
 ## Requirements
 
@@ -37,7 +64,7 @@ pnpm install
 pnpm demo
 ```
 
-It opens Lumard in the browser at `http://127.0.0.1:5199` with made-up projects and tasks. No API key or model is needed: the chat answers are scripted, but the tools really run, inside a temporary folder that is deleted when you press Ctrl+C. It needs the Rust, Node.js and pnpm versions listed above.
+This opens Lumard in the browser at `http://127.0.0.1:5199` with made-up projects and tasks. You need the Rust, Node.js and pnpm versions listed above, but no API key or model. The chat answers are scripted. The tools do run, inside a temporary folder that is deleted when you press Ctrl+C.
 
 ## Getting started
 
@@ -62,11 +89,11 @@ The [full guide](docs/guia.md) (in Portuguese) covers voice setup, Telegram, rou
 
 ## Limits
 
-- Built for one person on one machine. There are no accounts and no multi-user support.
+- It is built for one person on one machine, without accounts or multi-user support.
 - Hosted models receive your conversation and the context Lumard attaches to it. Use private mode to keep that on your machine.
 - With local control on, the assistant can overwrite files in the allowed folders. Its own file changes can be undone for 7 days (last 100, up to 200 MB of copies), unless the file changed afterwards. What coding agents, terminals and project commands do is not covered.
 - Remote access uses plain HTTP. Use it only inside a VPN such as Tailscale.
-- Antigravity runs with its permission prompts disabled. Review its work before you accept it.
+- When Lumard starts Antigravity, it runs with its permission prompts disabled. Review its work before you accept it.
 
 ## Development
 
