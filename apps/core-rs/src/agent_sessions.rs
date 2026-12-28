@@ -60,7 +60,7 @@ struct Process {
 
 /// Where the hooks of `infra/hooks/claude-code.json` leave one small file per
 /// process and event. Without a runtime dir (the demo) there is no detection.
-fn signal_dir() -> Option<PathBuf> {
+pub(crate) fn signal_dir() -> Option<PathBuf> {
     std::env::var_os("XDG_RUNTIME_DIR")
         .filter(|dir| !dir.is_empty())
         .map(|dir| PathBuf::from(dir).join("lumard-agents"))

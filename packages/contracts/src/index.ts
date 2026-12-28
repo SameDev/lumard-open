@@ -640,6 +640,13 @@ export const agentSessionSchema = z.object({
 });
 export type AgentSession = z.infer<typeof agentSessionSchema>;
 export const agentSessionsResponseSchema = z.object({ sessions: z.array(agentSessionSchema) });
+export const agentUsageSchema = z.object({
+  agent: z.string(),
+  windows: z.array(z.object({ label: z.enum(["5h", "7d"]), usedPercent: z.number(), resetsAt: z.string() })),
+  updatedAt: z.string()
+});
+export type AgentUsage = z.infer<typeof agentUsageSchema>;
+export const agentUsageResponseSchema = z.object({ usage: z.array(agentUsageSchema) });
 export const agentHooksSchema = z.object({
   agent: z.enum(["claude", "codex", "opencode", "agy"]),
   status: z.enum(["installed", "outdated", "missing", "unreadable", "absent"]),

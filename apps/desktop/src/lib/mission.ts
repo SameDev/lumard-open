@@ -1,4 +1,4 @@
-import type { AgentRun, AgentSession, TerminalDescriptor } from "@lumard/contracts";
+import type { AgentRun, AgentSession, AgentUsage, TerminalDescriptor } from "@lumard/contracts";
 import { isRunActive, needsAnswer } from "./agentReview.js";
 
 export type MissionGroup = "needsYou" | "working" | "done" | "open";
@@ -112,7 +112,16 @@ export const pillMarks = 5;
 const visibleRows = 6;
 
 /** Heights follow the fixed rows of `AgentPill.vue`. */
-export function pillSize(expanded: boolean, count: number, urgent: boolean): { width: number; height: number } {
-  if (!expanded) return { width: (urgent ? 250 : 170) + Math.min(count, pillMarks) * 28, height: 36 };
-  return { width: 420, height: 82 + Math.min(count, visibleRows) * 58 };
+export function pillSize(expanded: boolean, count: number, urgent: boolean, usageRows = 0): { width: number; height: number } {
+  if (!expanded) return { width: (urgent ? 250 : usageRows ? 310 : 170) + Math.min(count, pillMarks) * 28, height: 36 };
+  return { width: 420, height: 82 + Math.min(count, visibleRows) * 58 + (usageRows ? usageRows * 34 + 13 : 0) };
+}
+
+/** From here on a limit is worth a look. */
+export const usageWarning = 80;
+
+/** The closed pill has room for one plan: the one closest to its limit. */
+export function tightestUsage(usage: AgentUsage[]): AgentUsage | null {
+  const highest = (item: AgentUsage) => Math.max(...item.windows.map((window) => window.usedPercent));
+  return usage.filter((item) => item.windows.length > 0).sort((a, b) => highest(b) - highest(a))[0] ?? null;
 }

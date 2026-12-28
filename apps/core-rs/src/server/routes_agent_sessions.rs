@@ -9,11 +9,19 @@ use super::routes_tools::execute_audited_tool;
 use super::{publish_event, SharedState};
 use crate::agent_hooks::{HookError, HookedAgent};
 use crate::agent_sessions;
+use crate::agent_usage;
 use crate::events::bus::LumardEvent;
 use crate::tool_sdk::ToolOutcome;
 
 pub async fn list(State(state): State<SharedState>) -> Json<Value> {
     Json(json!({ "sessions": agent_sessions::list(&state.db).await }))
+}
+
+pub async fn usage() -> Json<Value> {
+    let usage = tokio::task::spawn_blocking(agent_usage::read)
+        .await
+        .unwrap_or_default();
+    Json(json!({ "usage": usage }))
 }
 
 /// Brings the window of a session to the front, through the same audited tool

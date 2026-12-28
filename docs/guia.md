@@ -182,6 +182,8 @@ Para o Lumard saber o que cada agente está fazendo, clique em **Acompanhar todo
 | OpenCode 1.x | `~/.config/opencode/plugins/lumard-agents.js` | a versão 2 ainda não é acompanhada |
 | Antigravity | `~/.gemini/config/hooks.json` | ele não avisa pedidos de permissão, só perguntas |
 
+A pílula e a página também mostram quanto dos limites de 5h e 7d dos planos do Claude Code (assinaturas) e do Codex já foi usado. O número do Codex sai dos arquivos de sessão dele. O do Claude Code só existe para a status line, então, ao acompanhar o Claude Code, o Lumard embrulha o comando da sua `statusLine`: guarda os limites e roda o seu comando com a mesma entrada. Remover os hooks devolve o comando original. Os números são os da última resposta do agente.
+
 Os hooks (em `infra/hooks/`) só gravam arquivos pequenos em `$XDG_RUNTIME_DIR/lumard-agents` (memória, legível só por você); o texto do último pedido fica ali até a sessão fechar. Sem os hooks a sessão aparece como aberta, sem detalhe.
 
 ### Rotinas proativas

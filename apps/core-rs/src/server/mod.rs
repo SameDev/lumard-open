@@ -372,6 +372,7 @@ fn authenticated_routes() -> Router<SharedState> {
             get(routes_agent_runs::checks).post(routes_agent_runs::run_check),
         )
         .route("/v1/agent-sessions", get(routes_agent_sessions::list))
+        .route("/v1/agent-usage", get(routes_agent_sessions::usage))
         .route("/v1/agent-hooks", get(routes_agent_sessions::hooks_status))
         .route(
             "/v1/agent-hooks/:agent",

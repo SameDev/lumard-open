@@ -59,7 +59,7 @@ impl HookedAgent {
     }
 
     /// Where the agent keeps the user's configuration.
-    fn folder(self) -> Option<PathBuf> {
+    pub(crate) fn folder(self) -> Option<PathBuf> {
         let from_env = |name: &str| {
             std::env::var_os(name)
                 .filter(|dir| !dir.is_empty())
@@ -238,6 +238,69 @@ fn rewrite_groups(text: &str, source: &str, install: bool) -> Result<String, Hoo
     Ok(serde_json::to_string_pretty(&settings)? + "\n")
 }
 
+/// Claude Code reports the plan's limits only to the status line. Ours copies
+/// them to the signals folder and then runs the user's own command with the
+/// same input, so what they see does not change.
+const STATUS_LINE_HEAD: &str = r#"i=$(cat); d="$XDG_RUNTIME_DIR/lumard-agents"; r=${i#*'"rate_limits":'}; if [ -d "$d" ] && [ "$r" != "$i" ]; then (umask 077; printf '%s}}' "${r%%\}\}*}" > "$d/claude.usage.$$" && mv -f "$d/claude.usage.$$" "$d/claude.usage"); fi; printf '%s' "$i" | {
+"#;
+const STATUS_LINE_TAIL: &str = "\n}";
+const NO_STATUS_LINE: &str = "cat > /dev/null";
+
+fn status_line(settings: &Settings) -> Option<(IndexMap<String, Box<RawValue>>, String)> {
+    let line: IndexMap<String, Box<RawValue>> =
+        serde_json::from_str(settings.get("statusLine")?.get()).ok()?;
+    let command = serde_json::from_str(line.get("command")?.get()).ok()?;
+    Some((line, command))
+}
+
+/// The user's command inside ours, `None` when the command is not ours.
+fn wrapped(command: &str) -> Option<&str> {
+    command
+        .strip_prefix(STATUS_LINE_HEAD)?
+        .strip_suffix(STATUS_LINE_TAIL)
+}
+
+fn claude_status(text: &str) -> Result<HookStatus, HookError> {
+    let (settings, _) = parse(text)?;
+    let ours = status_line(&settings).is_some_and(|(_, command)| wrapped(&command).is_some());
+    Ok(match (groups_status(text, CLAUDE)?, ours) {
+        (HookStatus::Installed, false) | (HookStatus::Missing, true) => HookStatus::Outdated,
+        (status, _) => status,
+    })
+}
+
+fn rewrite_status_line(text: &str, install: bool) -> Result<String, HookError> {
+    let (mut settings, _) = parse(text)?;
+    let current = status_line(&settings);
+    let wrap = |command: &str| format!("{STATUS_LINE_HEAD}{command}{STATUS_LINE_TAIL}");
+    match (current, install) {
+        (Some((line, command)), _) => {
+            let next = match (wrapped(&command), install) {
+                (None, true) => wrap(&command),
+                (Some(NO_STATUS_LINE), false) => {
+                    settings.shift_remove("statusLine");
+                    return Ok(serde_json::to_string_pretty(&settings)? + "\n");
+                }
+                (Some(own), false) => own.to_string(),
+                _ => return Ok(text.to_string()),
+            };
+            let raw = settings["statusLine"].get().replacen(
+                line["command"].get(),
+                &serde_json::to_string(&next)?,
+                1,
+            );
+            settings.insert("statusLine".to_string(), RawValue::from_string(raw)?);
+        }
+        (None, true) if !settings.contains_key("statusLine") => {
+            let command = serde_json::to_string(&wrap(NO_STATUS_LINE))?;
+            let raw = format!("{{\n    \"type\": \"command\",\n    \"command\": {command}\n  }}");
+            settings.insert("statusLine".to_string(), RawValue::from_string(raw)?);
+        }
+        (None, _) => return Ok(text.to_string()),
+    }
+    Ok(serde_json::to_string_pretty(&settings)? + "\n")
+}
+
 fn our_entry() -> Result<Value, HookError> {
     let mut file: IndexMap<String, Value> = serde_json::from_str(ANTIGRAVITY)?;
     Ok(file.shift_remove(ENTRY).unwrap_or_default())
@@ -269,7 +332,7 @@ fn rewrite_entry(text: &str, install: bool) -> Result<String, HookError> {
 impl HookedAgent {
     fn status_of(self, text: &str) -> Result<HookStatus, HookError> {
         match self {
-            HookedAgent::Claude => groups_status(text, CLAUDE),
+            HookedAgent::Claude => claude_status(text),
             HookedAgent::Codex => groups_status(text, CODEX),
             HookedAgent::Antigravity => entry_status(text),
             HookedAgent::OpenCode => Ok(match text {
@@ -283,7 +346,9 @@ impl HookedAgent {
     /// The new file, or `None` when nothing of it is left to keep.
     fn rewrite(self, text: &str, install: bool) -> Result<Option<String>, HookError> {
         match self {
-            HookedAgent::Claude => rewrite_groups(text, CLAUDE, install).map(Some),
+            HookedAgent::Claude => {
+                rewrite_status_line(&rewrite_groups(text, CLAUDE, install)?, install).map(Some)
+            }
             HookedAgent::Codex => rewrite_groups(text, CODEX, install).map(Some),
             HookedAgent::Antigravity => rewrite_entry(text, install).map(Some),
             HookedAgent::OpenCode => Ok(install.then(|| OPENCODE.to_string())),
@@ -398,7 +463,7 @@ mod tests {
 
     #[test]
     fn installing_only_adds_lines_and_removing_restores_the_file() {
-        let installed = rewrite_groups(MINE, CLAUDE, true).unwrap();
+        let installed = CLAUDE_CODE.rewrite(MINE, true).unwrap().unwrap();
         assert_eq!(
             CLAUDE_CODE.status_of(&installed).unwrap(),
             HookStatus::Installed
@@ -411,8 +476,14 @@ mod tests {
                 "perdeu ou moveu: {line}"
             );
         }
-        assert_eq!(rewrite_groups(&installed, CLAUDE, false).unwrap(), MINE);
-        assert_eq!(rewrite_groups(&installed, CLAUDE, true).unwrap(), installed);
+        assert_eq!(
+            CLAUDE_CODE.rewrite(&installed, false).unwrap().unwrap(),
+            MINE
+        );
+        assert_eq!(
+            CLAUDE_CODE.rewrite(&installed, true).unwrap().unwrap(),
+            installed
+        );
     }
 
     #[test]
@@ -421,7 +492,7 @@ mod tests {
         assert_eq!(CLAUDE_CODE.status_of(MINE).unwrap(), HookStatus::Missing);
         let old = r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"touch x/lumard-agents/y"}]}]}}"#;
         assert_eq!(CLAUDE_CODE.status_of(old).unwrap(), HookStatus::Outdated);
-        let updated = rewrite_groups(old, CLAUDE, true).unwrap();
+        let updated = CLAUDE_CODE.rewrite(old, true).unwrap().unwrap();
         assert_eq!(
             CLAUDE_CODE.status_of(&updated).unwrap(),
             HookStatus::Installed
@@ -542,5 +613,53 @@ mod tests {
             assert_eq!(output.stdout, b"{}\n");
         }
         assert_eq!(std::fs::read_dir(&signals).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn the_status_line_keeps_working_and_leaves_the_limits_behind() {
+        let mine = "{\n  \"statusLine\": { \"type\": \"command\",  \"command\": \"tr a-z A-Z; echo \\\"fim\\\"\", \"padding\": 0 }\n}\n";
+        let installed = CLAUDE_CODE.rewrite(mine, true).unwrap().unwrap();
+        assert_eq!(
+            CLAUDE_CODE.status_of(&installed).unwrap(),
+            HookStatus::Installed
+        );
+        assert_eq!(
+            CLAUDE_CODE.rewrite(&installed, false).unwrap().unwrap(),
+            mine
+        );
+        let hooks_only = rewrite_groups(mine, CLAUDE, true).unwrap();
+        assert_eq!(
+            CLAUDE_CODE.status_of(&hooks_only).unwrap(),
+            HookStatus::Outdated
+        );
+
+        let runtime = tempfile::tempdir().unwrap();
+        let signals = runtime.path().join("lumard-agents");
+        std::fs::create_dir(&signals).unwrap();
+        let (settings, _) = parse(&installed).unwrap();
+        let (_, command) = status_line(&settings).unwrap();
+        let run = |input: &str| {
+            let mut child = std::process::Command::new("sh")
+                .args(["-c", &command])
+                .env("XDG_RUNTIME_DIR", runtime.path())
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            let mut stdin = child.stdin.take().unwrap();
+            stdin.write_all(input.as_bytes()).unwrap();
+            drop(stdin);
+            String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
+        };
+        assert_eq!(run("{\"a\":1}"), "{\"A\":1}fim\n");
+        assert_eq!(std::fs::read_dir(&signals).unwrap().count(), 0);
+
+        let limits = r#"{"five_hour":{"used_percentage":23.5,"resets_at":1},"seven_day":{"used_percentage":41.2,"resets_at":2}}"#;
+        let input = format!("{{\"cwd\":\"/x\",\"rate_limits\":{limits},\"b\":{{\"c\":{{}}}}}}");
+        assert_eq!(run(&input), input.to_uppercase() + "fim\n");
+        assert_eq!(
+            std::fs::read_to_string(signals.join("claude.usage")).unwrap(),
+            limits
+        );
     }
 }

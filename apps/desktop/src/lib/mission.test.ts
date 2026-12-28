@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentRun, AgentSession, TerminalDescriptor } from "@lumard/contracts";
-import { buildMission, missionSummary, pillHeadline, pillSize } from "./mission.js";
+import { buildMission, missionSummary, pillHeadline, pillSize, tightestUsage } from "./mission.js";
 
 const now = Date.parse("2026-12-28T15:00:00Z");
 
@@ -84,5 +84,13 @@ describe("pill", () => {
     expect(pillSize(false, 2, true).width).toBeGreaterThan(pillSize(false, 2, false).width);
     expect(pillSize(true, 2, false).height).toBe(198);
     expect(pillSize(true, 9, false)).toEqual(pillSize(true, 6, true));
+  });
+
+  it("makes room for usage and picks the plan closest to its limit", () => {
+    expect(pillSize(true, 2, false, 2).height).toBe(pillSize(true, 2, false).height + 81);
+    expect(pillSize(false, 2, false, 1).width).toBeGreaterThan(pillSize(false, 2, false).width);
+    const plan = (agent: string, ...used: number[]) => ({ agent, updatedAt: "", windows: used.map((usedPercent) => ({ label: "5h" as const, usedPercent, resetsAt: "" })) });
+    expect(tightestUsage([])).toBeNull();
+    expect(tightestUsage([plan("claude", 20, 41), plan("codex", 60, 5), plan("agy")])?.agent).toBe("codex");
   });
 });
