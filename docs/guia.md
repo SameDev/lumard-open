@@ -167,6 +167,23 @@ Já presente no Core Rust: autenticação local, migrações SQLite, Event Bus/W
 
 Em conversas de projeto, o Core carrega automaticamente instruções e arquivos de contexto enviados pelo usuário. O agente pode consultar `git.status`, `git.diff`, `system.get_status`, `llm.list_models`, Obsidian, Telegram e, fora do modo Privado, `web.search`/`browser.open_page` usando chamadas nativas do provider. O Core valida cada chamada contra a allowlist, registra sua execução e publica `tool.started`, `tool.completed` ou `tool.failed` no Activity Stream. A interface mostra quando o modelo está pensando e quando está pesquisando. A rota autenticada `/v1/tools/:name/execute` continua disponível para diagnóstico manual.
 
+### Agentes
+
+A página Agentes mostra todo Claude Code, Codex, OpenCode e Antigravity aberto na máquina, em qualquer terminal, separado em "Precisam de você", "Rodando", "Prontos" e "Abertos". Os que o próprio Lumard abriu podem ser respondidos (GO / NO-GO), revisados e parados ali. Os que você abriu por fora podem ser vistos e trazidos para a frente (KDE Plasma 6, com o Controle local ligado).
+
+A pílula no topo da tela mostra o mesmo resumo por cima das outras janelas, com o ícone de cada agente, e fica laranja quando algum precisa de você. Clique para ver a lista, clique num agente para ir até ele, arraste para mover. Para esconder ou mostrar, use a página Agentes.
+
+Para o Lumard saber o que cada agente está fazendo, clique em **Acompanhar todos** (ou em **acompanhar** ao lado de cada um) na coluna à direita; o mesmo lugar remove. O Lumard acrescenta hooks na configuração de cada agente sem mexer nos seus e guarda antes uma cópia do arquivo em `~/.local/share/lumard/backups`:
+
+| Agente | Arquivo | O que falta |
+|---|---|---|
+| Claude Code | `~/.claude/settings.json` | nada |
+| Codex | `~/.codex/hooks.json` | digite `/hooks` no Codex e confie nos hooks do Lumard; sem isso ele não os roda |
+| OpenCode 1.x | `~/.config/opencode/plugins/lumard-agents.js` | a versão 2 ainda não é acompanhada |
+| Antigravity | `~/.gemini/config/hooks.json` | ele não avisa pedidos de permissão, só perguntas |
+
+Os hooks (em `infra/hooks/`) só gravam arquivos pequenos em `$XDG_RUNTIME_DIR/lumard-agents` (memória, legível só por você); o texto do último pedido fica ali até a sessão fechar. Sem os hooks a sessão aparece como aberta, sem detalhe.
+
 ### Rotinas proativas
 
 Uma rotina (`/v1/routines`) pode ganhar um horário diário (`dailyAt`, formato `HH:MM`). O `routines_scheduler` do Core roda em background a cada minuto e, quando chega a hora (horário local da máquina), injeta o prompt da rotina numa sessão dedicada (`channel: "system"`, uma por rotina, reaproveitada a cada execução) e deixa o loop normal de tool-calling assumir — inclusive o motor de confirmação, se a rotina tentar algo `write`/`dangerous`. Nada roda fora dos trilhos: a execução fica visível como qualquer outra conversa.

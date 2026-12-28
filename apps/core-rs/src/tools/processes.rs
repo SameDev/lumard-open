@@ -299,6 +299,14 @@ mod tests {
             .spawn()
             .unwrap();
         let pid = child.id();
+        // spawn() can return before the kernel has renamed the new process.
+        for _ in 0..100 {
+            let name = std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default();
+            if name.trim() == "sleep" {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         assert!(kill_refusal(pid, "other").unwrap().contains("mudou"));
         assert!(kill_refusal(pid, "sleep").is_none());
         let _ = child.kill();

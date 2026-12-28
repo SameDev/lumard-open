@@ -1,0 +1,123 @@
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::Json;
+use serde_json::{json, Value};
+
+use super::error::ApiError;
+use super::routes_terminals::enabled;
+use super::routes_tools::execute_audited_tool;
+use super::{publish_event, SharedState};
+use crate::agent_hooks::{HookError, HookedAgent};
+use crate::agent_sessions;
+use crate::events::bus::LumardEvent;
+use crate::tool_sdk::ToolOutcome;
+
+pub async fn list(State(state): State<SharedState>) -> Json<Value> {
+    Json(json!({ "sessions": agent_sessions::list(&state.db).await }))
+}
+
+/// Brings the window of a session to the front, through the same audited tool
+/// the agent uses.
+pub async fn focus(
+    State(state): State<SharedState>,
+    Path(pid): Path<u32>,
+) -> Result<StatusCode, ApiError> {
+    enabled(&state)?;
+    let folder = agent_sessions::session_folder(pid).ok_or_else(|| {
+        ApiError::not_found(
+            "SESSION_NOT_FOUND",
+            "Essa sessão de agente já não está aberta.",
+        )
+    })?;
+    let outcome = execute_audited_tool(
+        &state,
+        "desktop.focus_window",
+        json!({ "app": folder, "pid": pid }),
+        None,
+        None,
+        false,
+    )
+    .await;
+    match outcome {
+        Some((_, ToolOutcome::Ok { .. })) => Ok(StatusCode::NO_CONTENT),
+        Some((_, ToolOutcome::Err { code, message, .. })) => {
+            Err(ApiError::new(StatusCode::CONFLICT, code, message))
+        }
+        None => Err(ApiError::not_found(
+            "TOOL_NOT_FOUND",
+            "O controle de janelas não está disponível.",
+        )),
+    }
+}
+
+impl From<HookError> for ApiError {
+    fn from(error: HookError) -> Self {
+        match error {
+            HookError::AgentNotFound => ApiError::not_found(
+                "AGENT_NOT_FOUND",
+                "Não achei a pasta de configuração deste agente. Abra-o uma vez e tente de novo.",
+            ),
+            HookError::Unreadable(place) => ApiError::conflict(
+                "AGENT_SETTINGS_INVALID",
+                format!("O arquivo de configuração não é um JSON válido ({place}); não mexi nele."),
+            ),
+            HookError::ChangedMeanwhile => ApiError::conflict(
+                "AGENT_SETTINGS_CHANGED",
+                "O arquivo de configuração mudou enquanto eu preparava a alteração; tente de novo.",
+            ),
+            HookError::Io(error) => ApiError::internal(format!(
+                "Não consegui acessar o arquivo de configuração do agente: {error}"
+            )),
+        }
+    }
+}
+
+fn hooks_view(agent: HookedAgent, backup: Option<std::path::PathBuf>) -> Value {
+    let status = if agent.is_present() {
+        match agent.status() {
+            Ok(status) => json!(status),
+            Err(_) => json!("unreadable"),
+        }
+    } else {
+        json!("absent")
+    };
+    json!({ "agent": agent.id(), "status": status, "path": agent.path(), "backup": backup })
+}
+
+pub async fn hooks_status() -> Json<Value> {
+    let agents: Vec<Value> = HookedAgent::ALL
+        .into_iter()
+        .map(|agent| hooks_view(agent, None))
+        .collect();
+    Json(json!({ "agents": agents }))
+}
+
+pub async fn install_hooks(
+    State(state): State<SharedState>,
+    Path(agent): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    change_hooks(&state, &agent, true)
+}
+
+pub async fn remove_hooks(
+    State(state): State<SharedState>,
+    Path(agent): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    change_hooks(&state, &agent, false)
+}
+
+/// Only the user reaches this, from the app: it is not a tool, so the agent
+/// can never rewrite another program's settings.
+fn change_hooks(state: &SharedState, agent: &str, install: bool) -> Result<Json<Value>, ApiError> {
+    enabled(state)?;
+    let agent = HookedAgent::from_id(agent).ok_or(HookError::AgentNotFound)?;
+    let backup = agent.change(&state.config.data_dir.join("backups"), install)?;
+    let kind = if install {
+        "agent_hooks.installed"
+    } else {
+        "agent_hooks.removed"
+    };
+    let view = hooks_view(agent, backup);
+    publish_event(state, LumardEvent::new(kind, None, view.clone()));
+    Ok(Json(view))
+}

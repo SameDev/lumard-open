@@ -1,8 +1,10 @@
 pub mod adaptive_memory;
 pub mod agent;
 pub mod agent_checks;
+pub mod agent_hooks;
 pub mod agent_review;
 pub mod agent_runs;
+pub mod agent_sessions;
 pub mod agent_watch;
 pub mod browser;
 pub mod clickup;

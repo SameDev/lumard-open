@@ -19,3 +19,6 @@ If you hold the rights to ENA and want something changed or removed, open an iss
 - [Matt Pocock's skills](https://github.com/mattpocock/skills), downloaded by `infra/skills/sync.sh`
 - Space Grotesk, Fira Sans and Space Mono, through Fontsource
 - Font Awesome Free
+- Agent marks in `apps/desktop/src/components/agents/AgentMark.vue`, from [Lobe Icons](https://github.com/lobehub/lobe-icons), Copyright (c) 2023 LobeHub, under the same MIT terms as this repository's `LICENSE`
+
+The Claude Code, Codex, OpenCode and Antigravity names and marks belong to their owners. They appear only to tell the agents apart; Lumard is not affiliated with or endorsed by any of them.

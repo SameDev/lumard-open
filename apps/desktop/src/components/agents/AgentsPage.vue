@@ -1,0 +1,226 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { agentHooksResponseSchema, agentHooksSchema, type AgentHooks, type AgentRun } from "@lumard/contracts";
+import { useMission } from "../../composables/useMission.js";
+import { formatElapsed, needsAnswer } from "../../lib/agentReview.js";
+import { request } from "../../lib/api.js";
+import { confirmDialog } from "../../lib/confirm.js";
+import { agentNames, type MissionGroup, type MissionItem } from "../../lib/mission.js";
+import AgentMark from "./AgentMark.vue";
+
+const props = defineProps<{ localControl: boolean }>();
+const emit = defineEmits<{ open: [terminalId: string] }>();
+
+const { mission, summary, now, loaded, error, refresh } = useMission(() => props.localControl);
+
+const sections: Array<{ group: MissionGroup; title: string }> = [
+  { group: "needsYou", title: "Precisam de você" },
+  { group: "working", title: "Rodando" },
+  { group: "done", title: "Prontos" },
+  { group: "open", title: "Abertos" }
+];
+const visible = computed(() => sections.filter((section) => mission.value[section.group].length > 0));
+
+const busy = ref("");
+const actionError = ref("");
+
+const sincePrefix: Record<MissionGroup, string> = { needsYou: "esperando há", working: "há", done: "terminou há", open: "aberto há" };
+const elapsed = (item: MissionItem) => (item.since ? `${sincePrefix[item.group]} ${formatElapsed(now.value - Date.parse(item.since))}` : "");
+const askingRun = (item: MissionItem): AgentRun | null => (item.source.kind === "run" && needsAnswer(item.source.run) ? item.source.run : null);
+const terminalOf = (item: MissionItem) => (item.source.kind === "run" ? item.source.run.terminalId : item.source.kind === "terminal" ? item.source.terminal.id : "");
+/** Commits and destructive requests need a typed word, which only the review has. */
+const quickAnswer = (run: AgentRun) => Boolean(run.promptExcerpt) && !run.destructivePrompt && !run.commitRequest;
+
+async function act(item: MissionItem, action: () => Promise<unknown>, fallback: string) {
+  if (busy.value) return;
+  busy.value = item.key;
+  actionError.value = "";
+  try {
+    await action();
+    await refresh();
+  } catch (cause) {
+    actionError.value = cause instanceof Error ? cause.message : fallback;
+  } finally {
+    busy.value = "";
+  }
+}
+
+function answer(item: MissionItem, run: AgentRun, choice: "approve" | "deny") {
+  return act(item, () => request(`/v1/agent-runs/${encodeURIComponent(run.fullId)}/answer`, { method: "POST", body: JSON.stringify({ choice, seen: run.promptExcerpt }) }), "Não foi possível responder ao agente.");
+}
+
+function focusWindow(item: MissionItem, pid: number) {
+  return act(item, () => request(`/v1/agent-sessions/${pid}/focus`, { method: "POST" }), "Não foi possível trazer a janela.");
+}
+
+async function stop(item: MissionItem) {
+  const confirmed = await confirmDialog({ title: "Parar este agente?", message: `${agentNames[item.agent] ?? item.agent} em ${item.project} será encerrado. Os arquivos que ele já mudou ficam como estão.`, confirmLabel: "Parar", danger: true });
+  if (confirmed) await act(item, () => request(`/v1/terminals/${encodeURIComponent(terminalOf(item))}`, { method: "DELETE" }), "Não foi possível parar o agente.");
+}
+
+const hooks = ref<AgentHooks[]>([]);
+const hooksBusy = ref(false);
+const hooksNote = ref("");
+const hooksError = ref("");
+const pendingHooks = computed(() => hooks.value.filter((item) => item.status === "missing" || item.status === "outdated"));
+const codexInstalled = computed(() => hooks.value.some((item) => item.agent === "codex" && item.status === "installed"));
+
+const hooksText: Record<AgentHooks["status"], string> = {
+  installed: "acompanhando",
+  outdated: "outra versão",
+  missing: "só se está aberto",
+  unreadable: "configuração ilegível",
+  absent: "não instalado"
+};
+
+async function loadHooks() {
+  try {
+    hooks.value = agentHooksResponseSchema.parse(await request<unknown>("/v1/agent-hooks")).agents;
+  } catch (cause) {
+    hooksError.value = cause instanceof Error ? cause.message : "Não foi possível ler a configuração dos agentes.";
+  }
+}
+
+async function changeHooks(targets: AgentHooks[], install: boolean) {
+  if (hooksBusy.value || !targets.length) return;
+  const names = targets.map((item) => agentNames[item.agent] ?? item.agent).join(", ");
+  const paths = targets.map((item) => item.path).join(", ");
+  const confirmed = await confirmDialog(install
+    ? { title: `Acompanhar ${names}?`, message: `O Lumard adiciona hooks em ${paths}, sem mexer nos seus, e guarda antes uma cópia do que já existir. Eles anotam só nesta máquina, em memória, quando cada sessão começa, trabalha, pergunta e termina, com o texto do seu último pedido. Nada vai para a rede.`, confirmLabel: "Acompanhar" }
+    : { title: `Parar de acompanhar ${names}?`, message: `Só os hooks do Lumard saem de ${paths}. As sessões continuam aparecendo, sem detalhe do que estão fazendo.`, confirmLabel: "Remover", danger: true });
+  if (!confirmed) return;
+  hooksBusy.value = true;
+  hooksError.value = "";
+  hooksNote.value = "";
+  try {
+    for (const target of targets) {
+      const changed = agentHooksSchema.parse(await request<unknown>(`/v1/agent-hooks/${target.agent}`, { method: install ? "POST" : "DELETE" }));
+      hooks.value = hooks.value.map((item) => (item.agent === changed.agent ? changed : item));
+    }
+    hooksNote.value = install ? "Pronto. Codex, OpenCode e Antigravity já abertos precisam ser reabertos." : "Removido.";
+  } catch (cause) {
+    hooksError.value = cause instanceof Error ? cause.message : "Não foi possível alterar a configuração do agente.";
+  } finally {
+    hooksBusy.value = false;
+  }
+}
+
+const pillVisible = ref<boolean | null>(null);
+let unlistenPill: (() => void) | undefined;
+
+async function togglePill() {
+  await invoke("set_pill_visible", { visible: !pillVisible.value }).catch(() => undefined);
+}
+
+onMounted(async () => {
+  void loadHooks();
+  try {
+    pillVisible.value = await invoke<boolean>("pill_visible");
+    unlistenPill = await listen<boolean>("pill-visible", (event) => { pillVisible.value = event.payload; });
+  } catch { /* no navegador não há janelas flutuantes */ }
+});
+onUnmounted(() => unlistenPill?.());
+</script>
+
+<template>
+  <div class="log-page agents">
+    <header class="log-head">
+      <div class="log-date"><h1>Agentes</h1><p aria-live="polite">{{ error ? "sem leitura da máquina" : loaded ? summary : "lendo a máquina…" }}</p></div>
+    </header>
+
+    <div class="log-body">
+      <div>
+        <p v-if="error || actionError" class="log-error" role="alert">{{ actionError || error }}</p>
+        <p v-if="loaded && !visible.length && !error" class="log-quiet">Nenhum agente aberto. Abra o Claude Code, Codex, OpenCode ou Antigravity em qualquer terminal e ele aparece aqui.</p>
+
+        <section v-for="section in visible" :key="section.group" class="log-section" :class="`group-${section.group}`">
+          <header><h2>{{ section.title }}</h2></header>
+          <ul>
+            <li v-for="item in mission[section.group]" :key="item.key" :aria-busy="busy === item.key">
+              <AgentMark class="mark" :agent="item.agent" :group="item.group" />
+              <div class="body">
+                <h3>{{ item.project }}</h3>
+                <p class="text" :title="item.text">{{ item.text }}</p>
+                <p class="detail">{{ agentNames[item.agent] ?? item.agent }}<template v-if="item.detail"> · {{ item.detail }}</template></p>
+                <pre v-if="askingRun(item)?.promptExcerpt">{{ askingRun(item)?.promptExcerpt }}</pre>
+              </div>
+              <div class="side">
+                <time>{{ elapsed(item) }}</time>
+                <div class="actions">
+                  <template v-if="askingRun(item) && quickAnswer(askingRun(item)!)">
+                    <button type="button" class="log-go" :disabled="!localControl || Boolean(busy)" @click="answer(item, askingRun(item)!, 'approve')">GO</button>
+                    <button type="button" class="log-nogo" :disabled="!localControl || Boolean(busy)" @click="answer(item, askingRun(item)!, 'deny')">NO-GO</button>
+                  </template>
+                  <button v-if="item.source.kind === 'session'" type="button" class="log-link" :disabled="!localControl || Boolean(busy)" @click="focusWindow(item, item.source.session.pid)">ir para a janela</button>
+                  <template v-else>
+                    <button type="button" class="log-link" :disabled="!localControl" @click="emit('open', terminalOf(item))">{{ item.group === "done" ? "revisar" : "abrir" }}</button>
+                    <button v-if="item.group === 'working' || item.source.kind === 'terminal'" type="button" class="log-link" :disabled="!localControl || Boolean(busy)" @click="stop(item)">parar</button>
+                  </template>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <aside class="log-margin">
+        <section v-if="pillVisible !== null" class="margin-block">
+          <h2>Pílula na tela</h2>
+          <p>Fica no topo, por cima das janelas, e avisa quando um agente precisa de você.</p>
+          <button type="button" :class="pillVisible ? 'log-nogo' : 'log-go'" @click="togglePill">{{ pillVisible ? "Esconder" : "Mostrar" }}</button>
+        </section>
+
+        <section class="margin-block">
+          <h2>O que o Lumard acompanha</h2>
+          <ul class="hooked">
+            <li v-for="item in hooks" :key="item.agent">
+              <AgentMark :agent="item.agent" :group="item.status === 'installed' ? 'working' : 'open'" class="small" />
+              <div><strong>{{ agentNames[item.agent] }}</strong><small>{{ hooksText[item.status] }}</small></div>
+              <button v-if="item.status === 'installed'" type="button" class="log-link" :disabled="!localControl || hooksBusy" @click="changeHooks([item], false)">remover</button>
+              <button v-else-if="item.status === 'missing' || item.status === 'outdated'" type="button" class="log-link" :disabled="!localControl || hooksBusy" @click="changeHooks([item], true)">{{ item.status === "outdated" ? "atualizar" : "acompanhar" }}</button>
+            </li>
+          </ul>
+          <button v-if="pendingHooks.length > 1" type="button" class="log-go" :disabled="!localControl || hooksBusy" @click="changeHooks(pendingHooks, true)">Acompanhar todos</button>
+          <p v-if="codexInstalled" class="hint">O Codex só roda hooks que você aprovou: digite <code>/hooks</code> nele e confie nos do Lumard.</p>
+          <p v-if="hooksNote" role="status">{{ hooksNote }}</p>
+          <p v-if="hooksError" class="log-error" role="alert">{{ hooksError }}</p>
+        </section>
+
+        <p v-if="!localControl" class="off">Para agir sobre os agentes daqui, ligue o Controle local em Preferências.</p>
+      </aside>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.log-section:first-of-type { margin-top: 0; }
+ul { margin: 0; padding: 0; list-style: none; }
+li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 16px; padding: 18px 0; border-top: 1px solid var(--rule); }
+.mark { --size: 28px; margin-top: 1px; }
+h3 { margin: 0; overflow-wrap: anywhere; font-size: 18px; font-weight: 500; line-height: 1.35; }
+.text { display: -webkit-box; margin: 4px 0 0; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.group-needsYou .text { color: var(--accent-soft); }
+.detail { margin: 5px 0 0; overflow-wrap: anywhere; color: var(--text-dim); font-size: 13px; line-height: 1.45; }
+pre { max-height: 180px; margin: 10px 0 0; padding: 0 0 0 12px; overflow: auto; border-left: 1px solid var(--hairline-strong); color: var(--text-dim); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.side { display: grid; align-content: start; justify-items: end; gap: 10px; padding-top: 5px; }
+time { color: var(--text-faint); font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+.margin-block p, .off { margin: 0 0 12px; color: var(--text-dim); font-size: 13px; line-height: 1.5; }
+.margin-block .log-error { margin: 12px 0 0; color: var(--danger); }
+.margin-block [role="status"] { margin: 12px 0 0; }
+.hooked { margin-bottom: 16px; }
+.hooked li { grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 9px 0; }
+.hooked li:first-child { border-top: 0; }
+.hooked strong, .hooked small { display: block; }
+.hooked strong { font-size: 13px; font-weight: 500; }
+.hooked small { color: var(--text-dim); font-size: 12px; }
+.margin-block .hint { margin: 14px 0 0; }
+.hint code { color: var(--text); font-family: var(--font-mono); font-size: 12px; }
+.small { --size: 16px; }
+.small :deep(i) { display: none; }
+.small.working :deep(svg) { opacity: 1; }
+dd { margin: 0; color: var(--text-dim); text-align: right; }
+button:disabled { cursor: default; opacity: .5; }
+</style>

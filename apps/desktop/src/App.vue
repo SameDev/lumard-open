@@ -5,6 +5,7 @@ import EnaMask from "./components/voice/EnaMask.vue";
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import type { ActivityResponse, Confirmation, LlmProvider, Memory, Message, Project, Session, SettingsResponse, Task, UiPreferences } from "@lumard/contracts";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, PhysicalPosition, PhysicalSize, primaryMonitor } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import ModelComparisons from "./components/ModelComparisons.vue";
@@ -58,6 +59,7 @@ const RoutinesPage = defineAsyncComponent(() => import("./components/routines/Ro
 const InfraPage = defineAsyncComponent(() => import("./components/infra/InfraPage.vue"));
 const IntegrationsPanel = defineAsyncComponent(() => import("./components/IntegrationsPanel.vue"));
 const ProjectDetailPage = defineAsyncComponent(() => import("./components/projects/ProjectDetailPage.vue"));
+const AgentsPage = defineAsyncComponent(() => import("./components/agents/AgentsPage.vue"));
 const TasksPage = defineAsyncComponent(() => import("./components/tasks/TasksPage.vue"));
 const MemoriesPanel = defineAsyncComponent(() => import("./components/memories/MemoriesPanel.vue"));
 const WeeklyReviewPage = defineAsyncComponent(() => import("./components/review/WeeklyReviewPage.vue"));
@@ -307,6 +309,7 @@ let openWhisprAutoSendTimeout: number | undefined;
 let currentSpeechAudio: HTMLAudioElement | undefined;
 const navItems: Array<{ key: string; icon: string; disabled?: boolean }> = [
   { key: "Hoje", icon: "fa-solid fa-sun" },
+  { key: "Agentes", icon: "fa-solid fa-tower-broadcast" },
   { key: "Conversas", icon: "fa-solid fa-comments" },
   { key: "Tarefas", icon: "fa-solid fa-list-check" }
 ];
@@ -381,6 +384,7 @@ const earStateLabel = computed(() => earFollowUp.value && earState.value === "li
 let unlistenClose: (() => void) | undefined;
 let unlistenWidgetFocus: (() => void) | undefined;
 let unlistenMainFocus: (() => void) | undefined;
+let unlistenOpenAgents: (() => void) | undefined;
 let widgetOpeningTimer: number | undefined;
 let coreRetryTimer: number | undefined;
 let coreBootstrapRunning = false;
@@ -1036,6 +1040,8 @@ onMounted(async () => {
       });
     } catch { /* browser preview */ }
   } else {
+    try { unlistenOpenAgents = await listen("open-agents", () => { settingsOpen.value = false; selectNav("Agentes"); }); }
+    catch { /* browser preview */ }
     try { unlistenMainFocus = await getCurrentWindow().onFocusChanged(({ payload: focused }) => { mainWindowFocused.value = focused; }); }
     catch { /* browser preview */ }
   }
@@ -1058,6 +1064,7 @@ onUnmounted(() => {
   unlistenClose?.();
   unlistenWidgetFocus?.();
   unlistenMainFocus?.();
+  unlistenOpenAgents?.();
   clearChatImageAttachments();
   if (widgetOpeningTimer !== undefined) window.clearTimeout(widgetOpeningTimer);
   if (coreRetryTimer !== undefined) window.clearTimeout(coreRetryTimer);
@@ -1274,6 +1281,10 @@ onUnmounted(() => {
 
       <div v-else-if="activeNav === 'Rotinas'" class="section-view page-view">
         <RoutinesPage :routines="routines" :routine-form="routineForm" @save="saveRoutine" @use="useRoutine" @delete="deleteRoutine" @toggle-enabled="toggleRoutineEnabled" @set-schedule="setRoutineSchedule" @set-event-trigger="setRoutineEventTrigger" />
+      </div>
+
+      <div v-else-if="activeNav === 'Agentes'" class="section-view page-view agents-view">
+        <AgentsPage :local-control="localControl" @open="activeTerminalId = $event; activeNav = 'Terminal'" />
       </div>
 
       <div v-else-if="activeNav === 'Infra'" class="section-view page-view infra-view">

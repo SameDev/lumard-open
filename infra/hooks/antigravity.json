@@ -1,0 +1,49 @@
+{
+  "lumard": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "i=$(cat); echo \"{}\"; f=\"$XDG_RUNTIME_DIR/lumard-agents/$PPID\"; [ -d \"${f%/*}\" ] && [ \"$(cat \"/proc/$PPID/comm\")\" = agy ] || exit 0; c=${i#*'\"conversationId\":\"'}; r=${i#*'\"rootConversationId\":\"'}; [ \"$r\" = \"$i\" ] || [ \"${c%%\\\"*}\" = \"${r%%\\\"*}\" ] || exit 0; : > \"$f.start\"; exit 0",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "i=$(cat); echo \"{}\"; f=\"$XDG_RUNTIME_DIR/lumard-agents/$PPID\"; [ -d \"${f%/*}\" ] && [ \"$(cat \"/proc/$PPID/comm\")\" = agy ] || exit 0; c=${i#*'\"conversationId\":\"'}; r=${i#*'\"rootConversationId\":\"'}; [ \"$r\" = \"$i\" ] || [ \"${c%%\\\"*}\" = \"${r%%\\\"*}\" ] || exit 0; if [ ! -e \"$f.prompt\" ] || [ \"$f.done\" -nt \"$f.prompt\" ]; then umask 077; printf \"%s\" \"$i\" > \"$f.prompt\"; else : > \"$f.tool\"; fi; exit 0",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "ask_question",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "i=$(cat); echo \"{}\"; f=\"$XDG_RUNTIME_DIR/lumard-agents/$PPID\"; [ -d \"${f%/*}\" ] && [ \"$(cat \"/proc/$PPID/comm\")\" = agy ] || exit 0; umask 077; printf \"%s\" \"$i\" > \"$f.ask\"; exit 0",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "i=$(cat); echo \"{}\"; f=\"$XDG_RUNTIME_DIR/lumard-agents/$PPID\"; [ -d \"${f%/*}\" ] && [ \"$(cat \"/proc/$PPID/comm\")\" = agy ] || exit 0; : > \"$f.tool\"; exit 0",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "i=$(cat); echo \"{}\"; f=\"$XDG_RUNTIME_DIR/lumard-agents/$PPID\"; [ -d \"${f%/*}\" ] && [ \"$(cat \"/proc/$PPID/comm\")\" = agy ] || exit 0; c=${i#*'\"conversationId\":\"'}; r=${i#*'\"rootConversationId\":\"'}; [ \"$r\" = \"$i\" ] || [ \"${c%%\\\"*}\" = \"${r%%\\\"*}\" ] || exit 0; case \"$i\" in *'\"fullyIdle\":false'*) : > \"$f.tool\";; *) : > \"$f.done\";; esac; exit 0",
+        "timeout": 5
+      }
+    ]
+  }
+}

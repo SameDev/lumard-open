@@ -625,6 +625,29 @@ export const agentRunsResponseSchema = z.object({
   runs: z.array(agentRunSchema),
   availableAgents: z.record(z.boolean())
 });
+export const agentSessionSchema = z.object({
+  pid: z.number().int().positive(),
+  agent: z.string(),
+  project: z.string(),
+  cwd: z.string(),
+  branch: z.string().nullable(),
+  changedFiles: z.number().int().nonnegative().nullable(),
+  state: z.enum(["needs_you", "working", "done", "open", "unknown"]),
+  since: z.string().nullable(),
+  startedAt: z.string(),
+  task: z.string().nullable(),
+  question: z.string().nullable()
+});
+export type AgentSession = z.infer<typeof agentSessionSchema>;
+export const agentSessionsResponseSchema = z.object({ sessions: z.array(agentSessionSchema) });
+export const agentHooksSchema = z.object({
+  agent: z.enum(["claude", "codex", "opencode", "agy"]),
+  status: z.enum(["installed", "outdated", "missing", "unreadable", "absent"]),
+  path: z.string().nullable(),
+  backup: z.string().nullable()
+});
+export const agentHooksResponseSchema = z.object({ agents: z.array(agentHooksSchema) });
+export type AgentHooks = z.infer<typeof agentHooksSchema>;
 export const agentRunReportSchema = z.object({
   run: agentRunSchema,
   git: z.object({

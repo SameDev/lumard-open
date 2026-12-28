@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the Lumard desktop, mini chat and floating launcher",
-  "windows": ["main", "widget", "launcher"],
+  "description": "Permissions for the Lumard desktop, mini chat, floating launcher and agents pill",
+  "windows": ["main", "widget", "launcher", "pill"],
   "permissions": [
     "core:default",
     "core:window:allow-show",

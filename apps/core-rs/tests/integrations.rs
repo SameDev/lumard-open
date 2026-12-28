@@ -107,3 +107,21 @@ async fn jobs_reject_writes_and_audit_read_execution_with_job_id() {
     }
     panic!("job did not create an audited tool call");
 }
+
+#[tokio::test]
+async fn changing_agent_hooks_needs_local_control() {
+    for method in ["POST", "DELETE"] {
+        let response = lumard_core::server::build_router(common::test_state("secret"))
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(method)
+                    .uri("/v1/agent-hooks/codex")
+                    .header("authorization", "Bearer secret")
+                    .body(axum::body::Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), axum::http::StatusCode::FORBIDDEN);
+    }
+}

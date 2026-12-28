@@ -139,7 +139,17 @@ impl LumardTool for DesktopFocusWindowTool {
             Ok(windows) => windows,
             Err(message) => return kwin_failure(message),
         };
-        let Some(window) = kwin::find_window(&windows, &query) else {
+        // An agent session names its own process: the window comes from it, and
+        // `app` is the session's folder.
+        let session = input
+            .get("pid")
+            .and_then(Value::as_u64)
+            .and_then(|pid| u32::try_from(pid).ok());
+        let found = match session {
+            Some(pid) => crate::agent_sessions::window_of(&windows, pid, &query),
+            None => kwin::find_window(&windows, &query),
+        };
+        let Some(window) = found else {
             return ToolOutcome::err(
                 "WINDOW_NOT_FOUND",
                 format!("Não achei nenhuma janela de {query} aberta."),
