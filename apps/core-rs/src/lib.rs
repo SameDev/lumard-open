@@ -9,6 +9,7 @@ pub mod clickup;
 pub mod config;
 pub mod custom_protocols;
 pub mod db;
+pub mod digest;
 pub mod events;
 pub mod focus;
 pub mod git_workspace;

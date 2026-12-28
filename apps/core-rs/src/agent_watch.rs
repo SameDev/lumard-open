@@ -85,6 +85,7 @@ pub fn watch(state: SharedState, session_id: Option<String>, terminal_id: String
                             &state,
                             &format!("{title} atingiu o limite de uso"),
                             "A tarefa e o worktree foram preservados. Continue manualmente com outra CLI em Terminal > Revisão, ou use `lumard handoff <run-id> <claude|codex|opencode|agy>`.",
+                            "essential",
                         )
                         .await;
                     }
@@ -128,6 +129,7 @@ pub fn watch(state: SharedState, session_id: Option<String>, terminal_id: String
                     &state,
                     &format!("{title} pede resposta"),
                     &format!("{last_lines}\n\nResponda no desktop ou com `lumard aprovar`."),
+                    "essential",
                 )
                 .await;
                 publish_event(
@@ -187,6 +189,7 @@ pub fn watch(state: SharedState, session_id: Option<String>, terminal_id: String
                     &state,
                     &format!("{title} {outcome}"),
                     "Confira a revisão na página Terminal.",
+                    "now",
                 )
                 .await;
                 if code == Some(0) {
@@ -266,6 +269,7 @@ async fn auto_continue_idle(state: &SharedState, terminal_id: &str, title: &str)
                 "Usei as {} rodadas automáticas. Responda no desktop se quiser continuar.",
                 run.auto_continue
             ),
+            "essential",
         )
         .await;
         return false;
@@ -275,6 +279,7 @@ async fn auto_continue_idle(state: &SharedState, terminal_id: &str, title: &str)
             state,
             &format!("{title} propõe algo que não aprovo sozinho"),
             "Menciona commit, push, merge, deploy ou algo destrutivo. Responda você.",
+            "essential",
         )
         .await;
         return false;
@@ -295,19 +300,20 @@ async fn auto_continue_idle(state: &SharedState, terminal_id: &str, title: &str)
             "Rodada {}/{}: respondi \"pode seguir\", sem commit, push, merge nem deploy.",
             run.continues_used, run.auto_continue
         ),
+        "now",
     )
     .await;
     true
 }
 
 /// Pings the user through the audited `notify.alert_user`: the desktop toast,
-/// the ear when he is at the machine, Telegram when he is not. Its hourly cap
-/// applies, so a chatty agent cannot flood him.
-async fn alert_user(state: &SharedState, title: &str, message: &str) {
+/// the ear when he is at the machine, Telegram when he is not. Its hourly caps
+/// apply, so a chatty agent cannot flood him.
+async fn alert_user(state: &SharedState, title: &str, message: &str, delivery: &str) {
     let _ = crate::server::routes_tools::execute_audited_tool(
         state,
         "notify.alert_user",
-        json!({ "title": title, "message": message }),
+        json!({ "title": title, "message": message, "delivery": delivery }),
         None,
         None,
         false,
@@ -372,6 +378,7 @@ async fn run_auto_checks(state: &SharedState, terminal_id: &str) {
         state,
         &format!("{} · verificações", run.project_name),
         &message,
+        "now",
     )
     .await;
 }

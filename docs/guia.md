@@ -129,7 +129,7 @@ Mais atalhos de voz: "Lumard, confirma" / "cancela" aceitam ou recusam a última
 
 Ao pedir por voz que Claude Code, Codex ou OpenCode investigue um alerta recente de Docker/CasaOS, o Lumard pode abrir `agent.open_diagnostics` sem projeto cadastrado. O Core inclui no turno de voz o último alerta Docker dos 30 minutos anteriores quando a fala se refere ao problema; nomes como "cloud" e "teu scale" podem ser interpretados à luz desse aviso. O terminal usa o Controle local, registra a abertura e mantém as permissões normais da CLI.
 
-Proatividade (`apps/core-rs/src/proactive.rs`, desligável com `LUMARD_PROACTIVE=false`): o Core lê um resumo da manhã uma vez por dia e avisa, falando e no Telegram, sobre problemas de infraestrutura (container parado, disco cheio, temperatura) e, com `GITHUB_TOKEN`, sobre PRs novos e CI com falha.
+Proatividade (`apps/core-rs/src/proactive.rs`, desligável com `LUMARD_PROACTIVE=false`): o Core lê um resumo da manhã uma vez por dia e avisa, falando e no Telegram, sobre problemas de infraestrutura (container parado, disco cheio, temperatura) e, com `GITHUB_TOKEN`, sobre PRs novos e CI com falha. PRs, CI e container parado não interrompem: saem juntos em um único "Resumo" às 09:30 e às 18:00.
 
 Modelos: com `OPENAI_API_KEY`, os modos `auto`, `fast` e `think` usam a nuvem primeiro e o Ollama local como reserva; o modo `private` usa só o Ollama.
 
@@ -171,7 +171,7 @@ Em conversas de projeto, o Core carrega automaticamente instruções e arquivos 
 
 Uma rotina (`/v1/routines`) pode ganhar um horário diário (`dailyAt`, formato `HH:MM`). O `routines_scheduler` do Core roda em background a cada minuto e, quando chega a hora (horário local da máquina), injeta o prompt da rotina numa sessão dedicada (`channel: "system"`, uma por rotina, reaproveitada a cada execução) e deixa o loop normal de tool-calling assumir — inclusive o motor de confirmação, se a rotina tentar algo `write`/`dangerous`. Nada roda fora dos trilhos: a execução fica visível como qualquer outra conversa.
 
-Se o agente decidir que algo vale avisar, ele chama `notify.alert_user(title, message)` — risco `read`, sem confirmação (não tem ninguém pra confirmar numa rotina automática), mas limitado a 6 avisos por hora. Publica um toast no desktop (`system.notification`) e, se `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` estiverem configurados, também manda uma mensagem direto no Telegram.
+Se o agente decidir que algo vale avisar, ele chama `notify.alert_user(title, message)` — risco `read`, sem confirmação (não tem ninguém pra confirmar numa rotina automática), mas limitado a 6 avisos por hora (lembretes, avisos da rotina, foco, agentes esperando resposta e infra crítica têm cota própria, de 12). Com `delivery: "digest"`, o aviso espera o próximo resumo do dia. Publica um toast no desktop (`system.notification`) e, se `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` estiverem configurados, também manda uma mensagem direto no Telegram.
 
 Também estão no Core Rust jobs persistidos para ferramentas de leitura, Obsidian (busca/leitura e escrita confirmada), Telegram (status/atualizações e envio confirmado) e navegador Chromium isolado para leitura de páginas HTTPS. Ainda fora deste recorte está o controle interativo de navegador pessoal (sessões, cliques e formulários), além do Google Calendar.
 

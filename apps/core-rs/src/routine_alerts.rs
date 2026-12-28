@@ -270,7 +270,7 @@ pub async fn deliver_due(state: &SharedState, at: DateTime<Local>) {
         let outcome = execute_audited_tool(
             state,
             "notify.alert_user",
-            json!({ "title": alert.title, "message": alert.message }),
+            json!({ "title": alert.title, "message": alert.message, "delivery": "essential" }),
             None,
             None,
             false,
