@@ -13,6 +13,7 @@ import {
   agentHooksSchema,
   agentRunsResponseSchema,
   agentSessionsResponseSchema,
+  agentUsageResponseSchema,
   protocolsResponseSchema,
   protocolOutcomeSchema,
   sendMessageInputSchema,
@@ -127,6 +128,12 @@ describe("contracts", () => {
     const session = { pid: 42, agent: "claude", project: "Horta", cwd: "/p/horta", branch: "main", changedFiles: 2, state: "needs_you", since: "2026-12-28T12:00:00Z", startedAt: "2026-12-28T11:00:00Z", task: null, question: "quer rodar Bash" };
     expect(agentSessionsResponseSchema.parse({ sessions: [session] }).sessions[0]?.state).toBe("needs_you");
     expect(() => agentSessionsResponseSchema.parse({ sessions: [{ ...session, state: "waiting" }] })).toThrow();
+  });
+
+  it("validates the agent usage contract", () => {
+    const usage = { agent: "claude", windows: [{ label: "5h", usedPercent: 23.5, resetsAt: "2026-12-28T18:00:00Z" }], updatedAt: "2026-12-28T15:00:00Z" };
+    expect(agentUsageResponseSchema.parse({ usage: [usage] }).usage[0]?.windows[0]?.usedPercent).toBe(23.5);
+    expect(() => agentUsageResponseSchema.parse({ usage: [{ ...usage, windows: [{ label: "1h" }] }] })).toThrow();
   });
 
   it("validates the agent hooks contract", () => {

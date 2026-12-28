@@ -9,11 +9,12 @@ import { request } from "../../lib/api.js";
 import { confirmDialog } from "../../lib/confirm.js";
 import { agentNames, type MissionGroup, type MissionItem } from "../../lib/mission.js";
 import AgentMark from "./AgentMark.vue";
+import UsageMeter from "./UsageMeter.vue";
 
 const props = defineProps<{ localControl: boolean }>();
 const emit = defineEmits<{ open: [terminalId: string] }>();
 
-const { mission, summary, now, loaded, error, refresh } = useMission(() => props.localControl);
+const { mission, summary, usage, now, loaded, error, refresh } = useMission(() => props.localControl);
 
 const sections: Array<{ group: MissionGroup; title: string }> = [
   { group: "needsYou", title: "Precisam de você" },
@@ -65,11 +66,13 @@ const hooksBusy = ref(false);
 const hooksNote = ref("");
 const hooksError = ref("");
 const pendingHooks = computed(() => hooks.value.filter((item) => item.status === "missing" || item.status === "outdated"));
+const claudeHooks = computed(() => hooks.value.find((item) => item.agent === "claude"));
+const claudePending = computed(() => pendingHooks.value.find((item) => item.agent === "claude"));
 const codexInstalled = computed(() => hooks.value.some((item) => item.agent === "codex" && item.status === "installed"));
 
 const hooksText: Record<AgentHooks["status"], string> = {
   installed: "acompanhando",
-  outdated: "outra versão",
+  outdated: "precisa atualizar",
   missing: "só se está aberto",
   unreadable: "configuração ilegível",
   absent: "não instalado"
@@ -88,7 +91,7 @@ async function changeHooks(targets: AgentHooks[], install: boolean) {
   const names = targets.map((item) => agentNames[item.agent] ?? item.agent).join(", ");
   const paths = targets.map((item) => item.path).join(", ");
   const confirmed = await confirmDialog(install
-    ? { title: `Acompanhar ${names}?`, message: `O Lumard adiciona hooks em ${paths}, sem mexer nos seus, e guarda antes uma cópia do que já existir. Eles anotam só nesta máquina, em memória, quando cada sessão começa, trabalha, pergunta e termina, com o texto do seu último pedido. Nada vai para a rede.`, confirmLabel: "Acompanhar" }
+    ? { title: `Acompanhar ${names}?`, message: `O Lumard adiciona hooks em ${paths}, sem mexer nos seus, e guarda antes uma cópia do que já existir. Eles anotam só nesta máquina, em memória, quando cada sessão começa, trabalha, pergunta e termina, com o texto do seu último pedido.${targets.some((item) => item.agent === "claude") ? " No Claude Code, a sua status line passa por um comando do Lumard que lê os limites de 5h e 7d; o que ela mostra não muda." : ""} Nada vai para a rede.`, confirmLabel: "Acompanhar" }
     : { title: `Parar de acompanhar ${names}?`, message: `Só os hooks do Lumard saem de ${paths}. As sessões continuam aparecendo, sem detalhe do que estão fazendo.`, confirmLabel: "Remover", danger: true });
   if (!confirmed) return;
   hooksBusy.value = true;
@@ -166,6 +169,16 @@ onUnmounted(() => unlistenPill?.());
       </div>
 
       <aside class="log-margin">
+        <section v-if="usage.length || claudePending || claudeHooks?.status === 'installed'" class="margin-block">
+          <h2>Limites dos planos</h2>
+          <UsageMeter v-for="item in usage" :key="item.agent" :usage="item" :now="now" />
+          <template v-if="claudePending">
+            <p>Para ver os limites de 5h e 7d do Claude Code, o Lumard precisa {{ claudePending.status === "outdated" ? "atualizar os hooks dele" : "acompanhar ele" }}.</p>
+            <button type="button" class="log-go" :disabled="!localControl || hooksBusy" @click="changeHooks([claudePending], true)">{{ claudePending.status === "outdated" ? "Atualizar" : "Acompanhar" }}</button>
+          </template>
+          <p v-else-if="!usage.length">Aparecem depois da próxima resposta do Claude Code (planos por assinatura) ou do Codex.</p>
+        </section>
+
         <section v-if="pillVisible !== null" class="margin-block">
           <h2>Pílula na tela</h2>
           <p>Fica no topo, por cima das janelas, e avisa quando um agente precisa de você.</p>

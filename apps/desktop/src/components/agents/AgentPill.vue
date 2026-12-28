@@ -5,18 +5,20 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useMission } from "../../composables/useMission.js";
 import { formatElapsed } from "../../lib/agentReview.js";
 import { request, token } from "../../lib/api.js";
-import { pillHeadline, pillMarks, pillSize, type MissionItem } from "../../lib/mission.js";
+import { pillHeadline, pillMarks, pillSize, tightestUsage, usageWarning, type MissionItem } from "../../lib/mission.js";
 import AgentMark from "./AgentMark.vue";
+import UsageMeter from "./UsageMeter.vue";
 
 const localControl = ref(false);
-const { mission, now, loaded, error, refresh } = useMission(() => localControl.value);
+const { mission, usage, now, loaded, error, refresh } = useMission(() => localControl.value);
 
 const items = computed(() => [...mission.value.needsYou, ...mission.value.working, ...mission.value.done, ...mission.value.open]);
 const headline = computed(() => (error.value ? "Lumard sem resposta" : loaded.value ? pillHeadline(mission.value) : "lendo a máquina…"));
 const urgent = computed(() => mission.value.needsYou.length > 0);
 const expanded = ref(false);
 const note = ref("");
-const size = computed(() => pillSize(expanded.value, items.value.length, urgent.value));
+const size = computed(() => pillSize(expanded.value, items.value.length, urgent.value, usage.value.length));
+const tightest = computed(() => (urgent.value || error.value ? null : tightestUsage(usage.value)));
 
 const collapseMs = 700;
 let collapseTimer: number | undefined;
@@ -101,6 +103,7 @@ onMounted(async () => {
     <button type="button" class="pill-head" :aria-expanded="expanded" title="Clique para ver os agentes · arraste para mover" @pointerdown="pointerDown" @pointermove="pointerMove" @click="toggle">
       <span v-if="items.length && !expanded" class="marks" aria-hidden="true"><AgentMark v-for="item in items.slice(0, pillMarks)" :key="item.key" :agent="item.agent" :group="item.group" /></span>
       <span class="headline" aria-live="polite">{{ headline }}</span>
+      <span v-if="tightest && !expanded" class="limits"><AgentMark :agent="tightest.agent" group="open" class="limits-mark" /><span v-for="window in tightest.windows" :key="window.label" :class="{ high: window.usedPercent >= usageWarning }">{{ window.label }} {{ Math.round(window.usedPercent) }}%</span></span>
     </button>
     <template v-if="expanded">
       <ul>
@@ -113,6 +116,7 @@ onMounted(async () => {
           </button>
         </li>
       </ul>
+      <div v-if="usage.length" class="plans"><UsageMeter v-for="item in usage" :key="item.agent" :usage="item" :now="now" /></div>
       <footer>
         <p v-if="note" role="alert">{{ note }}</p>
         <template v-else>
@@ -131,6 +135,11 @@ button { border: 0; background: none; color: inherit; font: inherit; cursor: poi
 .pill-head { display: flex; flex: 0 0 34px; align-items: center; justify-content: center; gap: 12px; min-width: 0; padding: 0 16px; }
 .expanded .pill-head { flex-basis: 42px; justify-content: flex-start; border-bottom: 1px solid var(--hairline); }
 .headline { overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.limits { display: flex; flex: none; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid var(--hairline-strong); color: var(--text-dim); font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.limits-mark { --size: 14px; }
+.limits-mark :deep(svg) { opacity: 1; }
+.limits .high { color: var(--accent-soft); }
+.plans { flex: none; padding: 6px 16px; border-top: 1px solid var(--hairline); }
 .marks { display: flex; flex: none; align-items: center; gap: 10px; }
 .marks .mark { --size: 18px; }
 ul { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
