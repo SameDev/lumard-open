@@ -17,12 +17,14 @@ pub struct WindowInfo {
     pub minimized: bool,
     #[serde(rename = "desk")]
     pub desktops: Vec<i64>,
+    #[serde(default)]
+    pub pid: u32,
 }
 
 const LIST_SCRIPT: &str = r#"
 const out = workspace.windowList().filter(w => w.normalWindow).map(w => ({
   id: String(w.internalId), caption: w.caption, cls: w.resourceClass, min: w.minimized,
-  desk: w.desktops.map(d => d.x11DesktopNumber)
+  desk: w.desktops.map(d => d.x11DesktopNumber), pid: w.pid
 }));
 print("__MARK__" + JSON.stringify(out));
 "#;
@@ -39,7 +41,7 @@ const ACTIVE_SCRIPT: &str = r#"
 const w = workspace.activeWindow;
 print("__MARK__" + JSON.stringify(w ? {
   id: String(w.internalId), caption: w.caption, cls: w.resourceClass, min: w.minimized,
-  desk: w.desktops.map(d => d.x11DesktopNumber)
+  desk: w.desktops.map(d => d.x11DesktopNumber), pid: w.pid
 } : null));
 "#;
 
@@ -292,6 +294,7 @@ mod tests {
             class: class.to_string(),
             minimized,
             desktops: vec![1],
+            pid: 0,
         }
     }
 
@@ -308,6 +311,7 @@ mod tests {
         let windows = list_windows().await.expect("kwin");
         assert!(!windows.is_empty());
         assert!(windows.iter().all(|window| is_window_id(&window.id)));
+        assert!(windows.iter().all(|window| window.pid > 0));
     }
 
     #[tokio::test]

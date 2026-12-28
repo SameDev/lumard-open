@@ -28,6 +28,8 @@ pub struct InfraAlert {
     pub key: String,
     pub title: &'static str,
     pub message: String,
+    /// True when it can wait for the daily digest instead of interrupting.
+    pub digest: bool,
 }
 
 /// What the infra watcher remembers between ticks, so an alert fires on a
@@ -178,6 +180,7 @@ impl InfraWatch {
                             "O {} não está respondendo há alguns minutos.",
                             source.label
                         ),
+                        digest: false,
                     });
                 }
                 continue;
@@ -216,6 +219,7 @@ impl InfraWatch {
                                     "O container {} está reiniciando em loop. Vale conferir os logs dele.",
                                     container.name
                                 ),
+                                digest: false,
                             });
                         }
                         continue;
@@ -236,6 +240,7 @@ impl InfraWatch {
                                 "O container {} parou ou foi finalizado.",
                                 container.name
                             ),
+                            digest: true,
                         });
                     }
                 }
@@ -249,6 +254,7 @@ impl InfraWatch {
                             key: format!("disk-trend:{total}:{day}"),
                             title: "Alerta de infraestrutura",
                             message,
+                            digest: false,
                         });
                     }
                 }
@@ -261,6 +267,7 @@ impl InfraWatch {
                             percent,
                             gigabytes(total.saturating_sub(used))
                         ),
+                        digest: false,
                     });
                 }
             }
@@ -273,6 +280,7 @@ impl InfraWatch {
                             "A temperatura do {} chegou a {:.0} graus.",
                             source.label, temperature
                         ),
+                        digest: false,
                     });
                 }
             }
@@ -288,6 +296,7 @@ impl InfraWatch {
                                 "A CPU do {} está no limite há vários minutos.",
                                 source.label
                             ),
+                            digest: false,
                         });
                     }
                 } else {
@@ -397,6 +406,7 @@ mod tests {
         let alerts = watch.evaluate(&down, "d", "h", &never);
         assert_eq!(alerts.len(), 1);
         assert!(alerts[0].message.contains("db"));
+        assert!(alerts[0].digest);
         assert!(watch.evaluate(&down, "d", "h", &never).is_empty());
     }
 

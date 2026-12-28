@@ -168,6 +168,7 @@ async fn check(
                     state,
                     "Pull request",
                     &format!("Novo PR {number} em {}: {title}.", target.label),
+                    "digest",
                 )
                 .await;
             }
@@ -189,20 +190,17 @@ async fn check(
         .get("sha")
         .and_then(Value::as_str)
         .map(str::to_string);
-    if ci_failed(&status, &runs) {
-        if sha.is_some() && sha != seen.ci_failed_sha {
-            if !first_run {
-                alert(
-                    state,
-                    "CI",
-                    &format!("O CI de {} falhou no branch {reference}.", target.label),
-                )
-                .await;
-            }
-            seen.ci_failed_sha = sha;
+    if ci_failed(&status, &runs) && sha.is_some() && sha != seen.ci_failed_sha {
+        if !first_run {
+            alert(
+                state,
+                "CI",
+                &format!("O CI de {} falhou no branch {reference}.", target.label),
+                "digest",
+            )
+            .await;
         }
-    } else {
-        seen.ci_failed_sha = None;
+        seen.ci_failed_sha = sha;
     }
 }
 

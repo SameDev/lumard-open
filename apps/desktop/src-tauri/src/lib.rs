@@ -6,7 +6,7 @@ use std::{fs, process::Command};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder,
     WindowEvent,
 };
 
@@ -369,6 +369,88 @@ fn set_launcher_size(app: AppHandle, mode: String) {
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
+fn pill_hidden_marker(app: &AppHandle) -> Option<PathBuf> {
+    Some(app.path().app_data_dir().ok()?.join("agents-pill-hidden"))
+}
+
+#[tauri::command]
+fn pill_visible(app: AppHandle) -> bool {
+    app.get_webview_window("pill")
+        .is_some_and(|window| window.is_visible().unwrap_or(false))
+}
+
+/// Shows or hides the agents pill and remembers the choice. It is never given
+/// the focus: it appears while the user is typing somewhere else.
+#[tauri::command]
+fn set_pill_visible(app: AppHandle, visible: bool) -> Result<(), String> {
+    let marker = pill_hidden_marker(&app).ok_or("Pasta de dados do app indisponível.")?;
+    if visible {
+        match std::fs::remove_file(&marker) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(error.to_string())
+            }
+            _ => {}
+        }
+        show_pill(&app);
+    } else {
+        if let Some(parent) = marker.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        std::fs::write(&marker, "").map_err(|error| error.to_string())?;
+        hide_window(&app, "pill");
+    }
+    app.emit_to("main", "pill-visible", visible)
+        .map_err(|error| error.to_string())
+}
+
+fn show_pill(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("pill") else {
+        return;
+    };
+    if let (Ok(Some(monitor)), Ok(size)) = (app.primary_monitor(), window.outer_size()) {
+        let area = monitor.work_area();
+        // Before the first show the window still reports no size.
+        let smallest = (230.0 * monitor.scale_factor()).round() as u32;
+        let x = area.position.x + (area.size.width as i32 - size.width.max(smallest) as i32) / 2;
+        let _ = window.set_position(PhysicalPosition::new(x, area.position.y + 6));
+    }
+    let _ = window.show();
+    let _ = window.set_visible_on_all_workspaces(true);
+}
+
+/// Resizes the pill around its top center, inside the monitor it is on.
+#[tauri::command]
+fn resize_pill(app: AppHandle, width: u32, height: u32) {
+    let Some(window) = app.get_webview_window("pill") else {
+        return;
+    };
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let pixels = |value: u32, max: u32| (f64::from(value.clamp(36, max)) * scale).round() as u32;
+    let next = PhysicalSize::new(pixels(width, 600), pixels(height, 600));
+    let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) else {
+        return;
+    };
+    let mut x = position.x + (size.width as i32 - next.width as i32) / 2;
+    let mut y = position.y;
+    if let Ok(Some(monitor)) = window.current_monitor() {
+        let area = monitor.work_area();
+        let last_x = area.position.x + area.size.width as i32 - next.width as i32;
+        let last_y = area.position.y + area.size.height as i32 - next.height as i32;
+        x = x.clamp(area.position.x, last_x.max(area.position.x));
+        y = y.clamp(area.position.y, last_y.max(area.position.y));
+    }
+    let _ = window.set_min_size(Some(next));
+    let _ = window.set_max_size(Some(next));
+    let _ = window.set_size(next);
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+#[tauri::command]
+fn open_agents(app: AppHandle) {
+    show_window(&app, "main");
+    let _ = app.emit_to("main", "open-agents", ());
+}
+
 #[tauri::command]
 fn main_closed(app: AppHandle) {
     hide_window(&app, "main");
@@ -413,6 +495,27 @@ pub fn run() {
                 .always_on_top(true)
                 .skip_taskbar(true)
                 .build()?;
+            WebviewWindowBuilder::new(app, "pill", app_url("index.html?mode=pill"))
+                .title("Lumard · Agentes")
+                .inner_size(230.0, 36.0)
+                .min_inner_size(230.0, 36.0)
+                .max_inner_size(230.0, 36.0)
+                .visible(false)
+                // GTK gives a non-resizable webview at least 200 px of height;
+                // equal minimum and maximum sizes fix it just the same.
+                .resizable(true)
+                .decorations(false)
+                .transparent(true)
+                .shadow(false)
+                .focused(false)
+                .focusable(false)
+                .visible_on_all_workspaces(true)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .build()?;
+            if !pill_hidden_marker(app.handle()).is_some_and(|marker| marker.exists()) {
+                show_pill(app.handle());
+            }
             let open_main =
                 MenuItem::with_id(app, "open-main", "Abrir Lumard", true, None::<&str>)?;
             let open_widget =
@@ -477,6 +580,10 @@ pub fn run() {
             open_main,
             main_closed,
             set_launcher_size,
+            pill_visible,
+            set_pill_visible,
+            resize_pill,
+            open_agents,
             read_local_auth_token,
             openwhispr_dictation_available,
             toggle_openwhispr_dictation,

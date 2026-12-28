@@ -30,6 +30,7 @@ pub mod remote;
 pub mod routes_activity;
 pub mod routes_adaptive_memories;
 pub mod routes_agent_runs;
+pub mod routes_agent_sessions;
 pub mod routes_confirmations;
 pub mod routes_focus;
 pub mod routes_git;
@@ -369,6 +370,16 @@ fn authenticated_routes() -> Router<SharedState> {
         .route(
             "/v1/agent-runs/:id/checks",
             get(routes_agent_runs::checks).post(routes_agent_runs::run_check),
+        )
+        .route("/v1/agent-sessions", get(routes_agent_sessions::list))
+        .route("/v1/agent-hooks", get(routes_agent_sessions::hooks_status))
+        .route(
+            "/v1/agent-hooks/:agent",
+            post(routes_agent_sessions::install_hooks).delete(routes_agent_sessions::remove_hooks),
+        )
+        .route(
+            "/v1/agent-sessions/:pid/focus",
+            post(routes_agent_sessions::focus),
         )
         .route("/v1/protocols", get(routes_protocols::list))
         .route(

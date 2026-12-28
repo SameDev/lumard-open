@@ -1,0 +1,71 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat > /dev/null; d=\"$XDG_RUNTIME_DIR/lumard-agents\"; [ -d \"$d\" ] && : > \"$d/$PPID.start\"; exit 0",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$XDG_RUNTIME_DIR/lumard-agents\"; [ -d \"$d\" ] || exit 0; umask 077; cat > \"$d/$PPID.prompt\"; exit 0",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat > /dev/null; d=\"$XDG_RUNTIME_DIR/lumard-agents\"; [ -d \"$d\" ] && : > \"$d/$PPID.tool\"; exit 0",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$XDG_RUNTIME_DIR/lumard-agents\"; [ -d \"$d\" ] || exit 0; umask 077; cat > \"$d/$PPID.ask\"; exit 0",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat > /dev/null; d=\"$XDG_RUNTIME_DIR/lumard-agents\"; [ -d \"$d\" ] && : > \"$d/$PPID.done\"; exit 0",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat > /dev/null; d=\"$XDG_RUNTIME_DIR/lumard-agents\"; [ -d \"$d\" ] && : > \"$d/$PPID.done\"; exit 0",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

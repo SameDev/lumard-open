@@ -11,7 +11,35 @@ use crate::telegram::TelegramClient;
 use crate::tool_sdk::{ContentTrust, LumardTool, RiskLevel, ToolContext, ToolOutcome};
 
 const MAX_ALERTS_PER_HOUR: usize = 6;
+const MAX_ESSENTIAL_PER_HOUR: usize = 12;
 const RATE_WINDOW: Duration = Duration::from_secs(3600);
+
+/// How an alert reaches the user, from the `delivery` input. `Essential` has
+/// its own hourly quota, so ordinary alerts can never starve reminders or an
+/// agent waiting for an answer; only the Core's own callers may use it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Delivery {
+    Now,
+    Essential,
+    Digest,
+}
+
+impl Delivery {
+    fn from_input(input: &Value) -> Self {
+        match input.get("delivery").and_then(Value::as_str) {
+            Some("essential") => Delivery::Essential,
+            Some("digest") => Delivery::Digest,
+            _ => Delivery::Now,
+        }
+    }
+}
+
+/// Keeps a model-made call out of the essential quota.
+pub(crate) fn drop_reserved_delivery(input: &mut Value) {
+    if Delivery::from_input(input) == Delivery::Essential {
+        input["delivery"] = json!("now");
+    }
+}
 
 /// Lets the agent reach the user directly — a desktop toast always, plus a
 /// Telegram push when configured — instead of surfacing something important
@@ -29,6 +57,7 @@ pub struct AlertUserTool {
     pub db: Arc<Mutex<rusqlite::Connection>>,
     pub bus: EventBus,
     recent_calls: Arc<Mutex<VecDeque<Instant>>>,
+    recent_essential: Arc<Mutex<VecDeque<Instant>>>,
 }
 
 impl AlertUserTool {
@@ -42,14 +71,17 @@ impl AlertUserTool {
             db,
             bus,
             recent_calls: Arc::new(Mutex::new(VecDeque::new())),
+            recent_essential: Arc::new(Mutex::new(VecDeque::new())),
         }
     }
 
-    fn allow_call(&self) -> bool {
-        let mut calls = self
-            .recent_calls
-            .lock()
-            .expect("notify rate limiter mutex poisoned");
+    fn allow_call(&self, essential: bool) -> bool {
+        let (recent, limit) = if essential {
+            (&self.recent_essential, MAX_ESSENTIAL_PER_HOUR)
+        } else {
+            (&self.recent_calls, MAX_ALERTS_PER_HOUR)
+        };
+        let mut calls = recent.lock().expect("notify rate limiter mutex poisoned");
         let now = Instant::now();
         while calls
             .front()
@@ -57,7 +89,7 @@ impl AlertUserTool {
         {
             calls.pop_front();
         }
-        if calls.len() >= MAX_ALERTS_PER_HOUR {
+        if calls.len() >= limit {
             false
         } else {
             calls.push_back(now);
@@ -72,7 +104,7 @@ impl LumardTool for AlertUserTool {
         "notify.alert_user"
     }
     fn description(&self) -> &'static str {
-        "Avisa o usuário diretamente (notificação no desktop e, se configurado, Telegram) quando algo é importante e vale a pena interromper. Use só quando realmente valer a pena — não chame se não houver nada relevante."
+        "Avisa o usuário diretamente (notificação no desktop e, se configurado, Telegram) quando algo é importante e vale a pena interromper. Use só quando realmente valer a pena — não chame se não houver nada relevante. O que é informativo e pode esperar (notícias, novidades) vai com delivery=digest e sai no próximo resumo do dia."
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -84,7 +116,7 @@ impl LumardTool for AlertUserTool {
         10_000
     }
     fn parameters(&self) -> Value {
-        json!({ "type": "object", "properties": { "title": { "type": "string", "minLength": 1, "maxLength": 120 }, "message": { "type": "string", "minLength": 1, "maxLength": 1000 } }, "required": ["title", "message"], "additionalProperties": false })
+        json!({ "type": "object", "properties": { "title": { "type": "string", "minLength": 1, "maxLength": 120 }, "message": { "type": "string", "minLength": 1, "maxLength": 1000 }, "delivery": { "type": "string", "enum": ["now", "digest"], "description": "now (padrão) interrompe agora; digest junta no próximo resumo do dia." } }, "required": ["title", "message"], "additionalProperties": false })
     }
     async fn execute(&self, _ctx: &ToolContext, input: Value) -> ToolOutcome {
         let title = input
@@ -106,7 +138,30 @@ impl LumardTool for AlertUserTool {
                 "Entrada inválida",
             );
         }
-        if !self.allow_call() {
+        let delivery = Delivery::from_input(&input);
+        if delivery == Delivery::Digest {
+            if let Err(error) = crate::digest::push(&self.db, &title, &message) {
+                return ToolOutcome::err(
+                    "NOTIFY_QUEUE_FAILED",
+                    format!("Não consegui guardar o aviso para o resumo: {error}"),
+                    "Falha ao guardar o aviso",
+                );
+            }
+            record_event(
+                &self.db,
+                &self.bus,
+                LumardEvent::new(
+                    "notification.queued",
+                    None,
+                    json!({ "title": title, "body": message }),
+                ),
+            );
+            return ToolOutcome::ok(
+                json!({ "title": title, "queued": true }),
+                format!("Guardado para o próximo resumo: {title}"),
+            );
+        }
+        if !self.allow_call(delivery == Delivery::Essential) {
             return ToolOutcome::err(
                 "NOTIFY_RATE_LIMITED",
                 "Limite de avisos proativos por hora atingido; aguarde antes de avisar de novo.",
@@ -114,14 +169,14 @@ impl LumardTool for AlertUserTool {
             );
         }
 
+        let mut payload = json!({ "message": format!("{title}: {message}"), "alert": true, "title": title, "body": message });
+        if let Some(items) = input.get("items") {
+            payload["items"] = items.clone();
+        }
         record_event(
             &self.db,
             &self.bus,
-            LumardEvent::new(
-                "system.notification",
-                None,
-                json!({ "message": format!("{title}: {message}"), "alert": true, "title": title, "body": message }),
-            ),
+            LumardEvent::new("system.notification", None, payload),
         );
 
         let telegram_notified = if self.telegram.configured {
@@ -209,5 +264,31 @@ mod tests {
             panic!("expected the rate limit to kick in");
         };
         assert_eq!(code, "NOTIFY_RATE_LIMITED");
+    }
+
+    #[tokio::test]
+    async fn essential_alerts_survive_an_exhausted_ordinary_quota() {
+        let tool = test_tool();
+        for _ in 0..=MAX_ALERTS_PER_HOUR {
+            tool.execute(&ctx(), json!({ "title": "t", "message": "m" }))
+                .await;
+        }
+        let essential = json!({ "title": "Lembrete", "message": "m", "delivery": "essential" });
+        for _ in 0..MAX_ESSENTIAL_PER_HOUR {
+            let outcome = tool.execute(&ctx(), essential.clone()).await;
+            assert!(matches!(outcome, ToolOutcome::Ok { .. }));
+        }
+        let outcome = tool.execute(&ctx(), essential).await;
+        assert!(matches!(outcome, ToolOutcome::Err { .. }));
+    }
+
+    #[test]
+    fn a_model_call_cannot_claim_the_essential_quota() {
+        let mut input = json!({ "title": "t", "message": "m", "delivery": "essential" });
+        drop_reserved_delivery(&mut input);
+        assert_eq!(input["delivery"], "now");
+        let mut input = json!({ "title": "t", "message": "m", "delivery": "digest" });
+        drop_reserved_delivery(&mut input);
+        assert_eq!(input["delivery"], "digest");
     }
 }

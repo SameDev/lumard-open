@@ -1,6 +1,7 @@
 var lumardWindowTitles = [
   "Lumard · Launcher",
   "Lumard · Mini chat",
+  "Lumard · Agentes",
 ];
 
 function pinLumardWindow(window) {

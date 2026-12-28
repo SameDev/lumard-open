@@ -521,7 +521,9 @@ async fn main() {
     if github.configured {
         lumard_core::github_watch::start(state.clone(), github.clone());
     }
+    lumard_core::agent_sessions::prepare();
     lumard_core::proactive::start(state.clone());
+    lumard_core::digest::start(state.clone());
     lumard_core::reminders::start(state.clone());
     lumard_core::focus::start(state.clone());
     lumard_core::routine_alerts::start(state.clone());

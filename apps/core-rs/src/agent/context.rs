@@ -80,6 +80,10 @@ pub(super) fn append_recent_infra_alert(state: &SharedState, messages: &mut [Llm
         let result = statement.query_map([cutoff], |row| row.get::<_, String>(0)).ok()?
             .filter_map(Result::ok)
             .filter_map(|raw| serde_json::from_str::<Value>(&raw).ok())
+            .flat_map(|payload| match payload.get("items").and_then(Value::as_array) {
+                Some(items) => items.clone(),
+                None => vec![payload],
+            })
             .filter(|payload| payload.get("title").and_then(Value::as_str) == Some("Alerta Docker"))
             .filter_map(|payload| payload.get("body").and_then(Value::as_str).and_then(docker_alert_subject))
             .next();

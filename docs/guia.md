@@ -129,7 +129,7 @@ Mais atalhos de voz: "Lumard, confirma" / "cancela" aceitam ou recusam a última
 
 Ao pedir por voz que Claude Code, Codex ou OpenCode investigue um alerta recente de Docker/CasaOS, o Lumard pode abrir `agent.open_diagnostics` sem projeto cadastrado. O Core inclui no turno de voz o último alerta Docker dos 30 minutos anteriores quando a fala se refere ao problema; nomes como "cloud" e "teu scale" podem ser interpretados à luz desse aviso. O terminal usa o Controle local, registra a abertura e mantém as permissões normais da CLI.
 
-Proatividade (`apps/core-rs/src/proactive.rs`, desligável com `LUMARD_PROACTIVE=false`): o Core lê um resumo da manhã uma vez por dia e avisa, falando e no Telegram, sobre problemas de infraestrutura (container parado, disco cheio, temperatura) e, com `GITHUB_TOKEN`, sobre PRs novos e CI com falha.
+Proatividade (`apps/core-rs/src/proactive.rs`, desligável com `LUMARD_PROACTIVE=false`): o Core lê um resumo da manhã uma vez por dia e avisa, falando e no Telegram, sobre problemas de infraestrutura (container parado, disco cheio, temperatura) e, com `GITHUB_TOKEN`, sobre PRs novos e CI com falha. PRs, CI e container parado não interrompem: saem juntos em um único "Resumo" às 09:30 e às 18:00.
 
 Modelos: com `OPENAI_API_KEY`, os modos `auto`, `fast` e `think` usam a nuvem primeiro e o Ollama local como reserva; o modo `private` usa só o Ollama.
 
@@ -167,11 +167,28 @@ Já presente no Core Rust: autenticação local, migrações SQLite, Event Bus/W
 
 Em conversas de projeto, o Core carrega automaticamente instruções e arquivos de contexto enviados pelo usuário. O agente pode consultar `git.status`, `git.diff`, `system.get_status`, `llm.list_models`, Obsidian, Telegram e, fora do modo Privado, `web.search`/`browser.open_page` usando chamadas nativas do provider. O Core valida cada chamada contra a allowlist, registra sua execução e publica `tool.started`, `tool.completed` ou `tool.failed` no Activity Stream. A interface mostra quando o modelo está pensando e quando está pesquisando. A rota autenticada `/v1/tools/:name/execute` continua disponível para diagnóstico manual.
 
+### Agentes
+
+A página Agentes mostra todo Claude Code, Codex, OpenCode e Antigravity aberto na máquina, em qualquer terminal, separado em "Precisam de você", "Rodando", "Prontos" e "Abertos". Os que o próprio Lumard abriu podem ser respondidos (GO / NO-GO), revisados e parados ali. Os que você abriu por fora podem ser vistos e trazidos para a frente (KDE Plasma 6, com o Controle local ligado).
+
+A pílula no topo da tela mostra o mesmo resumo por cima das outras janelas, com o ícone de cada agente, e fica laranja quando algum precisa de você. Clique para ver a lista, clique num agente para ir até ele, arraste para mover. Para esconder ou mostrar, use a página Agentes.
+
+Para o Lumard saber o que cada agente está fazendo, clique em **Acompanhar todos** (ou em **acompanhar** ao lado de cada um) na coluna à direita; o mesmo lugar remove. O Lumard acrescenta hooks na configuração de cada agente sem mexer nos seus e guarda antes uma cópia do arquivo em `~/.local/share/lumard/backups`:
+
+| Agente | Arquivo | O que falta |
+|---|---|---|
+| Claude Code | `~/.claude/settings.json` | nada |
+| Codex | `~/.codex/hooks.json` | digite `/hooks` no Codex e confie nos hooks do Lumard; sem isso ele não os roda |
+| OpenCode 1.x | `~/.config/opencode/plugins/lumard-agents.js` | a versão 2 ainda não é acompanhada |
+| Antigravity | `~/.gemini/config/hooks.json` | ele não avisa pedidos de permissão, só perguntas |
+
+Os hooks (em `infra/hooks/`) só gravam arquivos pequenos em `$XDG_RUNTIME_DIR/lumard-agents` (memória, legível só por você); o texto do último pedido fica ali até a sessão fechar. Sem os hooks a sessão aparece como aberta, sem detalhe.
+
 ### Rotinas proativas
 
 Uma rotina (`/v1/routines`) pode ganhar um horário diário (`dailyAt`, formato `HH:MM`). O `routines_scheduler` do Core roda em background a cada minuto e, quando chega a hora (horário local da máquina), injeta o prompt da rotina numa sessão dedicada (`channel: "system"`, uma por rotina, reaproveitada a cada execução) e deixa o loop normal de tool-calling assumir — inclusive o motor de confirmação, se a rotina tentar algo `write`/`dangerous`. Nada roda fora dos trilhos: a execução fica visível como qualquer outra conversa.
 
-Se o agente decidir que algo vale avisar, ele chama `notify.alert_user(title, message)` — risco `read`, sem confirmação (não tem ninguém pra confirmar numa rotina automática), mas limitado a 6 avisos por hora. Publica um toast no desktop (`system.notification`) e, se `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` estiverem configurados, também manda uma mensagem direto no Telegram.
+Se o agente decidir que algo vale avisar, ele chama `notify.alert_user(title, message)` — risco `read`, sem confirmação (não tem ninguém pra confirmar numa rotina automática), mas limitado a 6 avisos por hora (lembretes, avisos da rotina, foco, agentes esperando resposta e infra crítica têm cota própria, de 12). Com `delivery: "digest"`, o aviso espera o próximo resumo do dia. Publica um toast no desktop (`system.notification`) e, se `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` estiverem configurados, também manda uma mensagem direto no Telegram.
 
 Também estão no Core Rust jobs persistidos para ferramentas de leitura, Obsidian (busca/leitura e escrita confirmada), Telegram (status/atualizações e envio confirmado) e navegador Chromium isolado para leitura de páginas HTTPS. Ainda fora deste recorte está o controle interativo de navegador pessoal (sessões, cliques e formulários), além do Google Calendar.
 

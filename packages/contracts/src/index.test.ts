@@ -10,7 +10,9 @@ import {
   createTaskInputSchema,
   infraSnapshotSchema,
   agentRunReportSchema,
+  agentHooksSchema,
   agentRunsResponseSchema,
+  agentSessionsResponseSchema,
   protocolsResponseSchema,
   protocolOutcomeSchema,
   sendMessageInputSchema,
@@ -119,6 +121,17 @@ describe("contracts", () => {
     });
     expect(listing.custom[0]?.steps).toHaveLength(1);
     expect(() => protocolsResponseSchema.parse({ builtin: [], custom: [{ id: "x" }] })).toThrow();
+  });
+
+  it("validates the agent session contract", () => {
+    const session = { pid: 42, agent: "claude", project: "Horta", cwd: "/p/horta", branch: "main", changedFiles: 2, state: "needs_you", since: "2026-12-28T12:00:00Z", startedAt: "2026-12-28T11:00:00Z", task: null, question: "quer rodar Bash" };
+    expect(agentSessionsResponseSchema.parse({ sessions: [session] }).sessions[0]?.state).toBe("needs_you");
+    expect(() => agentSessionsResponseSchema.parse({ sessions: [{ ...session, state: "waiting" }] })).toThrow();
+  });
+
+  it("validates the agent hooks contract", () => {
+    expect(agentHooksSchema.parse({ agent: "claude", status: "missing", path: "/home/ana/.claude/settings.json", backup: null }).status).toBe("missing");
+    expect(() => agentHooksSchema.parse({ agent: "claude", status: "ok", path: "x", backup: null })).toThrow();
   });
 
   it("validates the agent run contracts", () => {

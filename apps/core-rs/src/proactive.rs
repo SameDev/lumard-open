@@ -28,6 +28,8 @@ struct PendingAlert {
     expires_at: DateTime<Utc>,
     urgent: bool,
     #[serde(default)]
+    digest: bool,
+    #[serde(default)]
     retry_at: Option<DateTime<Utc>>,
 }
 
@@ -82,12 +84,13 @@ fn save_pending(state: &SharedState, pending: &PendingAlerts) {
     }
 }
 
-pub(crate) async fn alert(state: &SharedState, title: &str, message: &str) -> bool {
+/// `delivery` is the `notify.alert_user` input: `now`, `essential` or `digest`.
+pub(crate) async fn alert(state: &SharedState, title: &str, message: &str, delivery: &str) -> bool {
     matches!(
         execute_audited_tool(
             state,
             "notify.alert_user",
-            json!({ "title": title, "message": message }),
+            json!({ "title": title, "message": message, "delivery": delivery }),
             None,
             None,
             false,
@@ -98,7 +101,12 @@ pub(crate) async fn alert(state: &SharedState, title: &str, message: &str) -> bo
 }
 
 async fn attempt_alert(state: &SharedState, item: &PendingAlert) -> bool {
-    alert(state, &item.title, &item.message).await
+    let delivery = match (item.digest, item.urgent) {
+        (true, _) => "digest",
+        (false, true) => "essential",
+        (false, false) => "now",
+    };
+    alert(state, &item.title, &item.message, delivery).await
 }
 
 async fn alert_once(
@@ -173,11 +181,12 @@ fn pending_alert(
         message,
         expires_at,
         urgent,
+        digest: false,
         retry_at: None,
     }
 }
 
-fn focus_is_running(state: &SharedState) -> bool {
+pub(crate) fn focus_is_running(state: &SharedState) -> bool {
     let Ok(conn) = state.db.lock() else {
         return false;
     };
@@ -269,13 +278,16 @@ async fn tick_system(
             state,
             announced,
             pending,
-            pending_alert(
-                infra_alert.key,
-                infra_alert.title,
-                infra_alert.message,
-                Utc::now() + ChronoDuration::hours(1),
-                true,
-            ),
+            PendingAlert {
+                digest: infra_alert.digest,
+                ..pending_alert(
+                    infra_alert.key,
+                    infra_alert.title,
+                    infra_alert.message,
+                    Utc::now() + ChronoDuration::hours(1),
+                    true,
+                )
+            },
         )
         .await;
     }
@@ -329,7 +341,7 @@ pub fn start(state: SharedState) {
         let state = state.clone();
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(15)).await;
-            alert(&state, "Configuração", &problem).await;
+            alert(&state, "Configuração", &problem, "essential").await;
         });
     }
     tokio::spawn(async move {

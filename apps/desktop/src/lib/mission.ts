@@ -1,0 +1,118 @@
+import type { AgentRun, AgentSession, TerminalDescriptor } from "@lumard/contracts";
+import { isRunActive, needsAnswer } from "./agentReview.js";
+
+export type MissionGroup = "needsYou" | "working" | "done" | "open";
+
+export type MissionSource =
+  | { kind: "run"; run: AgentRun }
+  | { kind: "session"; session: AgentSession }
+  | { kind: "terminal"; terminal: TerminalDescriptor };
+
+export interface MissionItem {
+  key: string;
+  group: MissionGroup;
+  agent: string;
+  project: string;
+  text: string;
+  detail: string;
+  since: string | null;
+  source: MissionSource;
+}
+
+export const agentNames: Record<string, string> = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode", agy: "Antigravity" };
+
+const reviewWindowMs = 24 * 60 * 60 * 1000;
+
+const sessionGroup: Record<AgentSession["state"], MissionGroup> = {
+  needs_you: "needsYou",
+  working: "working",
+  done: "done",
+  open: "open",
+  unknown: "open"
+};
+
+function runGroup(run: AgentRun, now: number): MissionGroup | null {
+  if (isRunActive(run)) {
+    if (needsAnswer(run) || run.limitReached || run.inputHint === "stalled") return "needsYou";
+    return run.inputHint === "turn_done" ? "done" : "working";
+  }
+  if (run.review || now - Date.parse(run.startedAt) > reviewWindowMs) return null;
+  return "done";
+}
+
+function runDetail(run: AgentRun): string {
+  const parts = [run.branch, ...(isRunActive(run) && !run.inputHint ? [] : [run.stateReason])];
+  if (run.checks?.length) parts.push(`${run.checks.filter((check) => check.exitCode === 0 && !check.timedOut).length}/${run.checks.length} verificações passaram`);
+  return parts.filter(Boolean).join(" · ");
+}
+
+export function changedFilesText(count: number | null): string {
+  if (!count) return "";
+  return count === 1 ? "1 arquivo alterado" : `${count} arquivos alterados`;
+}
+
+function questionText(question: string): string {
+  const tool = /^Claude needs your permission to use (.+)$/.exec(question)?.[1];
+  return tool ? `quer permissão para usar ${tool}` : question;
+}
+
+function sessionText(session: AgentSession): string {
+  if (session.state === "needs_you" && session.question) return questionText(session.question);
+  if (session.task) return session.task;
+  if (session.state === "needs_you") return "esperando sua resposta";
+  if (session.state === "done") return "terminou, esperando a próxima instrução";
+  if (session.state === "unknown") return "aberto, sem detalhe do que está fazendo";
+  if (session.state === "open") return "aberto, esperando a primeira instrução";
+  return "trabalhando";
+}
+
+/** Every agent on the machine, once each, oldest first inside its group. */
+export function buildMission(runs: AgentRun[], sessions: AgentSession[], terminals: TerminalDescriptor[], now: number): Record<MissionGroup, MissionItem[]> {
+  const items: MissionItem[] = [];
+  for (const run of runs) {
+    const group = runGroup(run, now);
+    if (group) items.push({ key: `run-${run.fullId}`, group, agent: run.agent, project: run.project, text: run.task, detail: runDetail(run), since: run.startedAt, source: { kind: "run", run } });
+  }
+  const runTerminals = new Set(runs.map((run) => run.terminalId));
+  for (const terminal of terminals) {
+    if (terminal.kind === "shell" || !terminal.running || runTerminals.has(terminal.id)) continue;
+    items.push({ key: `terminal-${terminal.id}`, group: "open", agent: terminal.kind, project: terminal.cwd.split("/").filter(Boolean).at(-1) ?? terminal.title, text: "aberto no terminal do Lumard", detail: "", since: null, source: { kind: "terminal", terminal } });
+  }
+  for (const session of sessions) {
+    const detail = [session.branch, changedFilesText(session.changedFiles)].filter(Boolean).join(" · ");
+    items.push({ key: `session-${session.pid}`, group: sessionGroup[session.state], agent: session.agent, project: session.project, text: sessionText(session), detail, since: session.since ?? session.startedAt, source: { kind: "session", session } });
+  }
+  items.sort((a, b) => (a.since ?? "").localeCompare(b.since ?? ""));
+  const pick = (group: MissionGroup) => items.filter((item) => item.group === group);
+  return { needsYou: pick("needsYou"), working: pick("working"), done: pick("done"), open: pick("open") };
+}
+
+export function missionSummary(mission: Record<MissionGroup, MissionItem[]>): string {
+  const total = mission.needsYou.length + mission.working.length + mission.done.length + mission.open.length;
+  if (total === 0) return "nenhum agente na máquina";
+  const parts = [total === 1 ? "1 agente" : `${total} agentes`];
+  if (mission.needsYou.length) parts.push(mission.needsYou.length === 1 ? "1 precisa de você" : `${mission.needsYou.length} precisam de você`);
+  if (mission.working.length) parts.push(`${mission.working.length} rodando`);
+  return parts.join(" · ");
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** The one line of the floating pill: who needs the user, else what is going on. */
+export function pillHeadline(mission: Record<MissionGroup, MissionItem[]>): string {
+  const { needsYou, working, done, open } = mission;
+  if (needsYou.length) return needsYou.length === 1 ? `${needsYou[0]?.project} precisa de você` : `${needsYou.length} precisam de você`;
+  const parts = [working.length ? `${working.length} rodando` : "", done.length ? plural(done.length, "pronto", "prontos") : ""].filter(Boolean);
+  if (parts.length) return parts.join(" · ");
+  return open.length ? plural(open.length, "agente aberto", "agentes abertos") : "nenhum agente";
+}
+
+/** How many agents the closed pill draws before it stops. */
+export const pillMarks = 5;
+const visibleRows = 6;
+
+/** Heights follow the fixed rows of `AgentPill.vue`. */
+export function pillSize(expanded: boolean, count: number, urgent: boolean): { width: number; height: number } {
+  if (!expanded) return { width: (urgent ? 250 : 170) + Math.min(count, pillMarks) * 28, height: 36 };
+  return { width: 420, height: 82 + Math.min(count, visibleRows) * 58 };
+}

@@ -58,11 +58,14 @@ pub(crate) async fn execute_audited_tool(
 pub(crate) async fn execute_audited_tool_for_turn(
     state: &SharedState,
     tool_name: &str,
-    input: Value,
+    mut input: Value,
     session_id: String,
     turn_id: &str,
     tainted: bool,
 ) -> Option<(String, ToolOutcome)> {
+    if tool_name == "notify.alert_user" {
+        crate::tools::notify::drop_reserved_delivery(&mut input);
+    }
     execute_audited_tool_internal(
         state,
         tool_name,

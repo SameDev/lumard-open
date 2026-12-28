@@ -1131,7 +1131,7 @@ pub async fn deliver(
         execute_audited_tool(
             state,
             "notify.alert_user",
-            json!({ "title": "Foco", "message": notice_message(&notice, &brief) }),
+            json!({ "title": "Foco", "message": notice_message(&notice, &brief), "delivery": "essential" }),
             None,
             None,
             false,
