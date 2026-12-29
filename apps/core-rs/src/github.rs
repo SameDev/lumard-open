@@ -11,6 +11,8 @@ use crate::config::Config;
 /// means the tools below are never registered, rather than falling back to
 /// an unauthenticated 60-requests/hour client that would fail confusingly
 /// once the user actually used it.
+const VIEWER_PULLS: &str = "query{viewer{pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title url isDraft headRefName headRefOid mergeable reviewDecision updatedAt repository{nameWithOwner} headRepository{nameWithOwner} commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:50){nodes{... on CheckRun{name conclusion} ... on StatusContext{context state}}}}}}}}}}}";
+
 #[derive(Clone)]
 pub struct GithubClient {
     client: Client,
@@ -63,6 +65,38 @@ impl GithubClient {
             return Err("GITHUB_RESPONSE_TOO_LARGE".into());
         }
         serde_json::from_slice(&output).map_err(|_| "GITHUB_INVALID_RESPONSE".into())
+    }
+
+    /// Every open pull request of the logged in user, with CI and review, in
+    /// one read. Same order as `get`: the token first, then the gh login.
+    pub async fn viewer_pull_requests(&self) -> Result<Vec<Value>, String> {
+        let nodes = |value: Value| {
+            value
+                .pointer("/data/viewer/pullRequests/nodes")
+                .and_then(Value::as_array)
+                .cloned()
+        };
+        if self.configured {
+            let response = self
+                .client
+                .post("https://api.github.com/graphql")
+                .header("user-agent", "lumard-core")
+                .bearer_auth(&self.token)
+                .json(&serde_json::json!({ "query": VIEWER_PULLS }))
+                .send()
+                .await;
+            if let Ok(response) = response {
+                if let Some(found) = response.json::<Value>().await.ok().and_then(nodes) {
+                    return Ok(found);
+                }
+            }
+        }
+        let query = format!("query={VIEWER_PULLS}");
+        let output = gh_command(&["api", "graphql", "-f", &query], Duration::from_secs(20)).await?;
+        serde_json::from_slice(&output)
+            .ok()
+            .and_then(nodes)
+            .ok_or_else(|| "GITHUB_INVALID_RESPONSE".into())
     }
 
     pub async fn pull_request(
@@ -211,6 +245,7 @@ pub fn parse_repo(repository_url: &str) -> Option<(String, String)> {
         .strip_prefix("https://github.com/")
         .or_else(|| trimmed.strip_prefix("http://github.com/"))
         .or_else(|| trimmed.strip_prefix("git@github.com:"))
+        .or_else(|| trimmed.strip_prefix("ssh://git@github.com/"))
         .unwrap_or(trimmed);
     let path = path.strip_suffix(".git").unwrap_or(path);
     let mut parts = path.splitn(2, '/');
@@ -259,6 +294,14 @@ mod tests {
     fn parses_an_ssh_url() {
         assert_eq!(
             parse_repo("git@github.com:example/lumard.git"),
+            Some(("example".to_string(), "lumard".to_string()))
+        );
+    }
+
+    #[test]
+    fn parses_an_ssh_scheme_url() {
+        assert_eq!(
+            parse_repo("ssh://git@github.com/example/lumard.git"),
             Some(("example".to_string(), "lumard".to_string()))
         );
     }

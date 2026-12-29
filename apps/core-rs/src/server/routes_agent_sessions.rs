@@ -15,6 +15,7 @@ use crate::agent_sessions;
 use crate::agent_turns::{self, TurnReport};
 use crate::agent_usage;
 use crate::events::bus::LumardEvent;
+use crate::pull_watch::{self, PullStatus};
 use crate::tool_sdk::ToolOutcome;
 
 pub async fn list(State(state): State<SharedState>) -> Json<Value> {
@@ -53,6 +54,34 @@ pub async fn set_answers(
         })?;
     }
     Ok(Json(json!({ "enabled": input.enabled })))
+}
+
+pub async fn pulls(State(state): State<SharedState>) -> Json<PullStatus> {
+    Json(pull_watch::status(&state.db))
+}
+
+pub async fn set_pulls(
+    State(state): State<SharedState>,
+    Json(input): Json<AnswersInput>,
+) -> Result<Json<PullStatus>, ApiError> {
+    pull_watch::set_enabled(&state.db, input.enabled)?;
+    Ok(Json(pull_watch::status(&state.db)))
+}
+
+#[derive(Deserialize)]
+pub struct PullInput {
+    repository: String,
+    number: u64,
+}
+
+pub async fn open_pull(
+    State(state): State<SharedState>,
+    Json(input): Json<PullInput>,
+) -> Result<StatusCode, ApiError> {
+    enabled(&state)?;
+    let url = pull_watch::listed_url(&input.repository, input.number)
+        .ok_or_else(|| ApiError::not_found("PULL_NOT_FOUND", "Esse PR não está mais na lista."))?;
+    run_desktop_tool(&state, "desktop.open_url", json!({ "url": url })).await
 }
 
 #[derive(Deserialize)]
@@ -155,23 +184,27 @@ pub async fn focus(
             "Essa sessão de agente já não está aberta.",
         )
     })?;
-    let outcome = execute_audited_tool(
+    run_desktop_tool(
         &state,
         "desktop.focus_window",
         json!({ "app": folder, "pid": pid }),
-        None,
-        None,
-        false,
     )
-    .await;
-    match outcome {
+    .await
+}
+
+async fn run_desktop_tool(
+    state: &SharedState,
+    tool: &str,
+    input: Value,
+) -> Result<StatusCode, ApiError> {
+    match execute_audited_tool(state, tool, input, None, None, false).await {
         Some((_, ToolOutcome::Ok { .. })) => Ok(StatusCode::NO_CONTENT),
         Some((_, ToolOutcome::Err { code, message, .. })) => {
             Err(ApiError::new(StatusCode::CONFLICT, code, message))
         }
         None => Err(ApiError::not_found(
             "TOOL_NOT_FOUND",
-            "O controle de janelas não está disponível.",
+            "O controle da área de trabalho não está disponível.",
         )),
     }
 }

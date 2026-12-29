@@ -16,6 +16,7 @@ use crate::agent_permissions::{self, PermissionRequest};
 use crate::agent_turns;
 use crate::local::kwin::WindowInfo;
 use crate::local::project_path::git_targets;
+use crate::pull_watch::{self, SessionPull};
 use crate::security::redaction::redact_sensitive_text;
 use crate::tools::run_git;
 
@@ -56,6 +57,7 @@ pub struct AgentSession {
     /// The oldest tool call waiting for a yes or a no that Lumard can send.
     pub permission: Option<PermissionRequest>,
     pub conflict: Option<Conflict>,
+    pub pull: Option<SessionPull>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -567,11 +569,13 @@ pub async fn list(db: &Arc<Mutex<Connection>>) -> Vec<AgentSession> {
             )
             .await
             .ok();
+            let branch = status.as_deref().and_then(parse_branch);
             AgentSession {
+                pull: pull_watch::session_pull(&found.cwd, branch.as_deref()).await,
                 pid: found.pid,
                 agent: found.agent,
                 project,
-                branch: status.as_deref().and_then(parse_branch),
+                branch,
                 changed_files: status
                     .as_deref()
                     .map(|text| text.lines().filter(|line| !line.starts_with("##")).count()),
