@@ -155,3 +155,5 @@ Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` from repo root (the
 ## Git
 
 Never force-push or rewrite history without being asked, and don't commit unless the user explicitly requests it.
+
+When asked to open a pull request, write its body from `.github/pull_request_template.md`: `gh pr create --body` skips the template. Tick only what you actually ran.
