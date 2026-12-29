@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { onUnmounted, ref } from "vue";
 import type { FinishFocusInput, FocusCurrent, FocusPreferences, FocusSession, StartFocusInput } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -29,7 +30,7 @@ export function useFocus() {
       history.value = sessions;
       preferences.value = prefs;
       pageError.value = "";
-    } catch (error) { fail(error, "Não foi possível carregar o foco."); }
+    } catch (error) { fail(error, t("focus.loadFailed")); }
   }
 
   async function act(path: string, init: RequestInit): Promise<boolean> {
@@ -40,7 +41,7 @@ export function useFocus() {
       if (reply.previousNextStep !== undefined) nextStep.value = reply.previousNextStep;
       await loadFocus();
       return true;
-    } catch (error) { fail(error, "Não foi possível atualizar o foco."); return false; }
+    } catch (error) { fail(error, t("focus.updateFailed")); return false; }
     finally { busy.value = false; }
   }
 
@@ -55,7 +56,7 @@ export function useFocus() {
   async function savePreferences(next: FocusPreferences) {
     try {
       preferences.value = await request<FocusPreferences>("/v1/focus/preferences", { method: "PUT", body: JSON.stringify(next) });
-    } catch (error) { fail(error, "Não foi possível salvar as preferências."); }
+    } catch (error) { fail(error, t("focus.preferencesFailed")); }
   }
 
   const unsubscribe = useCoreEvents().on((event) => {

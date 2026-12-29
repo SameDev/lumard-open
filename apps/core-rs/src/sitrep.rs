@@ -3,6 +3,7 @@ use crate::tools::run_git;
 use crate::tools::system_status::{docker_containers, load_average, memory_bytes, uptime_seconds};
 use chrono::{DateTime, Local, Timelike, Utc};
 use futures_util::future::join_all;
+use lumard_language::{tr, trf};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -131,11 +132,11 @@ fn generate_spoken_briefing(
     // Saudação
     let hour = now.hour();
     let greeting = if (5..12).contains(&hour) {
-        "Bom dia"
+        tr("Bom dia", "Good morning")
     } else if (12..18).contains(&hour) {
-        "Boa tarde"
+        tr("Boa tarde", "Good afternoon")
     } else {
-        "Boa noite"
+        tr("Boa noite", "Good evening")
     };
     parts.push(crate::util::addressed(
         greeting,
@@ -145,33 +146,61 @@ fn generate_spoken_briefing(
     // Git
     if !dirty_projects.is_empty() {
         let names = dirty_projects.join(", ");
-        parts.push(format!("Projetos com alterações não salvas: {names}."));
+        parts.push(trf!(
+            "Projetos com alterações não salvas: {names}.",
+            "Projects with unsaved changes: {names}."
+        ));
     } else {
-        parts.push("Repositórios locais sincronizados.".to_string());
+        parts.push(
+            tr(
+                "Repositórios locais sincronizados.",
+                "Local repositories in sync.",
+            )
+            .to_string(),
+        );
     }
 
     // Docker & Sistema
     let free_gb = free_mem_bytes / (1024 * 1024 * 1024);
+    let unit = if free_gb == 1 {
+        "gigabyte"
+    } else {
+        "gigabytes"
+    };
     if !docker.is_empty() {
-        let count = docker.len();
-        parts.push(format!(
-            "{count} containers ativos no Docker e {free_gb} gigabytes de memória livre."
+        let containers = match docker.len() {
+            1 => tr("1 container ativo", "1 container running").to_string(),
+            count => trf!("{count} containers ativos", "{count} containers running"),
+        };
+        parts.push(trf!(
+            "{containers} no Docker e {free_gb} {unit} de memória livre.",
+            "{containers} in Docker and {free_gb} {unit} of free memory."
         ));
     } else {
-        parts.push(format!("Sistema operando com {free_gb} gigabytes livres."));
+        parts.push(trf!(
+            "Sistema operando com {free_gb} {unit} de memória livre.",
+            "System running with {free_gb} {unit} of free memory."
+        ));
     }
 
     // Confirmações
     if pending_confirms > 0 {
         if pending_confirms == 1 {
-            parts.push("Há uma ação aguardando sua confirmação.".to_string());
+            parts.push(
+                tr(
+                    "Há uma ação aguardando sua confirmação.",
+                    "There is one action waiting for your confirmation.",
+                )
+                .to_string(),
+            );
         } else {
-            parts.push(format!(
-                "Há {pending_confirms} ações aguardando sua confirmação."
+            parts.push(trf!(
+                "Há {pending_confirms} ações aguardando sua confirmação.",
+                "There are {pending_confirms} actions waiting for your confirmation."
             ));
         }
     }
 
-    parts.push("À sua disposição.".to_string());
+    parts.push(tr("À sua disposição.", "At your service.").to_string());
     parts.join(" ")
 }

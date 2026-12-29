@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -119,11 +120,20 @@ fn parse(payload: &Value, id: String, hook: u32, since: SystemTime) -> Option<Pe
     let full = visible(&describe(payload.get("tool_input")?));
     let safe = redact_sensitive_text(&full);
     let blocked = if NEEDS_TERMINAL.contains(&tool) {
-        Some("Esta pergunta só dá para responder no terminal.")
+        Some(tr(
+            "Esta pergunta só dá para responder no terminal.",
+            "This question can only be answered in the terminal.",
+        ))
     } else if safe != full {
-        Some("Há um dado sigiloso escondido aqui. Confira e responda no terminal.")
+        Some(tr(
+            "Há um dado sigiloso escondido aqui. Confira e responda no terminal.",
+            "There is hidden sensitive data here. Check it and answer in the terminal.",
+        ))
     } else if full.chars().count() > MAX_TEXT_CHARS {
-        Some("O pedido é longo demais para mostrar inteiro. Responda no terminal.")
+        Some(tr(
+            "O pedido é longo demais para mostrar inteiro. Responda no terminal.",
+            "The request is too long to show in full. Answer in the terminal.",
+        ))
     } else {
         None
     };

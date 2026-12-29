@@ -1,5 +1,6 @@
 use axum::extract::{Path, State};
 use axum::Json;
+use lumard_language::tr;
 use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -20,9 +21,10 @@ pub async fn save(
     Json(input): Json<FeedbackInput>,
 ) -> Result<Json<Value>, ApiError> {
     if !matches!(input.verdict.as_str(), "useful" | "later" | "irrelevant") {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "verdict deve ser useful, later ou irrelevant",
-        ));
+            "verdict must be useful, later or irrelevant",
+        )));
     }
     let updated_at = now();
     {
@@ -40,7 +42,7 @@ pub async fn save(
         if !alert {
             return Err(ApiError::not_found(
                 "NOTIFICATION_NOT_FOUND",
-                "Aviso não encontrado.",
+                tr("Aviso não encontrado.", "Alert not found."),
             ));
         }
         conn.execute(

@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import type { LumardEvent } from "@lumard/contracts";
 import type { EleMood } from "./voiceStage.js";
 
@@ -20,38 +21,38 @@ export function reactionForEvent(event: LumardEvent): EleReaction | null {
     case "tool.completed":
       return { mood: "happy", holdMs: 1400 };
     case "tool.failed":
-      return { mood: "error", bubble: `Falhou: ${short(payload.tool, "ferramenta")}.`, holdMs: 5000 };
+      return { mood: "error", bubble: t("ele.toolFailed", { tool: short(payload.tool, t("ele.tool")) }), holdMs: 5000 };
     case "assistant.message.completed":
       return { mood: "happy", holdMs: 1600 };
     case "assistant.message.failed":
-      return { mood: "error", bubble: short(payload.message, "A resposta falhou."), holdMs: 6000 };
+      return { mood: "error", bubble: short(payload.message, t("ele.answerFailed")), holdMs: 6000 };
     case "terminal.agent_needs_input":
-      return { mood: "alert", bubble: `${short(payload.title, "Agente")} pede sua resposta.`, holdMs: 8000 };
+      return { mood: "alert", bubble: t("ele.agentAsks", { agent: short(payload.title, t("common.agent")) }), holdMs: 8000 };
     case "terminal.agent_finished":
-      if (payload.reason === "idle") return { mood: "alert", bubble: "Agente parou de responder.", holdMs: 5000 };
+      if (payload.reason === "idle") return { mood: "alert", bubble: t("ele.agentIdle"), holdMs: 5000 };
       return payload.exitCode === 0
-        ? { mood: "happy", bubble: "Agente terminou.", holdMs: 4000 }
-        : { mood: "error", bubble: "Agente terminou com erro.", holdMs: 6000 };
+        ? { mood: "happy", bubble: t("ele.agentDone"), holdMs: 4000 }
+        : { mood: "error", bubble: t("ele.agentError"), holdMs: 6000 };
     case "agent_run.checks_finished":
       return payload.passed === payload.total
-        ? { mood: "happy", bubble: "Verificações passaram.", holdMs: 4000 }
-        : { mood: "alert", bubble: "Verificações falharam.", holdMs: 6000 };
+        ? { mood: "happy", bubble: t("ele.checksPassed"), holdMs: 4000 }
+        : { mood: "alert", bubble: t("ele.checksFailed"), holdMs: 6000 };
     case "project.commit_created":
-      return { mood: "happy", bubble: "Commit criado.", holdMs: 3500 };
+      return { mood: "happy", bubble: t("ele.commitCreated"), holdMs: 3500 };
     case "ollama.pull.completed":
-      return { mood: "happy", bubble: `Modelo baixado: ${short(payload.model, "?")}.`, holdMs: 4000 };
+      return { mood: "happy", bubble: t("ele.modelPulled", { model: short(payload.model, "?") }), holdMs: 4000 };
     case "ollama.pull.failed":
-      return { mood: "error", bubble: short(payload.message, "Falha ao baixar modelo."), holdMs: 6000 };
+      return { mood: "error", bubble: short(payload.message, t("ele.modelPullFailed")), holdMs: 6000 };
     case "system.notification":
-      return { mood: "alert", bubble: short(payload.message ?? payload.title, "Aviso do sistema."), holdMs: 6000 };
+      return { mood: "alert", bubble: short(payload.message ?? payload.title, t("ele.systemAlert")), holdMs: 6000 };
     default:
       return null;
   }
 }
 
 export const confirmationReactions = {
-  pending: (count: number): EleReaction => ({ mood: "alert", bubble: count === 1 ? "Uma decisão espera você." : `${count} decisões esperam você.`, holdMs: 6000 }),
-  resolved: { mood: "happy", bubble: "Pendência resolvida.", holdMs: 2500 } satisfies EleReaction
+  pending: (count: number): EleReaction => ({ mood: "alert", bubble: count === 1 ? t("ele.oneDecision") : t("ele.manyDecisions", { count }), holdMs: 6000 }),
+  resolved: (): EleReaction => ({ mood: "happy", bubble: t("ele.resolved"), holdMs: 2500 })
 };
 
 export const sleepAfterMs = 3 * 60_000;

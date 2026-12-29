@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use reqwest::Client;
 use serde_json::{json, Value};
 use thiserror::Error;
@@ -8,13 +9,25 @@ use crate::config::Config;
 pub enum TelegramError {
     #[error("TELEGRAM_NOT_CONFIGURED")]
     NotConfigured,
-    #[error("Telegram API respondeu com erro: {0}")]
+    #[error("{text}: {0}", text = tr("Telegram API respondeu com erro", "Telegram API answered with an error"))]
     Api(String),
-    #[error("Telegram API indisponível")]
+    #[error("{}", tr("Telegram API indisponível", "Telegram API unavailable"))]
     Request(#[from] reqwest::Error),
-    #[error("arquivo do Telegram excede o limite de 20 MB")]
+    #[error(
+        "{}",
+        tr(
+            "arquivo do Telegram excede o limite de 20 MB",
+            "the Telegram file is over the 20 MB limit"
+        )
+    )]
     FileTooLarge,
-    #[error("resposta de arquivo inválida do Telegram")]
+    #[error(
+        "{}",
+        tr(
+            "resposta de arquivo inválida do Telegram",
+            "invalid file response from Telegram"
+        )
+    )]
     InvalidFile,
 }
 
@@ -61,7 +74,7 @@ impl TelegramClient {
                 value
                     .get("description")
                     .and_then(Value::as_str)
-                    .unwrap_or("resposta inválida")
+                    .unwrap_or(tr("resposta inválida", "invalid answer"))
                     .to_string(),
             ));
         }
@@ -211,12 +224,9 @@ impl TelegramClient {
             .send()
             .await?;
         if !response.status().is_success() {
-            return Err(TelegramError::Api(
-                response
-                    .text()
-                    .await
-                    .unwrap_or_else(|_| "download falhou".to_string()),
-            ));
+            return Err(TelegramError::Api(response.text().await.unwrap_or_else(
+                |_| tr("download falhou", "download failed").to_string(),
+            )));
         }
         let bytes = response.bytes().await?;
         if bytes.len() > 20_000_000 {

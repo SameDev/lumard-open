@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { appendTerminalChunk } from "../../lib/ansi.js";
 import type { HudTerminal } from "../../composables/useTerminalHud.js";
@@ -23,11 +24,11 @@ const elapsed = computed(() => {
 });
 let socket: WebSocket | undefined;
 
-const lastActivity = computed(() => [...lines.value].reverse().find((line) => line.trim())?.trim() ?? "Aguardando saída…");
+const lastActivity = computed(() => [...lines.value].reverse().find((line) => line.trim())?.trim() ?? t("hud.waitingOutput"));
 const state = computed(() => {
-  if (run.value && needsAnswer(run.value)) return { label: "Pede resposta", tone: "ask" };
-  if (props.item.running) return { label: "Trabalhando", tone: "live" };
-  return props.item.exitCode === 0 ? { label: "Concluído", tone: "ok" } : { label: `Falhou${props.item.exitCode === null ? "" : ` (${props.item.exitCode})`}`, tone: "fail" };
+  if (run.value && needsAnswer(run.value)) return { label: t("hud.needsAnswer"), tone: "ask" };
+  if (props.item.running) return { label: t("hud.working"), tone: "live" };
+  return props.item.exitCode === 0 ? { label: t("hud.done"), tone: "ok" } : { label: t("hud.failed", { code: props.item.exitCode === null ? "" : ` (${props.item.exitCode})` }), tone: "fail" };
 });
 
 function connect() {
@@ -62,15 +63,15 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="agent-hud band" :class="[`hud-${state.tone}`, { minimized }]" :aria-label="`Agente ${item.title}`">
+  <section class="agent-hud band" :class="[`hud-${state.tone}`, { minimized }]" :aria-label="t('hud.label', { title: item.title })">
     <header>
       <span class="hud-dot" aria-hidden="true" />
       <strong>{{ item.title }}</strong>
       <span class="hud-state">{{ state.label }}</span>
       <span v-if="elapsed && item.running" class="hud-time">{{ elapsed }}</span>
-      <button type="button" :aria-label="minimized ? 'Expandir' : 'Minimizar'" :title="minimized ? 'Expandir' : 'Minimizar'" @click="minimized = !minimized"><i :class="minimized ? 'icon-[lucide--chevron-down]' : 'icon-[lucide--minus]'" /></button>
-      <button type="button" aria-label="Abrir na página Terminal" title="Abrir na página Terminal" @click="emit('open')"><i class="icon-[lucide--external-link]" /></button>
-      <button type="button" aria-label="Dispensar" title="Dispensar (o terminal continua)" @click="emit('dismiss')"><i class="icon-[lucide--x]" /></button>
+      <button type="button" :aria-label="minimized ? t('common.expand') : t('hud.minimize')" :title="minimized ? t('common.expand') : t('hud.minimize')" @click="minimized = !minimized"><i :class="minimized ? 'icon-[lucide--chevron-down]' : 'icon-[lucide--minus]'" /></button>
+      <button type="button" :aria-label="t('terminal.openInPage')" :title="t('terminal.openInPage')" @click="emit('open')"><i class="icon-[lucide--external-link]" /></button>
+      <button type="button" :aria-label="t('common.dismiss')" :title="t('hud.dismissHint')" @click="emit('dismiss')"><i class="icon-[lucide--x]" /></button>
     </header>
     <p class="hud-activity" :title="lastActivity">{{ lastActivity }}</p>
     <div v-show="!minimized" ref="body" class="hud-body"><pre>{{ lines.join("\n") }}<span v-if="item.running" class="hud-cursor">▋</span></pre></div>

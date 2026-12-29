@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../i18n/index.js";
 import { modelPurpose, modelSelectable } from "../lib/modelPurpose.js";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 
@@ -58,11 +59,11 @@ onBeforeUnmount(() => { document.removeEventListener("pointerdown", onDocumentPo
 <template>
   <div ref="root" class="model-select" :class="{ disabled, open }" @keydown.esc="open = false">
     <div tabindex="0" role="button" :aria-expanded="open" class="model-select-trigger" @click="toggle" @keydown.enter.prevent="toggle" @keydown.space.prevent="toggle">
-      <span>{{ options.find((option) => option.value === modelValue)?.label ?? placeholder ?? "Selecionar modelo" }}</span>
+      <span>{{ options.find((option) => option.value === modelValue)?.label ?? placeholder ?? t("models.select") }}</span>
       <i class="icon-[lucide--chevron-down]" />
     </div>
     <ul v-if="open" class="model-select-menu" :class="{ 'drop-up': dropUp }">
-      <li v-if="!options.length" class="model-select-empty">Nenhum modelo disponível</li>
+      <li v-if="!options.length" class="model-select-empty">{{ t("models.none") }}</li>
       <template v-for="group in groups" :key="group.heading">
         <li class="model-select-group-heading">{{ group.heading }}</li>
         <li v-for="option in group.items" :key="option.value">

@@ -5,6 +5,7 @@ mod mock;
 #[cfg(test)]
 mod tests;
 
+use lumard_language::{tr, trf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -130,7 +131,11 @@ pub trait InfraProvider: Send + Sync {
         &self,
         _container_id: &str,
     ) -> Result<Vec<ContainerProcess>, String> {
-        Err("Esta fonte não lista processos de containers.".to_string())
+        Err(tr(
+            "Esta fonte não lista processos de containers.",
+            "This source does not list container processes.",
+        )
+        .to_string())
     }
 }
 
@@ -173,7 +178,11 @@ impl InfraHub {
                 Ok(Err(error)) => offline(provider.as_ref(), error),
                 Err(_) => offline(
                     provider.as_ref(),
-                    "Sem resposta no tempo limite.".to_string(),
+                    tr(
+                        "Sem resposta no tempo limite.",
+                        "No answer within the time limit.",
+                    )
+                    .to_string(),
                 ),
             }
         }))
@@ -207,7 +216,12 @@ impl InfraHub {
         self.providers
             .iter()
             .find(|provider| provider.id() == source_id)
-            .ok_or_else(|| format!("Fonte de infraestrutura desconhecida: {source_id}."))
+            .ok_or_else(|| {
+                trf!(
+                    "Fonte de infraestrutura desconhecida: {source_id}.",
+                    "Unknown infrastructure source: {source_id}."
+                )
+            })
     }
 
     pub async fn container_action(

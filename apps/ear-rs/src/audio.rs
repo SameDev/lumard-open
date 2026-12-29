@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -38,10 +39,18 @@ impl Mic {
                 .stdout(Stdio::null())
                 .stderr(Stdio::inherit())
                 .spawn()
-                .map_err(|error| format!("não consegui iniciar cancelamento de eco: {error}"))?;
+                .map_err(|error| {
+                    trf!(
+                        "não consegui iniciar cancelamento de eco: {error}",
+                        "could not start echo cancellation: {error}"
+                    )
+                })?;
             std::thread::sleep(std::time::Duration::from_millis(300));
             if let Ok(Some(status)) = child.try_wait() {
-                return Err(format!("cancelamento de eco encerrou: {status}"));
+                return Err(trf!(
+                    "cancelamento de eco encerrou: {status}",
+                    "echo cancellation ended: {status}"
+                ));
             }
             Some(child)
         } else {
@@ -72,10 +81,16 @@ impl Mic {
                     let _ = echo.kill();
                     let _ = echo.wait();
                 }
-                return Err(format!("não consegui iniciar o pw-record: {error}"));
+                return Err(trf!(
+                    "não consegui iniciar o pw-record: {error}",
+                    "could not start pw-record: {error}"
+                ));
             }
         };
-        let mut stdout = child.stdout.take().ok_or("pw-record sem stdout")?;
+        let mut stdout = child
+            .stdout
+            .take()
+            .ok_or(tr("pw-record sem stdout", "pw-record without stdout"))?;
         std::thread::spawn(move || {
             let mut bytes = vec![0u8; FRAME_SAMPLES * 2];
             while stdout.read_exact(&mut bytes).is_ok() {
@@ -125,7 +140,12 @@ impl Playback {
             .stderr(Stdio::null())
             .spawn()
             .map(|child| Self { child })
-            .map_err(|error| format!("não consegui iniciar o pw-play: {error}"))
+            .map_err(|error| {
+                trf!(
+                    "não consegui iniciar o pw-play: {error}",
+                    "could not start pw-play: {error}"
+                )
+            })
     }
 
     pub fn finished(&mut self) -> bool {
@@ -272,8 +292,13 @@ pub fn closed_wav() -> Vec<u8> {
 
 pub fn write_temp(data_dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
     let path = data_dir.join(name);
-    std::fs::write(&path, bytes)
-        .map_err(|error| format!("não consegui gravar {}: {error}", path.display()))?;
+    std::fs::write(&path, bytes).map_err(|error| {
+        trf!(
+            "não consegui gravar {}: {error}",
+            "could not record {}: {error}",
+            path.display()
+        )
+    })?;
     Ok(path)
 }
 

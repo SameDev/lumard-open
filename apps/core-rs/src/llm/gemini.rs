@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use serde_json::{json, Value};
 
 use super::helpers::*;
@@ -67,7 +68,7 @@ impl LlmRouter {
                 let finish = candidate
                     .and_then(|candidate| candidate.get("finishReason"))
                     .and_then(Value::as_str)
-                    .unwrap_or("sem candidato");
+                    .unwrap_or(tr("sem candidato", "no candidate"));
                 LlmError::InvalidResponse(format!("{} (finishReason {finish})", selection.name))
             })?;
         let mut text = String::new();

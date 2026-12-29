@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::{tr, trf};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -74,7 +75,7 @@ impl LumardTool for GithubInspectPullRequestTool {
         "github.inspect_pull_request"
     }
     fn description(&self) -> &'static str {
-        "Lê um PR pela URL HTTPS do GitHub, inclusive repositórios privados acessíveis pela autenticação local do gh. Traz descrição, arquivos, checks e linhas de erro dos jobs com falha. Use para diagnosticar por que um PR falhou; um 404 no navegador isolado não prova que o PR não existe."
+        tr("Lê um PR pela URL HTTPS do GitHub, inclusive repositórios privados acessíveis pela autenticação local do gh. Traz descrição, arquivos, checks e linhas de erro dos jobs com falha. Use para diagnosticar por que um PR falhou; um 404 no navegador isolado não prova que o PR não existe.", "Reads a PR by its GitHub HTTPS URL, including private repositories reachable with the local gh authentication. Brings description, files, checks and error lines of the failed jobs. Use it to diagnose why a PR failed; a 404 in the isolated browser does not prove the PR does not exist.")
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Read
@@ -83,25 +84,32 @@ impl LumardTool for GithubInspectPullRequestTool {
         90_000
     }
     fn parameters(&self) -> Value {
-        json!({"type":"object","properties":{"url":{"type":"string","description":"URL HTTPS do pull request em github.com/owner/repo/pull/numero"}},"required":["url"],"additionalProperties":false})
+        json!({"type":"object","properties":{"url":{"type":"string","description":tr("URL HTTPS do pull request em github.com/owner/repo/pull/numero", "HTTPS URL of the pull request at github.com/owner/repo/pull/number")}},"required":["url"],"additionalProperties":false})
     }
     async fn execute(&self, _ctx: &ToolContext, input: Value) -> ToolOutcome {
         let Some(raw_url) = input.get("url").and_then(Value::as_str) else {
-            return ToolOutcome::err("INVALID_TOOL_INPUT", "url é obrigatória.", "URL ausente.");
+            return ToolOutcome::err(
+                "INVALID_TOOL_INPUT",
+                tr("url é obrigatória.", "url is required."),
+                "URL ausente.",
+            );
         };
         let Some((owner, repo, number)) = parse_pull_url(raw_url) else {
             return ToolOutcome::err(
                 "INVALID_TOOL_INPUT",
-                "Use uma URL HTTPS de PR no GitHub.",
-                "URL de PR inválida.",
+                tr(
+                    "Use uma URL HTTPS de PR no GitHub.",
+                    "Use an HTTPS URL of a GitHub PR.",
+                ),
+                tr("URL de PR inválida.", "Invalid PR URL."),
             );
         };
         let pr = match self.client.pull_request(&owner, &repo, number).await {
             Ok(pr) => pr,
             Err(_) => return ToolOutcome::err(
                 "GITHUB_ACCESS_FAILED",
-                "Não consegui ler o PR com o token configurado nem com o login local do gh. Verifique a autenticação do GitHub; um 404 isolado não confirma que o repositório foi removido.",
-                "Acesso autenticado ao PR indisponível.",
+                tr("Não consegui ler o PR com o token configurado nem com o login local do gh. Verifique a autenticação do GitHub; um 404 isolado não confirma que o repositório foi removido.", "Could not read the PR with the configured token nor with the local gh login. Check the GitHub authentication; a 404 alone does not confirm the repository was removed."),
+                tr("Acesso autenticado ao PR indisponível.", "Authenticated access to the PR unavailable."),
             ),
         };
         let sha = pr
@@ -189,7 +197,7 @@ impl LumardTool for GithubInspectPullRequestTool {
         let title = pr
             .get("title")
             .and_then(Value::as_str)
-            .unwrap_or("PR sem título");
+            .unwrap_or(tr("PR sem título", "Untitled PR"));
         let check_count = checks.len();
         let log_count = failed_run_logs.len();
         ToolOutcome::ok(
@@ -207,8 +215,7 @@ impl LumardTool for GithubInspectPullRequestTool {
                 "checksIncomplete": checks_result.is_err(),
                 "failedRunLogs": failed_run_logs,
             }),
-            format!(
-                "PR #{number}: {title}; {check_count} check(s), {log_count} com erro documentado"
+            trf!("PR #{number}: {title}; {check_count} check(s), {log_count} com erro documentado", "PR #{number}: {title}; {check_count} check(s), {log_count} with a documented error"
             ),
         )
     }
@@ -231,22 +238,28 @@ fn resolve_repo(
     let Some(project) = get_project(services, project_id) else {
         return Err(ToolOutcome::err(
             "PROJECT_NOT_FOUND",
-            "Projeto não encontrado.",
-            "Projeto não encontrado.",
+            tr("Projeto não encontrado.", "Project not found."),
+            tr("Projeto não encontrado.", "Project not found."),
         ));
     };
     let Some(repository_url) = project.repository_url.filter(|url| !url.trim().is_empty()) else {
         return Err(ToolOutcome::err(
             "PROJECT_HAS_NO_REPOSITORY",
-            "Este projeto não tem um repositório do GitHub cadastrado.",
-            "Sem repositório cadastrado.",
+            tr(
+                "Este projeto não tem um repositório do GitHub cadastrado.",
+                "This project has no registered GitHub repository.",
+            ),
+            tr("Sem repositório cadastrado.", "No registered repository."),
         ));
     };
     let Some((owner, repo)) = parse_repo(&repository_url) else {
         return Err(ToolOutcome::err(
             "INVALID_REPOSITORY_URL",
-            "O repositório cadastrado não é uma URL do GitHub reconhecida.",
-            "URL de repositório inválida.",
+            tr(
+                "O repositório cadastrado não é uma URL do GitHub reconhecida.",
+                "The registered repository is not a recognized GitHub URL.",
+            ),
+            tr("URL de repositório inválida.", "Invalid repository URL."),
         ));
     };
     Ok((project.name, owner, repo))
@@ -256,8 +269,8 @@ fn parse_project_input(input: Value) -> Result<ProjectInput, ToolOutcome> {
     serde_json::from_value(input).map_err(|_| {
         ToolOutcome::err(
             "INVALID_TOOL_INPUT",
-            "projectId é obrigatório.",
-            "Entrada inválida.",
+            tr("projectId é obrigatório.", "projectId is required."),
+            tr("Entrada inválida.", "Invalid input."),
         )
     })
 }
@@ -277,7 +290,10 @@ impl LumardTool for GithubListPullRequestsTool {
         "github.list_pull_requests"
     }
     fn description(&self) -> &'static str {
-        "Lista pull requests abertos do repositório do GitHub vinculado ao projeto."
+        tr(
+            "Lista pull requests abertos do repositório do GitHub vinculado ao projeto.",
+            "Lists open pull requests of the GitHub repository linked to the project.",
+        )
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Read
@@ -312,13 +328,21 @@ impl LumardTool for GithubListPullRequestsTool {
                         })
                     })
                     .collect();
-                let summary = format!("{}: {} PR(s) aberto(s)", project_name, pulls.len());
+                let summary = trf!(
+                    "{}: {} PR(s) aberto(s)",
+                    "{}: {} open PR(s)",
+                    project_name,
+                    pulls.len()
+                );
                 ToolOutcome::ok(json!({ "pullRequests": pulls }), summary)
             }
             Err(_) => ToolOutcome::err(
                 "GITHUB_REQUEST_FAILED",
-                "Não foi possível consultar os pull requests no GitHub.",
-                "Falha ao consultar o GitHub.",
+                tr(
+                    "Não foi possível consultar os pull requests no GitHub.",
+                    "Could not query the pull requests on GitHub.",
+                ),
+                tr("Falha ao consultar o GitHub.", "Failed to query GitHub."),
             ),
         }
     }
@@ -335,7 +359,7 @@ impl LumardTool for GithubListIssuesTool {
         "github.list_issues"
     }
     fn description(&self) -> &'static str {
-        "Lista issues abertas do repositório do GitHub vinculado ao projeto (sem incluir pull requests)."
+        tr("Lista issues abertas do repositório do GitHub vinculado ao projeto (sem incluir pull requests).", "Lists open issues of the GitHub repository linked to the project (without pull requests).")
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Read
@@ -375,8 +399,11 @@ impl LumardTool for GithubListIssuesTool {
             }
             Err(_) => ToolOutcome::err(
                 "GITHUB_REQUEST_FAILED",
-                "Não foi possível consultar as issues no GitHub.",
-                "Falha ao consultar o GitHub.",
+                tr(
+                    "Não foi possível consultar as issues no GitHub.",
+                    "Could not query the issues on GitHub.",
+                ),
+                tr("Falha ao consultar o GitHub.", "Failed to query GitHub."),
             ),
         }
     }
@@ -401,7 +428,7 @@ impl LumardTool for GithubCiStatusTool {
         "github.get_ci_status"
     }
     fn description(&self) -> &'static str {
-        "Consulta o status combinado de CI (checks/status) de um commit, branch ou tag do repositório do GitHub vinculado ao projeto. Sem `ref`, usa o branch padrão do projeto ou \"HEAD\"."
+        tr("Consulta o status combinado de CI (checks/status) de um commit, branch ou tag do repositório do GitHub vinculado ao projeto. Sem `ref`, usa o branch padrão do projeto ou \"HEAD\".", "Checks the combined CI status (checks/status) of a commit, branch or tag of the GitHub repository linked to the project. Without `ref`, uses the project's default branch or \"HEAD\".")
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Read
@@ -410,21 +437,21 @@ impl LumardTool for GithubCiStatusTool {
         10_000
     }
     fn parameters(&self) -> Value {
-        json!({ "type": "object", "properties": { "projectId": { "type": "string" }, "ref": { "type": "string", "description": "Commit SHA, branch ou tag; padrão: branch padrão do projeto." } }, "required": ["projectId"], "additionalProperties": false })
+        json!({ "type": "object", "properties": { "projectId": { "type": "string" }, "ref": { "type": "string", "description": tr("Commit SHA, branch ou tag; padrão: branch padrão do projeto.", "Commit SHA, branch or tag; default: the project's default branch.") } }, "required": ["projectId"], "additionalProperties": false })
     }
     async fn execute(&self, _ctx: &ToolContext, input: Value) -> ToolOutcome {
         let Ok(input) = serde_json::from_value::<CiStatusInput>(input) else {
             return ToolOutcome::err(
                 "INVALID_TOOL_INPUT",
-                "projectId é obrigatório.",
-                "Entrada inválida.",
+                tr("projectId é obrigatório.", "projectId is required."),
+                tr("Entrada inválida.", "Invalid input."),
             );
         };
         let Some(project) = get_project(&self.services, &input.project_id) else {
             return ToolOutcome::err(
                 "PROJECT_NOT_FOUND",
-                "Projeto não encontrado.",
-                "Projeto não encontrado.",
+                tr("Projeto não encontrado.", "Project not found."),
+                tr("Projeto não encontrado.", "Project not found."),
             );
         };
         let Some(repository_url) = project
@@ -434,15 +461,21 @@ impl LumardTool for GithubCiStatusTool {
         else {
             return ToolOutcome::err(
                 "PROJECT_HAS_NO_REPOSITORY",
-                "Este projeto não tem um repositório do GitHub cadastrado.",
-                "Sem repositório cadastrado.",
+                tr(
+                    "Este projeto não tem um repositório do GitHub cadastrado.",
+                    "This project has no registered GitHub repository.",
+                ),
+                tr("Sem repositório cadastrado.", "No registered repository."),
             );
         };
         let Some((owner, repo)) = parse_repo(&repository_url) else {
             return ToolOutcome::err(
                 "INVALID_REPOSITORY_URL",
-                "O repositório cadastrado não é uma URL do GitHub reconhecida.",
-                "URL de repositório inválida.",
+                tr(
+                    "O repositório cadastrado não é uma URL do GitHub reconhecida.",
+                    "The registered repository is not a recognized GitHub URL.",
+                ),
+                tr("URL de repositório inválida.", "Invalid repository URL."),
             );
         };
         let reference = input
@@ -457,7 +490,13 @@ impl LumardTool for GithubCiStatusTool {
                     .get("state")
                     .and_then(Value::as_str)
                     .unwrap_or("unknown");
-                let summary = format!("{}: CI {} em {}", project.name, state, reference);
+                let summary = trf!(
+                    "{}: CI {} em {}",
+                    "{}: CI {} on {}",
+                    project.name,
+                    state,
+                    reference
+                );
                 ToolOutcome::ok(
                     json!({ "state": state, "ref": reference, "statuses": status.get("statuses"), "totalCount": status.get("total_count") }),
                     summary,
@@ -465,8 +504,11 @@ impl LumardTool for GithubCiStatusTool {
             }
             Err(_) => ToolOutcome::err(
                 "GITHUB_REQUEST_FAILED",
-                "Não foi possível consultar o status de CI no GitHub.",
-                "Falha ao consultar o GitHub.",
+                tr(
+                    "Não foi possível consultar o status de CI no GitHub.",
+                    "Could not query the CI status on GitHub.",
+                ),
+                tr("Falha ao consultar o GitHub.", "Failed to query GitHub."),
             ),
         }
     }

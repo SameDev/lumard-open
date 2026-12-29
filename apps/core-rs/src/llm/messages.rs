@@ -1,3 +1,4 @@
+use lumard_language::trf;
 use serde_json::{json, Value};
 
 use super::images::*;
@@ -84,12 +85,12 @@ pub(super) fn openai_messages(messages: &[LlmMessage], ollama: bool) -> Vec<Valu
                 } else if let Some(png) = rasterize_svg_to_png(image) {
                     content.push(json!({ "type": "image_url", "image_url": { "url": image_data_url(&png) } }));
                     if let Some(svg_text) = extract_svg_text(image) {
-                        content.push(json!({ "type": "text", "text": format!("\n\n[Código do SVG anexado:\n```xml\n{}\n```]", svg_text) }));
+                        content.push(json!({ "type": "text", "text": trf!("\n\n[Código do SVG anexado:\n```xml\n{}\n```]", "\n\n[Attached SVG code:\n```xml\n{}\n```]", svg_text) }));
                     }
                 } else if let Some(svg_text) = extract_svg_text(image) {
-                    content.push(json!({ "type": "text", "text": format!("\n\n[Anexo SVG recebido:\n```xml\n{}\n```]", svg_text) }));
+                    content.push(json!({ "type": "text", "text": trf!("\n\n[Anexo SVG recebido:\n```xml\n{}\n```]", "\n\n[SVG attachment received:\n```xml\n{}\n```]", svg_text) }));
                 } else {
-                    content.push(json!({ "type": "text", "text": format!("\n\n[Anexo de imagem ignorado: formato '{}' não suportado pelo provedor]", image.mime_type) }));
+                    content.push(json!({ "type": "text", "text": trf!("\n\n[Anexo de imagem ignorado: formato '{}' não suportado pelo provedor]", "\n\n[Image attachment ignored: format '{}' not supported by the provider]", image.mime_type) }));
                 }
             }
             return json!({ "role": "user", "content": content });
@@ -152,12 +153,12 @@ pub(super) fn anthropic_messages(messages: &[LlmMessage]) -> Vec<Value> {
                         }
                     }));
                     if let Some(svg_text) = extract_svg_text(image) {
-                        content.push(json!({ "type": "text", "text": format!("\n\n[Código do SVG anexado:\n```xml\n{}\n```]", svg_text) }));
+                        content.push(json!({ "type": "text", "text": trf!("\n\n[Código do SVG anexado:\n```xml\n{}\n```]", "\n\n[Attached SVG code:\n```xml\n{}\n```]", svg_text) }));
                     }
                 } else if let Some(svg_text) = extract_svg_text(image) {
-                    content.push(json!({ "type": "text", "text": format!("\n\n[Anexo SVG recebido:\n```xml\n{}\n```]", svg_text) }));
+                    content.push(json!({ "type": "text", "text": trf!("\n\n[Anexo SVG recebido:\n```xml\n{}\n```]", "\n\n[SVG attachment received:\n```xml\n{}\n```]", svg_text) }));
                 } else {
-                    content.push(json!({ "type": "text", "text": format!("\n\n[Anexo de imagem ignorado: formato '{}' não suportado pelo provedor]", image.mime_type) }));
+                    content.push(json!({ "type": "text", "text": trf!("\n\n[Anexo de imagem ignorado: formato '{}' não suportado pelo provedor]", "\n\n[Image attachment ignored: format '{}' not supported by the provider]", image.mime_type) }));
                 }
             }
             output.push(json!({ "role": "user", "content": content }));
@@ -233,12 +234,12 @@ pub(super) fn gemini_messages(messages: &[LlmMessage]) -> Vec<Value> {
                         }
                     }));
                     if let Some(svg_text) = extract_svg_text(image) {
-                        parts.push(json!({ "text": format!("\n\n[Código do SVG anexado:\n```xml\n{}\n```]", svg_text) }));
+                        parts.push(json!({ "text": trf!("\n\n[Código do SVG anexado:\n```xml\n{}\n```]", "\n\n[Attached SVG code:\n```xml\n{}\n```]", svg_text) }));
                     }
                 } else if let Some(svg_text) = extract_svg_text(image) {
-                    parts.push(json!({ "text": format!("\n\n[Anexo SVG recebido:\n```xml\n{}\n```]", svg_text) }));
+                    parts.push(json!({ "text": trf!("\n\n[Anexo SVG recebido:\n```xml\n{}\n```]", "\n\n[SVG attachment received:\n```xml\n{}\n```]", svg_text) }));
                 } else {
-                    parts.push(json!({ "text": format!("\n\n[Anexo de imagem ignorado: formato '{}' não suportado pelo provedor]", image.mime_type) }));
+                    parts.push(json!({ "text": trf!("\n\n[Anexo de imagem ignorado: formato '{}' não suportado pelo provedor]", "\n\n[Image attachment ignored: format '{}' not supported by the provider]", image.mime_type) }));
                 }
             }
             output.push(json!({ "role": "user", "parts": parts }));

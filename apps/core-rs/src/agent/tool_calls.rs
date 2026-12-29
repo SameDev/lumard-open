@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::BTreeSet;
 
 use serde_json::{json, Value};
@@ -46,11 +47,17 @@ pub(super) fn confirmation_description(
     tainted: bool,
 ) -> String {
     let warning = if tainted {
-        "⚠️ Pedido após ler conteúdo externo nesta resposta. "
+        tr(
+            "⚠️ Pedido após ler conteúdo externo nesta resposta. ",
+            "⚠️ Requested after reading external content in this reply. ",
+        )
     } else {
         ""
     };
-    let head = format!("{warning}Confirmar {tool_name}");
+    let head = trf!(
+        "{warning}Confirmar {tool_name}",
+        "{warning}Confirm {tool_name}"
+    );
     let args = redact_sensitive_value(arguments).to_string();
     let room = CONFIRMATION_DESCRIPTION_MAX_CHARS.saturating_sub(head.chars().count() + 2);
     if matches!(args.as_str(), "{}" | "null") || room < 10 {
@@ -77,8 +84,8 @@ pub(super) fn render_tool_outcome(
 ) -> (String, String) {
     let Some((_tool_call_id, outcome)) = outcome else {
         return (
-            json!({ "ok": false, "code": "TOOL_NOT_FOUND", "message": "Ferramenta não encontrada." }).to_string(),
-            format!("{name}: ferramenta não encontrada"),
+            json!({ "ok": false, "code": "TOOL_NOT_FOUND", "message": tr("Ferramenta não encontrada.", "Tool not found.") }).to_string(),
+            trf!("{name}: ferramenta não encontrada", "{name}: tool not found"),
         );
     };
     let (result_value, trace) = match outcome {
@@ -92,7 +99,7 @@ pub(super) fn render_tool_outcome(
             summary,
         } => (
             json!({ "ok": false, "code": code, "message": message, "summary": summary.clone() }),
-            format!("{name}: erro — {summary}"),
+            trf!("{name}: erro — {summary}", "{name}: error — {summary}"),
         ),
     };
     let serialized = result_value.to_string();
@@ -128,7 +135,10 @@ pub(super) fn compact_stale_tool_results(messages: &mut [LlmMessage]) {
             .chars()
             .take(STALE_TOOL_RESULT_CHARS)
             .collect();
-        message.content = format!("{head}…[resultado antigo truncado]");
+        message.content = trf!(
+            "{head}…[resultado antigo truncado]",
+            "{head}…[old result truncated]"
+        );
     }
 }
 
@@ -198,7 +208,7 @@ pub(super) fn normalize_calls(calls: &[LlmToolCall]) -> Vec<LlmToolCall> {
 
 pub(super) fn reject_question_calls(calls: &[LlmToolCall], messages: &mut Vec<LlmMessage>) {
     for call in calls {
-        messages.push(tool_message(call, json!({ "ok": false, "code": "INVALID_QUESTIONS", "message": "Não é possível perguntar agora: o usuário já respondeu ou as perguntas estão malformadas (cada uma precisa de texto e de 2 a 6 opções). Aja com o que já sabe." }).to_string()));
+        messages.push(tool_message(call, json!({ "ok": false, "code": "INVALID_QUESTIONS", "message": tr("Não é possível perguntar agora: o usuário já respondeu ou as perguntas estão malformadas (cada uma precisa de texto e de 2 a 6 opções). Aja com o que já sabe.", "Asking is not possible now: the user already answered or the questions are malformed (each one needs text and 2 to 6 options). Act on what you already know.") }).to_string()));
     }
 }
 

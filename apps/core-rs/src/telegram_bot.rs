@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -56,11 +57,26 @@ pub fn start(state: SharedState) {
         if let Err(error) = state
             .telegram
             .set_commands(&[
-                ("auto", "Resposta no modo automático"),
-                ("fast", "Resposta rápida"),
-                ("think", "Resposta com raciocínio"),
-                ("private", "Resposta local, sem pesquisa externa"),
-                ("help", "Como usar o Lumard aqui"),
+                (
+                    "auto",
+                    tr("Resposta no modo automático", "Answer in automatic mode"),
+                ),
+                ("fast", tr("Resposta rápida", "Quick answer")),
+                (
+                    "think",
+                    tr("Resposta com raciocínio", "Answer with reasoning"),
+                ),
+                (
+                    "private",
+                    tr(
+                        "Resposta local, sem pesquisa externa",
+                        "Local answer, without external search",
+                    ),
+                ),
+                (
+                    "help",
+                    tr("Como usar o Lumard aqui", "How to use Lumard here"),
+                ),
             ])
             .await
         {
@@ -108,11 +124,11 @@ fn message_id_of(update: &Value) -> Option<i64> {
 
 fn confirmation_buttons(id: &str, dangerous: bool) -> Vec<(&'static str, String)> {
     if dangerous {
-        vec![("❌ Rejeitar", format!("r:{id}"))]
+        vec![(tr("❌ Rejeitar", "❌ Reject"), format!("r:{id}"))]
     } else {
         vec![
-            ("✅ Confirmar", format!("c:{id}")),
-            ("❌ Rejeitar", format!("r:{id}")),
+            (tr("✅ Confirmar", "✅ Confirm"), format!("c:{id}")),
+            (tr("❌ Rejeitar", "❌ Reject"), format!("r:{id}")),
         ]
     }
 }
@@ -131,7 +147,7 @@ async fn handle_callback(state: &SharedState, callback: &Value) {
         tracing::warn!("Botão do Telegram ignorado: chat não autorizado");
         let _ = state
             .telegram
-            .answer_callback(callback_id, "Não autorizado.")
+            .answer_callback(callback_id, tr("Não autorizado.", "Not authorized."))
             .await;
         return;
     }
@@ -146,24 +162,25 @@ async fn handle_callback(state: &SharedState, callback: &Value) {
     let data = callback.get("data").and_then(Value::as_str).unwrap_or("");
     let outcome = match data.split_once(':') {
         Some(("c", id)) => match confirm_telegram_id(state, id, None).await {
-            Ok((status, value)) if status.is_success() => Ok(format!(
+            Ok((status, value)) if status.is_success() => Ok(trf!(
                 "✅ Confirmado: {}",
+                "✅ Confirmed: {}",
                 value
                     .get("summary")
                     .and_then(Value::as_str)
-                    .unwrap_or("execução concluída")
+                    .unwrap_or(tr("execução concluída", "run completed"))
             )),
             Ok((_, value)) => Err(value
                 .get("message")
                 .and_then(Value::as_str)
-                .unwrap_or("erro desconhecido")
+                .unwrap_or(tr("erro desconhecido", "unknown error"))
                 .to_string()),
             Err(error) => Err(error.message),
         },
         Some(("r", id)) => reject_id(state, id)
-            .map(|_| "❌ Rejeitado.".to_string())
+            .map(|_| tr("❌ Rejeitado.", "❌ Rejected.").to_string())
             .map_err(|error| error.message),
-        _ => Err("Botão desconhecido.".to_string()),
+        _ => Err(tr("Botão desconhecido.", "Unknown button.").to_string()),
     };
     match outcome {
         Ok(result) => {
@@ -330,7 +347,10 @@ async fn handle_audio(state: &SharedState, chat_id: &str, file_id: &str, message
             send_text(
                 state,
                 chat_id,
-                &format!("Não consegui transcrever o áudio: {error}"),
+                &trf!(
+                    "Não consegui transcrever o áudio: {error}",
+                    "I could not transcribe the audio: {error}"
+                ),
             )
             .await
         }
@@ -365,7 +385,7 @@ async fn handle_message(state: &SharedState, chat_id: &str, text: &str, message_
         send_text(
             state,
             chat_id,
-        "Oi. Eu sou o Lumard. Envie uma mensagem ou áudio para conversar; use /private para uma resposta local sem pesquisa externa e /auto para usar o Gemini.",
+        tr("Oi. Eu sou o Lumard. Envie uma mensagem ou áudio para conversar; use /private para uma resposta local sem pesquisa externa e /auto para usar o Gemini.", "Hi. I am Lumard. Send a message or audio to talk; use /private for a local answer without external search and /auto to use Gemini."),
         )
         .await;
         return;
@@ -375,7 +395,15 @@ async fn handle_message(state: &SharedState, chat_id: &str, text: &str, message_
         let (id, confirm_text) = match resolve_confirm_target(argument, &pending) {
             ConfirmTarget::Id(id, confirm_text) => (id, confirm_text),
             ConfirmTarget::NothingPending => {
-                send_text(state, chat_id, "Não há nenhuma ação esperando confirmação.").await;
+                send_text(
+                    state,
+                    chat_id,
+                    tr(
+                        "Não há nenhuma ação esperando confirmação.",
+                        "There is no action waiting for confirmation.",
+                    ),
+                )
+                .await;
                 return;
             }
             ConfirmTarget::Ambiguous => {
@@ -388,12 +416,13 @@ async fn handle_message(state: &SharedState, chat_id: &str, text: &str, message_
                 send_text(
                     state,
                     chat_id,
-                    &format!(
+                    &trf!(
                         "Ação confirmada: {}",
+                        "Action confirmed: {}",
                         value
                             .get("summary")
                             .and_then(Value::as_str)
-                            .unwrap_or("execução concluída")
+                            .unwrap_or(tr("execução concluída", "run completed"))
                     ),
                 )
                 .await;
@@ -402,12 +431,13 @@ async fn handle_message(state: &SharedState, chat_id: &str, text: &str, message_
                 send_text(
                     state,
                     chat_id,
-                    &format!(
+                    &trf!(
                         "A confirmação não executou a ação: {}",
+                        "The confirmation did not run the action: {}",
                         value
                             .get("message")
                             .and_then(Value::as_str)
-                            .unwrap_or("erro desconhecido")
+                            .unwrap_or(tr("erro desconhecido", "unknown error"))
                     ),
                 )
                 .await
@@ -421,7 +451,15 @@ async fn handle_message(state: &SharedState, chat_id: &str, text: &str, message_
         let id = match resolve_confirm_target(argument, &pending) {
             ConfirmTarget::Id(id, _) => id,
             ConfirmTarget::NothingPending => {
-                send_text(state, chat_id, "Não há nenhuma ação esperando confirmação.").await;
+                send_text(
+                    state,
+                    chat_id,
+                    tr(
+                        "Não há nenhuma ação esperando confirmação.",
+                        "There is no action waiting for confirmation.",
+                    ),
+                )
+                .await;
                 return;
             }
             ConfirmTarget::Ambiguous => {
@@ -430,7 +468,7 @@ async fn handle_message(state: &SharedState, chat_id: &str, text: &str, message_
             }
         };
         match reject_id(state, &id) {
-            Ok(_) => send_text(state, chat_id, "Ação rejeitada.").await,
+            Ok(_) => send_text(state, chat_id, tr("Ação rejeitada.", "Action rejected.")).await,
             Err(error) => send_text(state, chat_id, &error.message).await,
         }
         return;
@@ -475,7 +513,7 @@ async fn handle_message(state: &SharedState, chat_id: &str, text: &str, message_
             send_text(
                 state,
                 chat_id,
-                "Use /private, /fast, /think ou /auto seguido da sua mensagem. Sem comando, uso o modo automático.",
+                tr("Use /private, /fast, /think ou /auto seguido da sua mensagem. Sem comando, uso o modo automático.", "Use /private, /fast, /think or /auto followed by your message. Without a command, I use automatic mode."),
             )
             .await;
             return;
@@ -489,7 +527,10 @@ async fn handle_message(state: &SharedState, chat_id: &str, text: &str, message_
             send_text(
                 state,
                 chat_id,
-                &format!("Não consegui abrir a sessão: {error}"),
+                &trf!(
+                    "Não consegui abrir a sessão: {error}",
+                    "I could not open the session: {error}"
+                ),
             )
             .await;
             return;
@@ -531,17 +572,16 @@ async fn handle_message(state: &SharedState, chat_id: &str, text: &str, message_
                             let tool_name = event.payload.get("toolName").and_then(Value::as_str).unwrap_or("");
                             let is_dangerous = event.payload.get("risk").and_then(Value::as_str) == Some("dangerous");
                             let instructions = if is_dangerous {
-                                format!("Ação sensível: para confirmar envie /confirm {tool_name}")
+                                trf!("Ação sensível: para confirmar envie /confirm {tool_name}", "Sensitive action: to confirm, send /confirm {tool_name}")
                             } else {
-                                "Toque em um botão ou use /confirm e /reject.".to_string()
+                                tr("Toque em um botão ou use /confirm e /reject.", "Tap a button or use /confirm and /reject.").to_string()
                             };
-                            let text = format!(
-                                "⚠️ Confirmação necessária\n{}\n{instructions}",
+                            let text = trf!("⚠️ Confirmação necessária\n{}\n{instructions}", "⚠️ Confirmation needed\n{}\n{instructions}",
                                 event
                                     .payload
                                     .get("message")
                                     .and_then(Value::as_str)
-                                    .unwrap_or("Ação pendente"),
+                                    .unwrap_or(tr("Ação pendente", "Pending action")),
                             );
                             let html = markdown_to_telegram_html(&text);
                             if let Err(error) = state
@@ -559,35 +599,41 @@ async fn handle_message(state: &SharedState, chat_id: &str, text: &str, message_
                             .payload
                             .get("content")
                             .and_then(Value::as_str)
-                            .unwrap_or("Não recebi conteúdo na resposta.")
+                            .unwrap_or(tr("Não recebi conteúdo na resposta.", "I got no content in the answer."))
                             .to_string();
                     }
                     if event.kind == "assistant.message.failed" {
-                        break format!(
-                            "Não consegui responder: {}",
+                        break trf!("Não consegui responder: {}", "I could not answer: {}",
                             event
                                 .payload
                                 .get("message")
                                 .and_then(Value::as_str)
-                                .unwrap_or("erro desconhecido")
+                                .unwrap_or(tr("erro desconhecido", "unknown error"))
                         );
                     }
                 }
                 Ok(_) => {}
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => {
-                    break "O canal de eventos foi encerrado.".to_string();
+                    break tr("O canal de eventos foi encerrado.", "The event channel was closed.").to_string();
                 }
             }
         }
     })
     .await
-    .unwrap_or_else(|_| "A resposta demorou mais que o limite do Telegram. Ela pode aparecer no desktop quando terminar.".to_string());
+    .unwrap_or_else(|_| tr("A resposta demorou mais que o limite do Telegram. Ela pode aparecer no desktop quando terminar.", "The answer took longer than the Telegram limit. It may show up on the desktop when it is done.").to_string());
 
     send_text(state, chat_id, &crate::questions::plain_text(&reply)).await;
-    let failed = reply.starts_with("Não consegui responder")
-        || reply.starts_with("A resposta demorou")
-        || reply.starts_with("O canal de eventos");
+    let failed = [
+        "Não consegui responder",
+        "A resposta demorou",
+        "O canal de eventos",
+        "I could not answer",
+        "The answer took longer",
+        "The event channel",
+    ]
+    .iter()
+    .any(|start| reply.starts_with(start));
     react(state, chat_id, message_id, if failed { "👎" } else { "👍" }).await;
 }
 
@@ -653,8 +699,7 @@ pub(crate) fn pending_list(command: &str, pending: &[PendingConfirmation]) -> St
         })
         .collect::<Vec<_>>()
         .join("\n");
-    format!(
-        "Há {} ações esperando confirmação; não vou escolher uma às cegas. Envie o comando da ação certa:\n{lines}",
+    trf!("Há {} ações esperando confirmação; não vou escolher uma às cegas. Envie o comando da ação certa:\n{lines}", "There are {} actions waiting for confirmation; I will not pick one blindly. Send the command of the right action:\n{lines}",
         pending.len()
     )
 }

@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -37,7 +38,11 @@ pub struct FocusCancelTool {
 }
 
 fn failure(error: FocusError) -> ToolOutcome {
-    ToolOutcome::err(error.code(), error.message(), "Foco não atualizado")
+    ToolOutcome::err(
+        error.code(),
+        error.message(),
+        tr("Foco não atualizado", "Focus not updated"),
+    )
 }
 
 fn text<'a>(input: &'a Value, field: &str) -> Option<&'a str> {
@@ -47,7 +52,7 @@ fn text<'a>(input: &'a Value, field: &str) -> Option<&'a str> {
 fn minutes_text(secs: i64) -> String {
     let minutes = (secs + 59) / 60;
     match minutes {
-        0 => "menos de 1 min".to_string(),
+        0 => tr("menos de 1 min", "less than 1 min").to_string(),
         1 => "1 min".to_string(),
         minutes if minutes < 60 => format!("{minutes} min"),
         minutes => format!("{}h{:02}", minutes / 60, minutes % 60),
@@ -57,7 +62,12 @@ fn minutes_text(secs: i64) -> String {
 /// One sentence in PT-BR about where the session is, for the tool summary
 /// and for answers that skip the model.
 pub fn describe(session: &FocusSession, now: DateTime<Utc>) -> String {
-    let progress = format!("bloco {} de {}", session.cycle, session.cycles_total);
+    let progress = trf!(
+        "bloco {} de {}",
+        "block {} of {}",
+        session.cycle,
+        session.cycles_total
+    );
     let remaining = session
         .remaining_in_phase(now)
         .map(minutes_text)
@@ -65,50 +75,74 @@ pub fn describe(session: &FocusSession, now: DateTime<Utc>) -> String {
     let limit = session
         .deadline_at
         .map(|deadline| {
-            format!(
+            trf!(
                 " Limite às {}.",
+                " Limit at {}.",
                 deadline.with_timezone(&Local).format("%H:%M")
             )
         })
         .unwrap_or_default();
     match session.state {
-        FocusState::Focusing => format!(
+        FocusState::Focusing => trf!(
             "Foco em \"{}\": {progress}, faltam {remaining}.{limit}",
+            "Focus on \"{}\": {progress}, {remaining} left.{limit}",
             session.goal
         ),
-        FocusState::ShortBreak => format!(
+        FocusState::ShortBreak => trf!(
             "Pausa curta, faltam {remaining}. Depois, {}.",
+            "Short break, {remaining} left. Then, {}.",
             progress_next(session)
         ),
-        FocusState::LongBreak => format!("Pausa longa, faltam {remaining}. Depois a sessão fecha."),
-        FocusState::Paused => format!(
+        FocusState::LongBreak => trf!(
+            "Pausa longa, faltam {remaining}. Depois a sessão fecha.",
+            "Long break, {remaining} left. Then the session closes."
+        ),
+        FocusState::Paused => trf!(
             "Foco pausado em \"{}\" ({progress}), restam {remaining} na fase.",
+            "Focus paused on \"{}\" ({progress}), {remaining} left in the phase.",
             session.goal
         ),
-        FocusState::Ended => format!(
+        FocusState::Ended => trf!(
             "Sessão \"{}\" encerrada{}.",
+            "Session \"{}\" finished{}.",
             session.goal,
             if session.outcome.is_some() {
                 ""
             } else {
-                "; falta registrar o resultado"
+                tr(
+                    "; falta registrar o resultado",
+                    "; the result still has to be recorded",
+                )
             }
         ),
-        FocusState::Expired => format!(
+        FocusState::Expired => trf!(
             "Sessão \"{}\" parou no horário-limite{}.",
+            "Session \"{}\" stopped at the time limit{}.",
             session.goal,
             if session.outcome.is_some() {
                 ""
             } else {
-                "; falta registrar o resultado"
+                tr(
+                    "; falta registrar o resultado",
+                    "; the result still has to be recorded",
+                )
             }
         ),
-        FocusState::Cancelled => format!("Sessão \"{}\" cancelada.", session.goal),
+        FocusState::Cancelled => trf!(
+            "Sessão \"{}\" cancelada.",
+            "Session \"{}\" cancelled.",
+            session.goal
+        ),
     }
 }
 
 fn progress_next(session: &FocusSession) -> String {
-    format!("bloco {} de {}", session.cycle + 1, session.cycles_total)
+    trf!(
+        "bloco {} de {}",
+        "block {} of {}",
+        session.cycle + 1,
+        session.cycles_total
+    )
 }
 
 fn session_outcome(session: &FocusSession, changed: bool, now: DateTime<Utc>) -> ToolOutcome {
@@ -125,7 +159,7 @@ impl LumardTool for FocusStatusTool {
         "focus.status"
     }
     fn description(&self) -> &'static str {
-        "Estado da sessão de foco atual (ou da última): objetivo, fase, quanto falta, limite e próximo passo registrado. Use para \"quanto falta?\" e \"qual é o objetivo atual?\". O tempo vem do relógio do Lumard, nunca estime."
+        tr("Estado da sessão de foco atual (ou da última): objetivo, fase, quanto falta, limite e próximo passo registrado. Use para \"quanto falta?\" e \"qual é o objetivo atual?\". O tempo vem do relógio do Lumard, nunca estime.", "State of the current focus session (or the last one): goal, phase, how much is left, limit and recorded next step. Use it for \"how long is left?\" and \"what is the current goal?\". The time comes from Lumard's clock, never estimate it.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -145,7 +179,10 @@ impl LumardTool for FocusStatusTool {
             Ok(Some(session)) => session_outcome(&session, false, now),
             Ok(None) => ToolOutcome::ok(
                 json!({ "session": null, "nextStep": self.focus.latest_next_step(None) }),
-                "Nenhuma sessão de foco registrada.",
+                tr(
+                    "Nenhuma sessão de foco registrada.",
+                    "No focus session recorded.",
+                ),
             ),
             Err(error) => failure(error),
         }
@@ -201,7 +238,7 @@ impl LumardTool for FocusPlanTool {
         "focus.plan"
     }
     fn description(&self) -> &'static str {
-        "Reúne o que o Lumard sabe para propor um bloco de foco: tarefas pessoais abertas (por prioridade), próximo passo da última sessão, quantos ciclos cabem antes do limite. Só lê; não cria sessão nem tarefa. Proponha o bloco ao usuário e só chame focus.start depois de ele aceitar."
+        tr("Reúne o que o Lumard sabe para propor um bloco de foco: tarefas pessoais abertas (por prioridade), próximo passo da última sessão, quantos ciclos cabem antes do limite. Só lê; não cria sessão nem tarefa. Proponha o bloco ao usuário e só chame focus.start depois de ele aceitar.", "Gathers what Lumard knows to propose a focus block: open personal tasks (by priority), next step of the last session, how many cycles fit before the limit. Read only; it does not create a session or a task. Propose the block to the user and only call focus.start after they accept.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -217,7 +254,7 @@ impl LumardTool for FocusPlanTool {
             "type": "object",
             "properties": {
                 "projectId": { "type": "string" },
-                "deadline": { "type": "string", "description": "HH:MM de hoje (fuso local) ou ISO 8601 com fuso" },
+                "deadline": { "type": "string", "description": tr("HH:MM de hoje (fuso local) ou ISO 8601 com fuso", "today's HH:MM (local time zone) or ISO 8601 with a time zone") },
                 "preset": { "type": "string", "enum": ["deep", "admin", "study"] }
             },
             "additionalProperties": false
@@ -231,7 +268,11 @@ impl LumardTool for FocusPlanTool {
                 Some(preset) if preset != Preset::Custom => preset,
                 _ => {
                     return failure(FocusError::Invalid(
-                        "preset deve ser deep, admin ou study".into(),
+                        tr(
+                            "preset deve ser deep, admin ou study",
+                            "preset must be deep, admin or study",
+                        )
+                        .into(),
                     ))
                 }
             },
@@ -254,10 +295,18 @@ impl LumardTool for FocusPlanTool {
         let previous = self.focus.latest_next_step(project_id);
         let minutes_left = deadline.map(|deadline| (deadline - now).num_minutes().max(0));
         let summary = match fit {
-            0 => "Não cabe um bloco antes do limite.".to_string(),
-            fit => format!(
+            0 => tr(
+                "Não cabe um bloco antes do limite.",
+                "No block fits before the limit.",
+            )
+            .to_string(),
+            fit => trf!(
                 "Cabem {fit} de {cycles} ciclos de {focus} min{}.",
-                minutes_left.map_or(String::new(), |minutes| format!(" em {minutes} min")),
+                "{fit} of {cycles} cycles of {focus} min fit{}.",
+                minutes_left.map_or(String::new(), |minutes| trf!(
+                    " em {minutes} min",
+                    " in {minutes} min"
+                )),
             ),
         };
         ToolOutcome::ok(
@@ -272,7 +321,7 @@ impl LumardTool for FocusPlanTool {
                 "deadlineLocal": deadline.map(|deadline| deadline.with_timezone(&Local).format("%H:%M").to_string()),
                 "previousNextStep": previous,
                 "localTasks": tasks,
-                "note": "Nada foi criado. Proponha e espere o aceite antes de focus.start.",
+                "note": tr("Nada foi criado. Proponha e espere o aceite antes de focus.start.", "Nothing was created. Propose it and wait for them to accept before focus.start."),
             }),
             summary,
         )
@@ -285,7 +334,7 @@ impl LumardTool for FocusStartTool {
         "focus.start"
     }
     fn description(&self) -> &'static str {
-        "Inicia uma sessão de foco com cronômetro do Lumard; exige confirmação do usuário. Presets: deep (50/10, 3 ciclos, pausa longa 30), admin (25/5, 4 ciclos, longa 20), study (40/10, 2 ciclos, longa 20). Se os ciclos não couberem antes do deadline, falha dizendo quantos cabem. Nunca inclua trabalho depois do limite."
+        tr("Inicia uma sessão de foco com cronômetro do Lumard; exige confirmação do usuário. Presets: deep (50/10, 3 ciclos, pausa longa 30), admin (25/5, 4 ciclos, longa 20), study (40/10, 2 ciclos, longa 20). Se os ciclos não couberem antes do deadline, falha dizendo quantos cabem. Nunca inclua trabalho depois do limite.", "Starts a focus session with Lumard's timer; requires the user's confirmation. Presets: deep (50/10, 3 cycles, long break 30), admin (25/5, 4 cycles, long 20), study (40/10, 2 cycles, long 20). If the cycles do not fit before the deadline, it fails saying how many fit. Never include work after the limit.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -307,7 +356,7 @@ impl LumardTool for FocusStartTool {
                 "focusMinutes": { "type": "integer", "minimum": 1, "maximum": 240 },
                 "shortBreakMinutes": { "type": "integer", "minimum": 1, "maximum": 240 },
                 "longBreakMinutes": { "type": "integer", "minimum": 1, "maximum": 240 },
-                "deadline": { "type": "string", "description": "HH:MM de hoje (fuso local) ou ISO 8601 com fuso" }
+                "deadline": { "type": "string", "description": tr("HH:MM de hoje (fuso local) ou ISO 8601 com fuso", "today's HH:MM (local time zone) or ISO 8601 with a time zone") }
             },
             "required": ["goal"],
             "additionalProperties": false
@@ -321,7 +370,11 @@ impl LumardTool for FocusStartTool {
                 Some(preset) => preset,
                 None => {
                     return failure(FocusError::Invalid(
-                        "preset deve ser deep, admin, study ou custom".into(),
+                        tr(
+                            "preset deve ser deep, admin, study ou custom",
+                            "preset must be deep, admin, study or custom",
+                        )
+                        .into(),
                     ))
                 }
             },
@@ -369,7 +422,7 @@ impl LumardTool for FocusPauseTool {
         "focus.pause"
     }
     fn description(&self) -> &'static str {
-        "Pausa a sessão de foco ativa, congelando o tempo restante da fase. Repetir não faz nada."
+        tr("Pausa a sessão de foco ativa, congelando o tempo restante da fase. Repetir não faz nada.", "Pauses the active focus session, freezing the time left in the phase. Repeating it does nothing.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -398,7 +451,10 @@ impl LumardTool for FocusResumeTool {
         "focus.resume"
     }
     fn description(&self) -> &'static str {
-        "Retoma a sessão de foco pausada de onde parou. Repetir não faz nada."
+        tr(
+            "Retoma a sessão de foco pausada de onde parou. Repetir não faz nada.",
+            "Resumes the paused focus session from where it stopped. Repeating it does nothing.",
+        )
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -427,7 +483,7 @@ impl LumardTool for FocusFinishTool {
         "focus.finish"
     }
     fn description(&self) -> &'static str {
-        "Encerra a sessão de foco ativa, ou registra o resultado de uma que já terminou: outcome (completed, partial, blocked, abandoned), observação curta e próximo passo, que fica disponível na próxima sessão. Só grave o que o usuário disse."
+        tr("Encerra a sessão de foco ativa, ou registra o resultado de uma que já terminou: outcome (completed, partial, blocked, abandoned), observação curta e próximo passo, que fica disponível na próxima sessão. Só grave o que o usuário disse.", "Finishes the active focus session, or records the result of one that already ended: outcome (completed, partial, blocked, abandoned), a short note and the next step, which is available in the next session. Only record what the user said.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -472,7 +528,7 @@ impl LumardTool for FocusCancelTool {
         "focus.cancel"
     }
     fn description(&self) -> &'static str {
-        "Cancela a sessão de foco ativa sem registrar resultado (use focus.finish para encerrar com resultado). Repetir não faz nada."
+        tr("Cancela a sessão de foco ativa sem registrar resultado (use focus.finish para encerrar com resultado). Repetir não faz nada.", "Cancels the active focus session without recording a result (use focus.finish to finish with a result). Repeating it does nothing.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local

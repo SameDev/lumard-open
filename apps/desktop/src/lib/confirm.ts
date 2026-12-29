@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { reactive } from "vue";
 
 export interface ConfirmOptions {
@@ -17,8 +18,8 @@ export const confirmState = reactive<ConfirmState>({
   open: false,
   title: "",
   message: "",
-  confirmLabel: "Confirmar",
-  cancelLabel: "Cancelar",
+  confirmLabel: "",
+  cancelLabel: "",
   danger: false,
   resolve: null
 });
@@ -28,8 +29,8 @@ export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
     confirmState.resolve?.(false);
     confirmState.title = options.title;
     confirmState.message = options.message;
-    confirmState.confirmLabel = options.confirmLabel ?? "Confirmar";
-    confirmState.cancelLabel = options.cancelLabel ?? "Cancelar";
+    confirmState.confirmLabel = options.confirmLabel ?? t("common.confirm");
+    confirmState.cancelLabel = options.cancelLabel ?? t("common.cancel");
     confirmState.danger = options.danger ?? false;
     confirmState.resolve = resolve;
     confirmState.open = true;

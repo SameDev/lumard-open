@@ -4,6 +4,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use crate::events::bus::LumardEvent;
 use crate::util::now;
 
 use super::error::ApiError;
@@ -18,6 +19,62 @@ pub enum UiTheme {
     Dark,
 }
 
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+pub enum UiLanguage {
+    #[serde(rename = "en")]
+    En,
+    #[default]
+    #[serde(rename = "pt-BR")]
+    PtBr,
+}
+
+/// A fresh install speaks English. Preferences saved before the setting
+/// existed belong to someone already using Lumard in Portuguese, which is what
+/// `UiLanguage::default` fills in for them.
+const FRESH_INSTALL_LANGUAGE: UiLanguage = UiLanguage::En;
+
+/// Makes every reply, error and notification of this process follow the saved
+/// preference.
+pub fn apply_saved_language(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
+    // A row without the field predates the English version.
+    UiLanguage::default().apply();
+    let saved: Option<String> = conn
+        .query_row(
+            "SELECT value_json FROM settings WHERE key = 'ui.preferences'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let language = saved.map_or(FRESH_INSTALL_LANGUAGE, |json_text| {
+        serde_json::from_str::<UiPreferences>(&json_text)
+            .map_or(UiLanguage::default(), |preferences| preferences.language)
+    });
+    language.apply();
+    Ok(())
+}
+
+impl UiLanguage {
+    /// A client that does not send the language must not change it.
+    fn current() -> Self {
+        if lumard_language::is_english() {
+            UiLanguage::En
+        } else {
+            UiLanguage::PtBr
+        }
+    }
+
+    fn code(self) -> &'static str {
+        match self {
+            UiLanguage::En => "en",
+            UiLanguage::PtBr => "pt-BR",
+        }
+    }
+
+    fn apply(self) {
+        lumard_language::set_code(self.code());
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UiPreferences {
@@ -29,6 +86,8 @@ pub struct UiPreferences {
     pub system_notifications: bool,
     #[serde(default)]
     pub theme: UiTheme,
+    #[serde(default = "UiLanguage::current")]
+    pub language: UiLanguage,
 }
 
 /// Reads the `ui.preferences` row from the generic `settings` KV table,
@@ -50,6 +109,11 @@ fn get_ui_preferences(state: &SharedState) -> Result<UiPreferences, ApiError> {
         local_control: false,
         system_notifications: false,
         theme: UiTheme::default(),
+        language: if value_json.is_some() {
+            UiLanguage::default()
+        } else {
+            FRESH_INSTALL_LANGUAGE
+        },
     };
 
     Ok(match value_json {
@@ -85,6 +149,12 @@ pub async fn update_settings(
     Json(preferences): Json<UiPreferences>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     save_ui_preferences(&state, &preferences)?;
+    preferences.language.apply();
+    state.bus.publish(LumardEvent::new(
+        "settings.updated",
+        None,
+        json!({ "language": preferences.language }),
+    ));
     if !preferences.local_control {
         state.terminals.close_all();
     }

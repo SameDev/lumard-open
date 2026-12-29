@@ -2,6 +2,7 @@ use crate::audio::FRAME_SAMPLES;
 use crate::config::EarConfig;
 use crate::negatives::negatives_dir;
 use crate::train::read_wav_samples;
+use lumard_language::trf;
 
 /// Peak VAD score of a clip, and how many frames pass `threshold`.
 fn peak_and_voiced(samples: &[i16], threshold: f32) -> (f32, usize) {
@@ -56,7 +57,7 @@ pub fn run(config: &EarConfig) -> Result<(), String> {
             .collect();
         groups.push((label.to_string(), paths));
     }
-    println!("pico do VAD por clipe (limiar atual {:.2}); % de clipes com ao menos N quadros de voz acima de 0.25:", config.vad_threshold);
+    println!("{}", trf!("pico do VAD por clipe (limiar atual {:.2}); % de clipes com ao menos N quadros de voz acima de 0.25:", "VAD peak per clip (current threshold {:.2}); % of clips with at least N voice frames above 0.25:", config.vad_threshold));
     for (name, paths) in groups {
         let mut peaks = Vec::new();
         let mut voiced_quarter = Vec::new();
@@ -76,14 +77,14 @@ pub fn run(config: &EarConfig) -> Result<(), String> {
                 / voiced_quarter.len().max(1) as f32
         };
         println!(
-            "{name:<20} n={:<4} pico p10/p50/p90 = {:.2}/{:.2}/{:.2} | >=5 quadros: {:.0}% | >=15: {:.0}%",
+            "{}", trf!("{name:<20} n={:<4} pico p10/p50/p90 = {:.2}/{:.2}/{:.2} | >=5 quadros: {:.0}% | >=15: {:.0}%", "{name:<20} n={:<4} peak p10/p50/p90 = {:.2}/{:.2}/{:.2} | >=5 frames: {:.0}% | >=15: {:.0}%",
             paths.len(),
             percentile(&peaks, 0.1),
             percentile(&peaks, 0.5),
             percentile(&peaks, 0.9),
             share(5),
             share(15)
-        );
+        ));
     }
     Ok(())
 }

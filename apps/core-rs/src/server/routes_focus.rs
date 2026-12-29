@@ -1,6 +1,7 @@
 use axum::extract::{Path, State};
 use axum::Json;
 use chrono::Utc;
+use lumard_language::tr;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -77,9 +78,8 @@ pub async fn start(
     let now = Utc::now();
     let preset = match body.preset.as_deref() {
         None => Preset::Deep,
-        Some(value) => {
-            Preset::parse(value).ok_or_else(|| ApiError::invalid_request("preset inválido"))?
-        }
+        Some(value) => Preset::parse(value)
+            .ok_or_else(|| ApiError::invalid_request(tr("preset inválido", "invalid preset")))?,
     };
     let deadline = body
         .deadline

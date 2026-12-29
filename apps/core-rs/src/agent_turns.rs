@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -546,7 +547,10 @@ pub async fn file_diff(pid: u32, path: &str) -> Result<FileDiff, String> {
     let turn = with_turns(|turns| turns.get(&pid).cloned());
     let (root, baseline) = turn
         .and_then(|turn| Some((turn.root, turn.baseline?)))
-        .ok_or("Não tenho o ponto de partida desta sessão.")?;
+        .ok_or(tr(
+            "Não tenho o ponto de partida desta sessão.",
+            "I do not have the starting point of this session.",
+        ))?;
     crate::agent_review::diff_since(&root, &baseline, path).await
 }
 

@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::{tr, trf};
 use serde_json::json;
 use std::sync::Arc;
 
@@ -18,7 +19,7 @@ impl LumardTool for SystemProtocolTool {
     }
 
     fn description(&self) -> &'static str {
-        "Executa um protocolo de ambiente ('foco', 'fim_de_expediente') orquestrando Spotify, Git e editor."
+        tr("Executa um protocolo de ambiente ('foco', 'fim_de_expediente') orquestrando Spotify, Git e editor.", "Runs an environment protocol ('foco' for focus, 'fim_de_expediente' for end of day) orchestrating Spotify, Git and the editor.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -41,8 +42,11 @@ impl LumardTool for SystemProtocolTool {
         if !(self.enabled)() {
             return ToolOutcome::err(
                 "LOCAL_CONTROL_DISABLED",
-                "Controle local desativado nas preferências.",
-                "Controle local desativado",
+                tr(
+                    "Controle local desativado nas preferências.",
+                    "Local control turned off in the preferences.",
+                ),
+                tr("Controle local desativado", "Local control turned off"),
             );
         }
 
@@ -61,8 +65,11 @@ impl LumardTool for SystemProtocolTool {
             _ => {
                 return ToolOutcome::err(
                     "INVALID_PROTOCOL",
-                    format!("Protocolo desconhecido: '{name}'. Opções: foco, fim_de_expediente"),
-                    "Protocolo inválido",
+                    trf!(
+                        "Protocolo desconhecido: '{name}'. Opções: foco, fim_de_expediente",
+                        "Unknown protocol: '{name}'. Options: foco, fim_de_expediente"
+                    ),
+                    tr("Protocolo inválido", "Invalid protocol"),
                 );
             }
         };

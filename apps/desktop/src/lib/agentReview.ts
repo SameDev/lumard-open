@@ -1,3 +1,4 @@
+import type { MessageKey } from "../i18n/index.js";
 import type { AgentRun, AgentRunReport, AgentRunState } from "@lumard/contracts";
 
 export interface ReviewFile {
@@ -7,15 +8,15 @@ export interface ReviewFile {
   preexisting: boolean;
 }
 
-export const runStateText: Record<AgentRunState, string> = {
-  created: "criado",
-  starting: "iniciando",
-  running: "rodando",
-  waiting_for_input: "esperando você",
-  completed: "concluído",
-  failed: "falhou",
-  interrupted: "interrompido",
-  unknown: "estado desconhecido"
+export const runStateText: Record<AgentRunState, MessageKey> = {
+  created: "runs.stateCreated",
+  starting: "runs.stateStarting",
+  running: "runs.stateRunning",
+  waiting_for_input: "ele.waiting",
+  completed: "runs.stateCompleted",
+  failed: "runs.stateFailed",
+  interrupted: "runs.stateInterrupted",
+  unknown: "runs.stateUnknown"
 };
 
 export const isRunActive = (run: AgentRun) => run.state === "created" || run.state === "starting" || run.state === "running" || run.state === "waiting_for_input";

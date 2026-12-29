@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -102,7 +103,7 @@ fn compose(items: &[DigestItem]) -> String {
         lines.extend(bodies.iter().take(MAX_PER_TITLE).map(|b| b.to_string()));
         let hidden = bodies.len().saturating_sub(MAX_PER_TITLE);
         if hidden > 0 {
-            lines.push(format!("{title}: mais {hidden}."));
+            lines.push(trf!("{title}: mais {hidden}.", "{title}: {hidden} more."));
         }
     }
     lines.join("\n")
@@ -133,7 +134,7 @@ pub async fn deliver_due(state: &SharedState, at: DateTime<Local>) {
     let outcome = execute_audited_tool(
         state,
         "notify.alert_user",
-        json!({ "title": "Resumo", "message": compose(&items), "delivery": "essential", "items": items }),
+        json!({ "title": tr("Resumo", "Summary"), "message": compose(&items), "delivery": "essential", "items": items }),
         None,
         None,
         false,

@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { t } from "../i18n/index.js";
 const model = defineModel<string>({ required: true });
 </script>
 
 <template>
   <span class="time-field" :class="{ empty: !model }">
     <input v-model="model" type="time" />
-    <span aria-hidden="true">Sem horário</span>
+    <span aria-hidden="true">{{ t("common.noTime") }}</span>
   </span>
 </template>
 

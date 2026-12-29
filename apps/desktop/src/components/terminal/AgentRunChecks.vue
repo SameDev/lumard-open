@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { onMounted, ref, watch } from "vue";
 import { agentRunCheckResultSchema, agentRunChecksSchema, type AgentRunCheckResult } from "@lumard/contracts";
 import { request } from "../../lib/api.js";
@@ -28,22 +29,22 @@ async function run(id: string) {
     const result = agentRunCheckResultSchema.parse(await request<unknown>(base(), { method: "POST", body: JSON.stringify({ id }) }));
     results.value = { ...results.value, [id]: result };
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Não foi possível rodar a verificação.";
+    error.value = cause instanceof Error ? cause.message : t("runs.checkFailed");
   } finally {
     running.value = "";
   }
 }
 
 const tone = (result: AgentRunCheckResult | undefined) => (!result ? "" : result.exitCode === 0 ? "ok" : "fail");
-const outcome = (result: AgentRunCheckResult) => (result.timedOut ? "tempo esgotado" : result.exitCode === 0 ? "passou" : `falhou (${result.exitCode ?? "?"})`);
+const outcome = (result: AgentRunCheckResult) => (result.timedOut ? t("runs.checkTimedOut") : result.exitCode === 0 ? t("common.passed") : t("runs.checkExit", { code: result.exitCode ?? "?" }));
 
 watch(() => props.runId, () => { results.value = {}; void load(); });
 onMounted(load);
 </script>
 
 <template>
-  <section v-if="checks.length" class="checks" aria-label="Verificações do projeto">
-    <h4>Verificações <small>rodadas por você, no worktree do run</small></h4>
+  <section v-if="checks.length" class="checks" :aria-label="t('runs.projectChecks')">
+    <h4>{{ t("runs.checks") }} <small>{{ t("runs.checksHint") }}</small></h4>
     <ul>
       <li v-for="check in checks" :key="check.id">
         <button type="button" class="panel-action" :disabled="disabled || Boolean(running)" @click="run(check.id)">

@@ -9,7 +9,7 @@ const FAST_MAX_CHARS: usize = 160;
 /// Matched at the start of a word (see `mentions`), never anywhere inside
 /// one: as bare substrings "revis" hit "previsão"/"entrevista" and "compar"
 /// hit "compartilhar", sending everyday requests to the expensive model.
-const COMPLEX_KEYWORDS: [&str; 20] = [
+const COMPLEX_KEYWORDS: &[&str] = &[
     "analis",
     "planej",
     "arquitet",
@@ -30,6 +30,17 @@ const COMPLEX_KEYWORDS: [&str; 20] = [
     "passo a passo",
     "diagnostic",
     "documento",
+    "analyz",
+    "analys",
+    "architect",
+    "refactor",
+    "strateg",
+    "review",
+    "optimiz",
+    "diagnos",
+    "why ",
+    "pros and cons",
+    "step by step",
 ];
 
 /// Picks fast/think for an `Auto` request from the request itself, so a

@@ -1,5 +1,6 @@
 use axum::extract::{Path, State};
 use axum::Json;
+use lumard_language::{tr, trf};
 use rusqlite::{params, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -109,28 +110,32 @@ pub async fn create_routine(
 ) -> Result<(axum::http::StatusCode, Json<Routine>), ApiError> {
     let name = input.name.trim().to_string();
     if name.is_empty() || name.chars().count() > 100 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "name deve ter entre 1 e 100 caracteres",
-        ));
+            "name must have between 1 and 100 characters",
+        )));
     }
     let prompt = input.prompt.trim().to_string();
     if prompt.is_empty() || prompt.chars().count() > 8_000 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "prompt deve ter entre 1 e 8000 caracteres",
-        ));
+            "prompt must have between 1 and 8000 characters",
+        )));
     }
     if let Some(ref daily_at) = input.daily_at {
         if !valid_daily_at(daily_at) {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "dailyAt deve estar no formato HH:MM (24h)",
-            ));
+                "dailyAt must be in the HH:MM format (24h)",
+            )));
         }
     }
     if let Some(ref event_trigger) = input.event_trigger {
         if !valid_event_trigger(event_trigger) {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "eventTrigger deve ser um dos tipos de evento permitidos",
-            ));
+                "eventTrigger must be one of the allowed event types",
+            )));
         }
     }
 
@@ -160,7 +165,7 @@ pub async fn create_routine(
         LumardEvent::new(
             "system.notification",
             None,
-            json!({ "message": format!("Rotina guardada: {}", routine.name) }),
+            json!({ "message": trf!("Rotina guardada: {}", "Routine saved: {}", routine.name) }),
         ),
     );
     Ok((axum::http::StatusCode::CREATED, Json(routine)))
@@ -172,20 +177,25 @@ pub async fn update_routine(
     Json(input): Json<UpdateRoutineInput>,
 ) -> Result<Json<Routine>, ApiError> {
     if input.enabled.is_none() && input.daily_at.is_none() && input.event_trigger.is_none() {
-        return Err(ApiError::invalid_request("nenhum campo para atualizar"));
+        return Err(ApiError::invalid_request(tr(
+            "nenhum campo para atualizar",
+            "no field to update",
+        )));
     }
     if let Some(Some(ref daily_at)) = input.daily_at {
         if !valid_daily_at(daily_at) {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "dailyAt deve estar no formato HH:MM (24h)",
-            ));
+                "dailyAt must be in the HH:MM format (24h)",
+            )));
         }
     }
     if let Some(Some(ref event_trigger)) = input.event_trigger {
         if !valid_event_trigger(event_trigger) {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "eventTrigger deve ser um dos tipos de evento permitidos",
-            ));
+                "eventTrigger must be one of the allowed event types",
+            )));
         }
     }
 
@@ -197,7 +207,12 @@ pub async fn update_routine(
             Routine::from_row,
         )
         .optional()?
-        .ok_or_else(|| ApiError::not_found("ROUTINE_NOT_FOUND", "Rotina não encontrada."))?;
+        .ok_or_else(|| {
+            ApiError::not_found(
+                "ROUTINE_NOT_FOUND",
+                tr("Rotina não encontrada.", "Routine not found."),
+            )
+        })?;
 
     if let Some(enabled) = input.enabled {
         current.enabled = enabled;
@@ -237,8 +252,12 @@ pub async fn delete_routine(
             |row| row.get(0),
         )
         .optional()?;
-    let name =
-        name.ok_or_else(|| ApiError::not_found("ROUTINE_NOT_FOUND", "Rotina não encontrada."))?;
+    let name = name.ok_or_else(|| {
+        ApiError::not_found(
+            "ROUTINE_NOT_FOUND",
+            tr("Rotina não encontrada.", "Routine not found."),
+        )
+    })?;
     conn.execute("DELETE FROM routines WHERE id = ?1", params![id])?;
     drop(conn);
 
@@ -247,7 +266,7 @@ pub async fn delete_routine(
         LumardEvent::new(
             "system.notification",
             None,
-            json!({ "message": format!("Rotina removida: {}", name) }),
+            json!({ "message": trf!("Rotina removida: {}", "Routine removed: {}", name) }),
         ),
     );
     Ok(axum::http::StatusCode::NO_CONTENT)

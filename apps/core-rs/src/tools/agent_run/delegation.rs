@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -23,7 +24,10 @@ pub async fn start_delegation(
     if !AGENTS.contains(&agent.as_str()) {
         return failure(
             "INVALID_AGENT",
-            "O agente deve ser claude, codex, opencode ou agy.",
+            tr(
+                "O agente deve ser claude, codex, opencode ou agy.",
+                "The agent must be claude, codex, opencode or agy.",
+            ),
         );
     }
     if !agent_installed(&agent) {
@@ -34,10 +38,11 @@ pub async fn start_delegation(
             .collect();
         return failure(
             "AGENT_NOT_INSTALLED",
-            format!(
+            trf!(
                 "A CLI {agent} não está instalada. Disponíveis agora: {}.",
+                "The CLI {agent} is not installed. Available now: {}.",
                 if installed.is_empty() {
-                    "nenhuma".to_string()
+                    tr("nenhuma", "none").to_string()
                 } else {
                     installed.join(", ")
                 }
@@ -65,10 +70,21 @@ pub async fn start_delegation(
         "auto" => {
             return failure(
                 "AUTONOMY_UNSUPPORTED",
-                "O modo auto está disponível para Claude Code, Codex e Antigravity.",
+                tr(
+                    "O modo auto está disponível para Claude Code, Codex e Antigravity.",
+                    "Auto mode is available for Claude Code, Codex and Antigravity.",
+                ),
             )
         }
-        _ => return failure("INVALID_AUTONOMY", "autonomy deve ser manual ou auto."),
+        _ => {
+            return failure(
+                "INVALID_AUTONOMY",
+                tr(
+                    "autonomy deve ser manual ou auto.",
+                    "autonomy must be manual or auto.",
+                ),
+            )
+        }
     };
     let autonomous = autonomy.is_some();
     let task = match TaskSpec::clean(&text("objective"), &acceptance, &text("context")) {
@@ -87,16 +103,19 @@ pub async fn start_delegation(
             Err(error) => {
                 return failure(
                     "SCRATCHPAD_UNAVAILABLE",
-                    format!("Não consegui preparar o scratchpad: {error}"),
+                    trf!(
+                        "Não consegui preparar o scratchpad: {error}",
+                        "Could not prepare the scratchpad: {error}"
+                    ),
                 )
             }
         }
     } else {
         let Some((id, name, raw_path)) = project_row(db, text("project").trim()) else {
-            return failure("PROJECT_NOT_FOUND", "Projeto cadastrado não encontrado. Se houver ambiguidade, pergunte ao usuário qual é.");
+            return failure("PROJECT_NOT_FOUND", tr("Projeto cadastrado não encontrado. Se houver ambiguidade, pergunte ao usuário qual é.", "Registered project not found. If it is ambiguous, ask the user which one it is."));
         };
         let Ok(path) = validate_project_path(&raw_path) else {
-            return failure("PROJECT_PATH_MISSING", format!("O caminho cadastrado de {name} ({raw_path}) não existe mais. Use project.locate e, com o aval do usuário, project.update_path."));
+            return failure("PROJECT_PATH_MISSING", trf!("O caminho cadastrado de {name} ({raw_path}) não existe mais. Use project.locate e, com o aval do usuário, project.update_path.", "The registered path of {name} ({raw_path}) no longer exists. Use project.locate and, with the user's consent, project.update_path."));
         };
         (id, name, path)
     };
@@ -104,7 +123,10 @@ pub async fn start_delegation(
     if scratchpad && !repo_ref.trim().is_empty() {
         return failure(
             "REPO_NEEDS_PROJECT",
-            "Um repositório cadastrado exige projeto.",
+            tr(
+                "Um repositório cadastrado exige projeto.",
+                "A registered repository requires a project.",
+            ),
         );
     }
     let (path, repo_name) = if repo_ref.trim().is_empty() {
@@ -119,8 +141,9 @@ pub async fn start_delegation(
             None => {
                 return failure(
                     "REPO_NOT_FOUND",
-                    format!(
+                    trf!(
                         "{project_name} não tem um repositório \"{}\" cadastrado.",
+                        "{project_name} has no registered repository \"{}\".",
                         repo_ref.trim()
                     ),
                 )
@@ -147,15 +170,17 @@ pub async fn start_delegation(
     if conflict_resolution && !isolated {
         return failure(
             "CONFLICT_RESOLUTION_NEEDS_ISOLATION",
-            "A resolução isolada precisa de um worktree próprio.",
+            tr(
+                "A resolução isolada precisa de um worktree próprio.",
+                "The isolated resolution needs its own worktree.",
+            ),
         );
     }
     let active = active_runs(db, terminals);
     if let Some(busy) = conflicting_run(&active, &path, isolated) {
         return failure(
                 "DELEGATION_IN_PROGRESS",
-                format!(
-                    "Já há uma delegação em andamento neste repositório ({} em {}). Leia o relatório com agent.run_report, encerre com agent.run_stop, ou delegue com isolated=true para trabalhar num worktree próprio.",
+                trf!("Já há uma delegação em andamento neste repositório ({} em {}). Leia o relatório com agent.run_report, encerre com agent.run_stop, ou delegue com isolated=true para trabalhar num worktree próprio.", "There is already a delegation in progress in this repository ({} in {}). Read the report with agent.run_report, close it with agent.run_stop, or delegate with isolated=true to work in its own worktree.",
                     short(&busy.id),
                     busy.project_name
                 ),
@@ -164,7 +189,7 @@ pub async fn start_delegation(
     if active.len() >= MAX_PARALLEL_RUNS {
         return failure(
                 "TOO_MANY_DELEGATIONS",
-                format!("Já há {MAX_PARALLEL_RUNS} delegações em andamento; termine ou encerre alguma antes."),
+                trf!("Já há {MAX_PARALLEL_RUNS} delegações em andamento; termine ou encerre alguma antes.", "There are already {MAX_PARALLEL_RUNS} delegations in progress; finish or close one first."),
             );
     }
     let prompt = if autonomous {
@@ -178,7 +203,7 @@ pub async fn start_delegation(
         if !source_baseline.is_git {
             return failure(
                     "ISOLATION_NEEDS_GIT",
-                    "Para isolar a delegação o diretório precisa ser um repositório Git. Se o projeto tem vários repos, passe o parâmetro repo.",
+                    tr("Para isolar a delegação o diretório precisa ser um repositório Git. Se o projeto tem vários repos, passe o parâmetro repo.", "To isolate the delegation the directory must be a Git repository. If the project has several repos, pass the repo parameter."),
                 );
         }
         match agent_review::create_worktree(&path, &run_id).await {
@@ -201,7 +226,10 @@ pub async fn start_delegation(
                         agent_review::remove_worktree(&path, &created.path, &created.branch).await;
                         return failure(
                             "CONFLICTS_CHANGED",
-                            "A lista de conflitos mudou; atualize o Git antes de delegar.",
+                            tr(
+                                "A lista de conflitos mudou; atualize o Git antes de delegar.",
+                                "The list of conflicts changed; refresh Git before delegating.",
+                            ),
                         );
                     }
                     for relative in &conflict_paths {
@@ -210,7 +238,10 @@ pub async fn start_delegation(
                                 .await;
                             return failure(
                                 "CONFLICT_PATH_INVALID",
-                                "Um caminho em conflito não pode ser copiado para o worktree.",
+                                tr(
+                                    "Um caminho em conflito não pode ser copiado para o worktree.",
+                                    "A conflicted path cannot be copied to the worktree.",
+                                ),
                             );
                         }
                         let from = Path::new(&path).join(relative);
@@ -220,7 +251,10 @@ pub async fn start_delegation(
                                 .await;
                             return failure(
                                 "CONFLICT_FILE_UNAVAILABLE",
-                                "Não consegui ler um arquivo em conflito.",
+                                tr(
+                                    "Não consegui ler um arquivo em conflito.",
+                                    "Could not read a conflicted file.",
+                                ),
                             );
                         };
                         let source_root = std::fs::canonicalize(&path).ok();
@@ -232,7 +266,10 @@ pub async fn start_delegation(
                                 .await;
                             return failure(
                                 "CONFLICT_PATH_INVALID",
-                                "O arquivo em conflito sai da raiz do repositório.",
+                                tr(
+                                    "O arquivo em conflito sai da raiz do repositório.",
+                                    "The conflicted file leaves the repository root.",
+                                ),
                             );
                         }
                         let Ok(content) = std::fs::read(&canonical_from) else {
@@ -240,7 +277,10 @@ pub async fn start_delegation(
                                 .await;
                             return failure(
                                 "CONFLICT_FILE_UNAVAILABLE",
-                                "Não consegui ler um arquivo em conflito.",
+                                tr(
+                                    "Não consegui ler um arquivo em conflito.",
+                                    "Could not read a conflicted file.",
+                                ),
                             );
                         };
                         if content.len() > 20_000_000 {
@@ -248,7 +288,10 @@ pub async fn start_delegation(
                                 .await;
                             return failure(
                                 "CONFLICT_FILE_TOO_LARGE",
-                                "Arquivos em conflito acima de 20 MB não podem ser copiados.",
+                                tr(
+                                    "Arquivos em conflito acima de 20 MB não podem ser copiados.",
+                                    "Conflicted files over 20 MB cannot be copied.",
+                                ),
                             );
                         }
                         if let Some(parent) = to.parent() {
@@ -277,7 +320,7 @@ pub async fn start_delegation(
                                 .await;
                             return failure(
                                 "CONFLICT_PATH_INVALID",
-                                "O destino do arquivo em conflito não é seguro dentro do worktree.",
+                                tr("O destino do arquivo em conflito não é seguro dentro do worktree.", "The destination of the conflicted file is not safe inside the worktree."),
                             );
                         }
                         if let Err(error) = std::fs::write(&to, content) {
@@ -288,8 +331,7 @@ pub async fn start_delegation(
                     }
                 }
                 if !source_baseline.dirty.is_empty() {
-                    warnings.push(format!(
-                            "{} arquivo(s) ainda não commitados na árvore do usuário não existem no worktree do agente.",
+                    warnings.push(trf!("{} arquivo(s) ainda não commitados na árvore do usuário não existem no worktree do agente.", "{} uncommitted file(s) in the user's tree do not exist in the agent's worktree.",
                             source_baseline.dirty.len()
                         ));
                 }
@@ -298,16 +340,20 @@ pub async fn start_delegation(
                     .and_then(Value::as_bool)
                     .unwrap_or(true);
                 if link && agent_review::link_dependencies(&path, &created.path) {
-                    warnings.push("node_modules do repositório ligado ao worktree: o que o agente instalar lá cai no repositório.".to_string());
+                    warnings.push(tr("node_modules do repositório ligado ao worktree: o que o agente instalar lá cai no repositório.", "the repository's node_modules is linked to the worktree: whatever the agent installs there lands in the repository.").to_string());
                 } else {
-                    warnings.push("O worktree não tem node_modules nem arquivos ignorados pelo Git; o agente precisa instalar o que precisar (ou delegue com linkDependencies).".to_string());
+                    warnings.push(tr("O worktree não tem node_modules nem arquivos ignorados pelo Git; o agente precisa instalar o que precisar (ou delegue com linkDependencies).", "The worktree has no node_modules nor files ignored by Git; the agent has to install what it needs (or delegate with linkDependencies).").to_string());
                 }
                 (created.path.clone(), Some(created))
             }
             Err(message) => {
                 return failure(
                     "WORKTREE_FAILED",
-                    format!("Não consegui criar o worktree: {}", message.trim()),
+                    trf!(
+                        "Não consegui criar o worktree: {}",
+                        "Could not create the worktree: {}",
+                        message.trim()
+                    ),
                 )
             }
         }
@@ -315,8 +361,7 @@ pub async fn start_delegation(
         (path.clone(), None)
     };
     if autonomous && !isolated && !source_baseline.dirty.is_empty() {
-        warnings.push(format!(
-            "Modo auto no repositório atual: a árvore já tem {} arquivo(s) alterado(s); o review separa os preexistentes dos arquivos desta sessão.",
+        warnings.push(trf!("Modo auto no repositório atual: a árvore já tem {} arquivo(s) alterado(s); o review separa os preexistentes dos arquivos desta sessão.", "Auto mode in the current repository: the tree already has {} changed file(s); the review separates the pre-existing ones from the files of this session.",
             source_baseline.dirty.len()
         ));
     }
@@ -341,10 +386,15 @@ pub async fn start_delegation(
             return failure(
                 "AGENT_LAUNCH_FAILED",
                 match reason.as_str() {
-                    "TERMINAL_LIMIT_REACHED" => {
-                        "Há terminais demais abertos; feche algum antes de delegar.".to_string()
-                    }
-                    other => format!("Não foi possível iniciar a CLI ({other})."),
+                    "TERMINAL_LIMIT_REACHED" => tr(
+                        "Há terminais demais abertos; feche algum antes de delegar.",
+                        "Too many terminals open; close one before delegating.",
+                    )
+                    .to_string(),
+                    other => trf!(
+                        "Não foi possível iniciar a CLI ({other}).",
+                        "Could not start the CLI ({other})."
+                    ),
                 },
             );
         }
@@ -394,15 +444,18 @@ pub async fn start_delegation(
         if let Err(message) = agent_runs::upsert(&conn, &record) {
             return failure(
                 "RUN_NOT_SAVED",
-                format!("O agente abriu, mas não consegui registrar a sessão: {message}"),
+                trf!(
+                    "O agente abriu, mas não consegui registrar a sessão: {message}",
+                    "The agent opened, but I could not record the session: {message}"
+                ),
             );
         }
     }
     if agent == "agy" {
-        warnings.push("O Antigravity abre sem pedir confirmação de permissões (--dangerously-skip-permissions). No modo auto, comandos destrutivos podem executar sem prompt; revise o diff e os commits antes de aceitar.".to_string());
+        warnings.push(tr("O Antigravity abre sem pedir confirmação de permissões (--dangerously-skip-permissions). No modo auto, comandos destrutivos podem executar sem prompt; revise o diff e os commits antes de aceitar.", "Antigravity opens without asking for permission confirmations (--dangerously-skip-permissions). In auto mode, destructive commands may run without a prompt; review the diff and the commits before accepting.").to_string());
     }
     if !baseline.is_git {
-        warnings.push("O diretório não é um repositório Git: o relatório não conseguirá comparar alterações. Se o projeto tem vários repos, delegue passando o parâmetro repo.".to_string());
+        warnings.push(tr("O diretório não é um repositório Git: o relatório não conseguirá comparar alterações. Se o projeto tem vários repos, delegue passando o parâmetro repo.", "The directory is not a Git repository: the report will not be able to compare changes. If the project has several repos, delegate passing the repo parameter.").to_string());
     }
     ToolOutcome::ok(
         json!({
@@ -420,8 +473,9 @@ pub async fn start_delegation(
             "dirtyFilesBefore": baseline.dirty.len(),
             "warnings": warnings,
         }),
-        format!(
+        trf!(
             "{} iniciado em {} (sessão {})",
+            "{} started in {} (session {})",
             terminal.title,
             project_name,
             short(&record.id)

@@ -933,6 +933,7 @@ dependencies = [
  "earshot",
  "futures-util",
  "half",
+ "lumard-language",
  "reqwest",
  "rustpotter",
  "serde",
@@ -943,6 +944,10 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
 ]
+
+[[package]]
+name = "lumard-language"
+version = "0.1.0"
 
 [[package]]
 name = "matchers"

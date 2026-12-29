@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -18,7 +19,7 @@ impl LumardTool for ProjectResumeTool {
     }
 
     fn description(&self) -> &'static str {
-        "Resume onde o usuário parou em um projeto: última conversa, decisão aprovada, próximo passo de foco, tarefas abertas e mudanças observadas no Git. Sem projectId, usa o projeto com atividade mais recente. Use quando ele perguntar 'onde parei' ou pedir para retomar."
+        tr("Resume onde o usuário parou em um projeto: última conversa, decisão aprovada, próximo passo de foco, tarefas abertas e mudanças observadas no Git. Sem projectId, usa o projeto com atividade mais recente. Use quando ele perguntar 'onde parei' ou pedir para retomar.", "Summarizes where the user stopped in a project: last conversation, approved decision, next focus step, open tasks and changes observed in Git. Without projectId, uses the project with the most recent activity. Use it when they ask 'where did I stop' or ask to resume.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -34,7 +35,7 @@ impl LumardTool for ProjectResumeTool {
     }
 
     fn parameters(&self) -> Value {
-        json!({ "type": "object", "properties": { "projectId": { "type": "string", "description": "ID do projeto; omita para usar o projeto mais recente" } }, "additionalProperties": false })
+        json!({ "type": "object", "properties": { "projectId": { "type": "string", "description": tr("ID do projeto; omita para usar o projeto mais recente", "Project ID; omit it to use the most recent project") } }, "additionalProperties": false })
     }
 
     async fn execute(&self, _ctx: &ToolContext, input: Value) -> ToolOutcome {
@@ -42,27 +43,33 @@ impl LumardTool for ProjectResumeTool {
         let Ok(conn) = self.services.db.lock() else {
             return ToolOutcome::err(
                 "DB_UNAVAILABLE",
-                "Banco indisponível.",
-                "Banco indisponível",
+                tr("Banco indisponível.", "Database unavailable."),
+                tr("Banco indisponível", "Database unavailable"),
             );
         };
         match crate::project_resume::snapshot(&conn, project_id) {
             Ok(Some(data)) => {
-                let summary = format!(
+                let summary = trf!(
                     "Contexto para retomar {}",
-                    data["projectName"].as_str().unwrap_or("projeto")
+                    "Context to resume {}",
+                    data["projectName"]
+                        .as_str()
+                        .unwrap_or(tr("projeto", "project"))
                 );
                 ToolOutcome::ok(data, summary)
             }
             Ok(None) => ToolOutcome::err(
                 "PROJECT_NOT_FOUND",
-                "Nenhum projeto encontrado.",
-                "Projeto não encontrado",
+                tr("Nenhum projeto encontrado.", "No project found."),
+                tr("Projeto não encontrado", "Project not found"),
             ),
             Err(_) => ToolOutcome::err(
                 "DB_UNAVAILABLE",
-                "Não consegui consultar o projeto.",
-                "Consulta indisponível",
+                tr(
+                    "Não consegui consultar o projeto.",
+                    "Could not look up the project.",
+                ),
+                tr("Consulta indisponível", "Lookup unavailable"),
             ),
         }
     }

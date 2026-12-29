@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use chrono::{Duration as ChronoDuration, Utc};
+use lumard_language::{tr, trf};
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -47,7 +48,7 @@ pub fn recent_projects(conn: &Connection, since: &str) -> Vec<Value> {
         let activity = if kind == "project.commit_created" {
             "commit"
         } else {
-            "alterações não commitadas"
+            tr("alterações não commitadas", "uncommitted changes")
         };
         match projects.iter_mut().find(|project| project["projectId"] == id) {
             Some(existing) => {
@@ -71,7 +72,7 @@ impl LumardTool for RecentActivityTool {
     }
 
     fn description(&self) -> &'static str {
-        "Diz em quais projetos o usuário mexeu nas últimas horas (alterações não commitadas e commits), do mais recente ao mais antigo. Use para resolver \"isso aqui\", \"o projeto que estou fazendo\" ou \"onde eu parei\"."
+        tr("Diz em quais projetos o usuário mexeu nas últimas horas (alterações não commitadas e commits), do mais recente ao mais antigo. Use para resolver \"isso aqui\", \"o projeto que estou fazendo\" ou \"onde eu parei\".", "Tells which projects the user worked on in the last hours (uncommitted changes and commits), from most to least recent. Use it to resolve \"this here\", \"the project I am working on\" or \"where I stopped\".")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -91,17 +92,21 @@ impl LumardTool for RecentActivityTool {
         let Ok(conn) = self.services.db.lock() else {
             return ToolOutcome::err(
                 "DB_UNAVAILABLE",
-                "Banco indisponível.",
-                "Banco indisponível",
+                tr("Banco indisponível.", "Database unavailable."),
+                tr("Banco indisponível", "Database unavailable"),
             );
         };
         let projects = recent_projects(&conn, &since);
         let summary = match projects.first() {
-            Some(project) => format!(
+            Some(project) => trf!(
                 "Projeto mais recente: {}",
+                "Most recent project: {}",
                 project["projectName"].as_str().unwrap_or("?")
             ),
-            None => format!("Nenhuma atividade de projeto nas últimas {WINDOW_HOURS} horas"),
+            None => trf!(
+                "Nenhuma atividade de projeto nas últimas {WINDOW_HOURS} horas",
+                "No project activity in the last {WINDOW_HOURS} hours"
+            ),
         };
         ToolOutcome::ok(
             json!({ "windowHours": WINDOW_HOURS, "projects": projects }),

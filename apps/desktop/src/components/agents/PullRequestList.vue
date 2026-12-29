@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, ref } from "vue";
 import type { PullRequest } from "@lumard/contracts";
 import { request } from "../../lib/api.js";
@@ -17,13 +18,13 @@ async function open(pull: PullRequest) {
   error.value = "";
   try {
     await request("/v1/pull-requests/open", { method: "POST", body: JSON.stringify({ repository: pull.repository, number: pull.number }) });
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : "Não foi possível abrir o PR."; }
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : t("pulls.openFailed"); }
 }
 </script>
 
 <template>
   <section class="log-section pulls">
-    <header><h2>Seus PRs</h2></header>
+    <header><h2>{{ t("pulls.yours") }}</h2></header>
     <p v-if="error" class="log-error" role="alert">{{ error }}</p>
     <ul>
       <li v-for="pull in rows" :key="pull.url">
@@ -33,10 +34,10 @@ async function open(pull: PullRequest) {
           <p class="title" :title="pull.title">{{ pull.title }}</p>
           <p class="state" :class="pullTone(pull)">{{ pullState(pull) }}</p>
         </div>
-        <button type="button" class="action-link" :disabled="!localControl" :aria-label="`Abrir o PR ${pull.number} de ${shortName(pull)} no navegador`" @click="open(pull)">Abrir</button>
+        <button type="button" class="action-link" :disabled="!localControl" :aria-label="t('pulls.openLabel', { number: pull.number, repository: shortName(pull) })" @click="open(pull)">{{ t("common.open") }}</button>
       </li>
     </ul>
-    <button v-if="sorted.length > firstRows" type="button" class="action-link more" :aria-expanded="all" @click="all = !all">{{ all ? "Mostrar menos" : `Mostrar todos (${sorted.length})` }}</button>
+    <button v-if="sorted.length > firstRows" type="button" class="action-link more" :aria-expanded="all" @click="all = !all">{{ all ? t("common.showLess") : t("pulls.showAll", { count: sorted.length }) }}</button>
   </section>
 </template>
 

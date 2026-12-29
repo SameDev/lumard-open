@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::time::{Duration, Instant};
 
 use serde_json::json;
@@ -14,7 +15,9 @@ const MIN_NEW_BYTES: u64 = 8_000;
 /// A screen that stopped moving this long with an approval prompt on it.
 const PROMPT_AFTER: Duration = Duration::from_secs(4);
 const MAX_AUTO_PROMPTS: u32 = 20;
-const CONTINUE_MESSAGE: &str = "Pode seguir com os próximos passos que você propôs, exceto commit, push, merge e deploy. Ao terminar, imprima o bloco <<LUMARD-RELATORIO>> atualizado.";
+fn continue_message() -> &'static str {
+    tr("Pode seguir com os próximos passos que você propôs, exceto commit, push, merge e deploy. Ao terminar, imprima o bloco <<LUMARD-RELATORIO>> atualizado.", "Go ahead with the next steps you proposed, except commit, push, merge and deploy. When you finish, print the updated <<LUMARD-RELATORIO>> block.")
+}
 
 /// Tells the session that opened an agent terminal when that agent goes
 /// quiet or exits. It only publishes an event: reading the terminal and
@@ -83,8 +86,8 @@ pub fn watch(state: SharedState, session_id: Option<String>, terminal_id: String
                         );
                         alert_user(
                             &state,
-                            &format!("{title} atingiu o limite de uso"),
-                            "A tarefa e o worktree foram preservados. Continue manualmente com outra CLI em Terminal > Revisão, ou use `lumard handoff <run-id> <claude|codex|opencode|agy>`.",
+                            &trf!("{title} atingiu o limite de uso", "{title} hit its usage limit"),
+                            tr("A tarefa e o worktree foram preservados. Continue manualmente com outra CLI em Terminal > Revisão, ou use `lumard handoff <run-id> <claude|codex|opencode|agy>`.", "The task and the worktree were preserved. Continue manually with another CLI in Terminal > Review, or use `lumard handoff <run-id> <claude|codex|opencode|agy>`."),
                             "essential",
                         )
                         .await;
@@ -127,8 +130,11 @@ pub fn watch(state: SharedState, session_id: Option<String>, terminal_id: String
                 let last_lines = lines[lines.len().saturating_sub(4)..].join("\n");
                 alert_user(
                     &state,
-                    &format!("{title} pede resposta"),
-                    &format!("{last_lines}\n\nResponda no desktop ou com `lumard aprovar`."),
+                    &trf!("{title} pede resposta", "{title} asks for an answer"),
+                    &trf!(
+                        "{last_lines}\n\nResponda no desktop ou com `lumard aprovar`.",
+                        "{last_lines}\n\nAnswer on the desktop or with `lumard approve`."
+                    ),
                     "essential",
                 )
                 .await;
@@ -182,13 +188,16 @@ pub fn watch(state: SharedState, session_id: Option<String>, terminal_id: String
                     .and_then(|v| v.exit_code);
                 let outcome = match code {
                     Some(0) => "terminou",
-                    Some(_) => "terminou com erro",
+                    Some(_) => tr("terminou com erro", "ended with an error"),
                     None => "encerrou",
                 };
                 alert_user(
                     &state,
                     &format!("{title} {outcome}"),
-                    "Confira a revisão na página Terminal.",
+                    tr(
+                        "Confira a revisão na página Terminal.",
+                        "Check the review on the Terminal page.",
+                    ),
                     "now",
                 )
                 .await;
@@ -264,9 +273,10 @@ async fn auto_continue_idle(state: &SharedState, terminal_id: &str, title: &str)
     if run.continues_used >= run.auto_continue {
         alert_user(
             state,
-            &format!("{title} propõe mais passos"),
-            &format!(
+            &trf!("{title} propõe mais passos", "{title} proposes more steps"),
+            &trf!(
                 "Usei as {} rodadas automáticas. Responda no desktop se quiser continuar.",
+                "I used the {} automatic rounds. Answer on the desktop if you want to continue.",
                 run.auto_continue
             ),
             "essential",
@@ -277,14 +287,20 @@ async fn auto_continue_idle(state: &SharedState, terminal_id: &str, title: &str)
     if crate::agent_runs::blocks_auto_approval(&crate::agent_runs::prompt_excerpt(&screen)) {
         alert_user(
             state,
-            &format!("{title} propõe algo que não aprovo sozinho"),
-            "Menciona commit, push, merge, deploy ou algo destrutivo. Responda você.",
+            &trf!(
+                "{title} propõe algo que não aprovo sozinho",
+                "{title} proposes something I do not approve on my own"
+            ),
+            tr(
+                "Menciona commit, push, merge, deploy ou algo destrutivo. Responda você.",
+                "It mentions commit, push, merge, deploy or something destructive. You answer.",
+            ),
             "essential",
         )
         .await;
         return false;
     }
-    if !state.terminals.paste(terminal_id, CONTINUE_MESSAGE) {
+    if !state.terminals.paste(terminal_id, continue_message()) {
         return false;
     }
     tokio::time::sleep(Duration::from_millis(150)).await;
@@ -295,10 +311,15 @@ async fn auto_continue_idle(state: &SharedState, terminal_id: &str, title: &str)
     }
     alert_user(
         state,
-        &format!("{title} · continuei sozinho"),
-        &format!(
+        &trf!(
+            "{title} · continuei sozinho",
+            "{title} · I continued on my own"
+        ),
+        &trf!(
             "Rodada {}/{}: respondi \"pode seguir\", sem commit, push, merge nem deploy.",
-            run.continues_used, run.auto_continue
+            "Round {}/{}: I answered \"go ahead\", with no commit, push, merge or deploy.",
+            run.continues_used,
+            run.auto_continue
         ),
         "now",
     )
@@ -365,9 +386,16 @@ async fn run_auto_checks(state: &SharedState, terminal_id: &str) {
         .map(|check| check.label.as_str())
         .collect();
     let message = if total == 0 {
-        "O projeto não declara verificações para rodar.".to_string()
+        tr(
+            "O projeto não declara verificações para rodar.",
+            "The project does not declare any checks to run.",
+        )
+        .to_string()
     } else if failed.is_empty() {
-        format!("{passed}/{total} verificações passaram.")
+        trf!(
+            "{passed}/{total} verificações passaram.",
+            "{passed}/{total} checks passed."
+        )
     } else {
         format!(
             "{passed}/{total} passaram. Falharam: {}.",
@@ -376,7 +404,7 @@ async fn run_auto_checks(state: &SharedState, terminal_id: &str) {
     };
     alert_user(
         state,
-        &format!("{} · verificações", run.project_name),
+        &trf!("{} · verificações", "{} · checks", run.project_name),
         &message,
         "now",
     )

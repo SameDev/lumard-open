@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
@@ -10,13 +11,19 @@ use crate::undo::{UndoError, UndoStore};
 pub enum ObsidianError {
     #[error("OBSIDIAN_NOT_CONFIGURED")]
     NotConfigured,
-    #[error("nota não encontrada")]
+    #[error("{}", tr("nota não encontrada", "note not found"))]
     NotFound,
-    #[error("caminho de nota inválido")]
+    #[error("{}", tr("caminho de nota inválido", "invalid note path"))]
     InvalidPath,
     #[error(transparent)]
     Write(#[from] UndoError),
-    #[error("não foi possível acessar o vault do Obsidian")]
+    #[error(
+        "{}",
+        tr(
+            "não foi possível acessar o vault do Obsidian",
+            "could not access the Obsidian vault"
+        )
+    )]
     Io(#[from] std::io::Error),
 }
 

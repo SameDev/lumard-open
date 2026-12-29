@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, onMounted, ref } from "vue";
 import { useCountUp } from "../../composables/useCountUp.js";
 
@@ -27,7 +28,7 @@ const numeral = computed(() => (props.percent === null ? "—" : String(Math.rou
 
 <template>
   <figure class="gauge" :class="{ critical }">
-    <svg viewBox="-12 -12 144 144" role="img" :aria-label="`${label}: ${percent === null ? 'sem leitura' : `${Math.round(percent)}%`}`">
+    <svg viewBox="-12 -12 144 144" role="img" :aria-label="`${label}: ${percent === null ? t('infra.noReading') : `${Math.round(percent)}%`}`">
       <g class="dial">
         <circle class="ticks" cx="60" cy="60" r="56" />
         <circle class="track" cx="60" cy="60" :r="radius" :stroke-dasharray="`${circumference * sweep} ${circumference}`" />

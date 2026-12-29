@@ -1,3 +1,4 @@
+import { intlLocale, t } from "../i18n/index.js";
 import { computed, ref } from "vue";
 import { customProtocolRunSchema, protocolsResponseSchema, sitrepResponseSchema, voiceTurnResultSchema, type ProtocolsResponse, type SitrepResponse } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -5,18 +6,18 @@ import { useCoreEvents } from "./useCoreEvents.js";
 
 const reloadDebounceMs = 3_000;
 const cpuCores = navigator.hardwareConcurrency || 1;
-const gbFormat = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const loadFormat = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const gbFormat = computed(() => new Intl.NumberFormat(intlLocale.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+const loadFormat = computed(() => new Intl.NumberFormat(intlLocale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 export function formatBytesGb(bytes: number): string {
   if (bytes <= 0) return "0 GB";
   const gb = bytes / (1024 * 1024 * 1024);
-  return `${gbFormat.format(gb)} GB`;
+  return `${gbFormat.value.format(gb)} GB`;
 }
 
 export function formatCpuLoad(load1m: number | undefined | null): string {
   if (load1m === undefined || load1m === null) return "—";
-  return loadFormat.format(load1m);
+  return loadFormat.value.format(load1m);
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -24,18 +25,18 @@ function plural(count: number, one: string, many: string): string {
 }
 
 export function gitProjectsSummary(dirtyProjects: string[]): { clean: boolean; label: string } {
-  if (!dirtyProjects.length) return { clean: true, label: "Repositórios limpos" };
-  return { clean: false, label: `${plural(dirtyProjects.length, "projeto", "projetos")} com alterações` };
+  if (!dirtyProjects.length) return { clean: true, label: t("sitrep.reposClean") };
+  return { clean: false, label: t("sitrep.reposDirty", { projects: plural(dirtyProjects.length, t("tasks.projectOne"), t("tasks.projectMany")) }) };
 }
 
 export function dockerSummary(containers: string[]): { count: number; label: string } {
-  if (!containers.length) return { count: 0, label: "Nenhum container" };
-  return { count: containers.length, label: `${plural(containers.length, "container ativo", "containers ativos")}` };
+  if (!containers.length) return { count: 0, label: t("sitrep.noContainers") };
+  return { count: containers.length, label: `${plural(containers.length, t("sitrep.containerOne"), t("sitrep.containerMany"))}` };
 }
 
 export function pendingSummary(tasks: number, reminders: number): string {
-  if (!tasks && !reminders) return "Nada em aberto";
-  return [plural(tasks, "tarefa aberta", "tarefas abertas"), plural(reminders, "lembrete", "lembretes")].join(" · ");
+  if (!tasks && !reminders) return t("sitrep.nothingOpen");
+  return [plural(tasks, t("sitrep.taskOne"), t("sitrep.taskMany")), plural(reminders, t("sitrep.reminderOne"), t("sitrep.reminderMany"))].join(" · ");
 }
 
 export function memoryUsedRatio(freeBytes: number, totalBytes: number): number {
@@ -89,7 +90,7 @@ export function useSitrep() {
       updatedAt.value = new Date();
       error.value = "";
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "Falha ao carregar sitrep.";
+      error.value = failure instanceof Error ? failure.message : t("sitrep.loadFailed");
     } finally {
       loading.value = false;
     }
@@ -113,9 +114,9 @@ export function useSitrep() {
   async function triggerVoiceBriefing() {
     briefing.value = true;
     try {
-      await speak("situação atual");
+      await speak(t("wire.situation"));
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "Falha ao solicitar briefing.";
+      error.value = failure instanceof Error ? failure.message : t("sitrep.briefingFailed");
     } finally {
       briefing.value = false;
     }
@@ -124,11 +125,11 @@ export function useSitrep() {
   async function runProtocol(kind: "focus" | "end_of_day") {
     runningProtocol.value = true;
     try {
-      const text = kind === "focus" ? "protocolo foco" : "encerrar o dia";
+      const text = kind === "focus" ? t("wire.focusProtocol") : t("wire.endDay");
       protocolReply.value = await speak(text);
       await load();
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "Falha ao executar protocolo.";
+      error.value = failure instanceof Error ? failure.message : t("sitrep.protocolFailed");
     } finally {
       runningProtocol.value = false;
     }
@@ -149,7 +150,7 @@ export function useSitrep() {
       protocolReply.value = result.message;
       await load();
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "Falha ao executar o protocolo.";
+      error.value = failure instanceof Error ? failure.message : t("sitrep.customProtocolFailed");
     } finally {
       runningProtocol.value = false;
     }

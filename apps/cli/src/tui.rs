@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::io::{IsTerminal, Read, Write};
 use std::process::{Command, Stdio};
 
@@ -19,9 +20,26 @@ pub struct Context {
     pub session: String,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum ToolState {
+    Running,
+    Done,
+    Failed,
+}
+
+impl ToolState {
+    fn label(self) -> &'static str {
+        match self {
+            ToolState::Running => tr("executando", "running"),
+            ToolState::Done => tr("concluído", "done"),
+            ToolState::Failed => tr("falhou", "failed"),
+        }
+    }
+}
+
 struct ActivityTool {
     name: String,
-    state: &'static str,
+    state: ToolState,
     summary: String,
 }
 
@@ -43,7 +61,11 @@ pub struct Tui {
 impl Tui {
     pub fn enter(context: Context) -> Result<Self, String> {
         if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
-            return Err("A tela de chat precisa de um terminal interativo.".to_string());
+            return Err(tr(
+                "A tela de chat precisa de um terminal interativo.",
+                "The chat screen needs an interactive terminal.",
+            )
+            .to_string());
         }
         let raw = RawMode::enter()?;
         let mut tui = Tui {
@@ -102,7 +124,7 @@ impl Tui {
         if self.activity_active {
             self.activity_tools.push(ActivityTool {
                 name: name.to_string(),
-                state: "executando",
+                state: ToolState::Running,
                 summary: String::new(),
             });
             self.draw();
@@ -115,9 +137,13 @@ impl Tui {
                 .activity_tools
                 .iter_mut()
                 .rev()
-                .find(|tool| tool.name == name && tool.state == "executando")
+                .find(|tool| tool.name == name && tool.state == ToolState::Running)
             {
-                tool.state = if ok { "concluído" } else { "falhou" };
+                tool.state = if ok {
+                    ToolState::Done
+                } else {
+                    ToolState::Failed
+                };
                 tool.summary = summary.to_string();
             }
             self.draw();
@@ -299,7 +325,7 @@ impl Tui {
         let full_body_height = height.saturating_sub(15);
         let mut lines = Vec::new();
         for message in &self.messages {
-            if message.role == "Você" {
+            if message.role == tr("Você", "You") {
                 lines.extend(user_lines(&message.content, width.saturating_sub(2)));
             } else {
                 lines.extend(markdown_lines(&message.content, width.saturating_sub(2)));
@@ -310,21 +336,31 @@ impl Tui {
             let spinner = ["◐", "◓", "◑", "◒"][self.activity_frame % 4];
             let index = lines.len();
             lines.push((
-                format!("  {spinner}  Pensando…  · clique para ver atividade"),
+                trf!(
+                    "  {spinner}  Pensando…  · clique para ver atividade",
+                    "  {spinner}  Thinking…  · click to see activity"
+                ),
                 "\x1b[38;5;173;1m",
             ));
             if self.activity_expanded {
                 if self.activity_tools.is_empty() {
-                    lines.push(("      Preparando a resposta…".to_string(), "\x1b[38;5;248m"));
+                    lines.push((
+                        tr(
+                            "      Preparando a resposta…",
+                            "      Preparing the answer…",
+                        )
+                        .to_string(),
+                        "\x1b[38;5;248m",
+                    ));
                 } else {
                     for tool in &self.activity_tools {
                         let (mark, color) = match tool.state {
-                            "executando" => ("◌", "\x1b[38;5;179m"),
-                            "concluído" => ("✓", "\x1b[38;5;114m"),
-                            _ => ("×", "\x1b[38;5;173m"),
+                            ToolState::Running => ("◌", "\x1b[38;5;179m"),
+                            ToolState::Done => ("✓", "\x1b[38;5;114m"),
+                            ToolState::Failed => ("×", "\x1b[38;5;173m"),
                         };
                         lines.push((
-                            format!("      {mark} {} · {}", tool.name, tool.state),
+                            format!("      {mark} {} · {}", tool.name, tool.state.label()),
                             color,
                         ));
                         if !tool.summary.is_empty() {
@@ -409,21 +445,27 @@ impl Tui {
             row(
                 &mut output,
                 center.saturating_sub(1),
-                "      Como posso ajudar?",
+                tr("      Como posso ajudar?", "      How can I help?"),
                 width,
                 "\x1b[38;5;255;1m",
             );
             row(
                 &mut output,
                 center,
-                "      Converse com o Lumard ou peça para ele trabalhar neste projeto.",
+                tr(
+                    "      Converse com o Lumard ou peça para ele trabalhar neste projeto.",
+                    "      Talk to Lumard or ask it to work on this project.",
+                ),
                 width,
                 "\x1b[38;5;248m",
             );
             row(
                 &mut output,
                 center + 1,
-                "      /ajuda mostra os comandos disponíveis.",
+                tr(
+                    "      /ajuda mostra os comandos disponíveis.",
+                    "      /help shows the available commands.",
+                ),
                 width,
                 "\x1b[38;5;245m",
             );
@@ -456,7 +498,7 @@ impl Tui {
             .rev()
             .collect();
         let input_line = if input_tail.is_empty() {
-            format!("{prompt}{}", "Digite uma mensagem…")
+            format!("{prompt}{}", tr("Digite uma mensagem…", "Type a message…"))
         } else {
             format!("{prompt}{input_tail}")
         };
@@ -477,8 +519,7 @@ impl Tui {
         row(
             &mut output,
             height.saturating_sub(1),
-            &format!(
-                "  ▸ modo {}  ·  Shift+Tab trocar  ·  Enter enviar  ·  PgUp/Dn rolar  ·  Ctrl+C sair  ·  sessão {}",
+            &trf!("  ▸ modo {}  ·  Shift+Tab trocar  ·  Enter enviar  ·  PgUp/Dn rolar  ·  Ctrl+C sair  ·  sessão {}", "  ▸ mode {}  ·  Shift+Tab switch  ·  Enter send  ·  PgUp/Dn scroll  ·  Ctrl+C exit  ·  session {}",
                 self.context.mode,
                 fit(&self.context.session, 28)
             ),
@@ -796,8 +837,14 @@ struct RawMode(String);
 
 impl RawMode {
     fn enter() -> Result<Self, String> {
-        let saved = stty(&["-g"]).ok_or("não consegui ler o estado do terminal")?;
-        stty(&["raw", "-echo"]).ok_or("não consegui ativar o modo interativo")?;
+        let saved = stty(&["-g"]).ok_or(tr(
+            "não consegui ler o estado do terminal",
+            "could not read the terminal state",
+        ))?;
+        stty(&["raw", "-echo"]).ok_or(tr(
+            "não consegui ativar o modo interativo",
+            "could not turn on interactive mode",
+        ))?;
         Ok(RawMode(saved))
     }
 }

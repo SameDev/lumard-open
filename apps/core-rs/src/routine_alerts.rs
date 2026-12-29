@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::time::Duration;
 
 use chrono::{DateTime, Datelike, Local, NaiveDate, NaiveTime};
@@ -60,9 +61,18 @@ impl AlertError {
     pub fn message(&self) -> String {
         match self {
             AlertError::Invalid(message) => message.clone(),
-            AlertError::NotFound => "Aviso de rotina não encontrado.".into(),
-            AlertError::TooMany => format!("No máximo {MAX_ALERTS} avisos de rotina."),
-            AlertError::Database => "Banco de dados indisponível.".into(),
+            AlertError::NotFound => tr(
+                "Aviso de rotina não encontrado.",
+                "Routine alert not found.",
+            )
+            .into(),
+            AlertError::TooMany => trf!(
+                "No máximo {MAX_ALERTS} avisos de rotina.",
+                "At most {MAX_ALERTS} routine alerts."
+            ),
+            AlertError::Database => {
+                tr("Banco de dados indisponível.", "Database unavailable.").into()
+            }
         }
     }
 }
@@ -82,13 +92,19 @@ fn parse_weekdays(days: &[String]) -> Result<i64, AlertError> {
             .position(|name| *name == normalized.replace('á', "a"))
             .ok_or_else(|| {
                 AlertError::Invalid(
-                    "weekdays aceita seg, ter, qua, qui, sex, sab e dom".to_string(),
+                    tr(
+                        "weekdays aceita seg, ter, qua, qui, sex, sab e dom",
+                        "weekdays takes seg, ter, qua, qui, sex, sab and dom",
+                    )
+                    .to_string(),
                 )
             })?;
         mask |= 1 << index;
     }
     if mask == 0 {
-        return Err(AlertError::Invalid("escolha ao menos um dia".to_string()));
+        return Err(AlertError::Invalid(
+            tr("escolha ao menos um dia", "pick at least one day").to_string(),
+        ));
     }
     Ok(mask as i64)
 }
@@ -105,8 +121,9 @@ fn weekday_names(mask: i64) -> Vec<String> {
 fn clean(value: &str, field: &str, max: usize) -> Result<String, AlertError> {
     let value = value.trim();
     if value.is_empty() || value.chars().count() > max {
-        return Err(AlertError::Invalid(format!(
-            "{field} deve ter entre 1 e {max} caracteres"
+        return Err(AlertError::Invalid(trf!(
+            "{field} deve ter entre 1 e {max} caracteres",
+            "{field} must have between 1 and {max} characters"
         )));
     }
     Ok(value.to_string())
@@ -115,7 +132,15 @@ fn clean(value: &str, field: &str, max: usize) -> Result<String, AlertError> {
 fn clock(value: &str) -> Result<String, AlertError> {
     NaiveTime::parse_from_str(value.trim(), "%H:%M")
         .map(|time| time.format("%H:%M").to_string())
-        .map_err(|_| AlertError::Invalid("timeOfDay deve ser HH:MM (24h, fuso local)".into()))
+        .map_err(|_| {
+            AlertError::Invalid(
+                tr(
+                    "timeOfDay deve ser HH:MM (24h, fuso local)",
+                    "timeOfDay must be HH:MM (24h, local time zone)",
+                )
+                .into(),
+            )
+        })
 }
 
 fn from_row(row: &Row) -> rusqlite::Result<RoutineAlert> {

@@ -1,3 +1,4 @@
+use lumard_language::trf;
 use std::io::Write;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -115,7 +116,12 @@ impl From<std::io::Error> for HookError {
 impl From<serde_json::Error> for HookError {
     fn from(error: serde_json::Error) -> Self {
         // Only the position: the file may hold secrets.
-        HookError::Unreadable(format!("linha {}, coluna {}", error.line(), error.column()))
+        HookError::Unreadable(trf!(
+            "linha {}, coluna {}",
+            "line {}, column {}",
+            error.line(),
+            error.column()
+        ))
     }
 }
 

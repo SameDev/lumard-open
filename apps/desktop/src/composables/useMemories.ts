@@ -1,3 +1,4 @@
+import { t, type MessageKey } from "../i18n/index.js";
 import { reactive, ref } from "vue";
 import type { Memory } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -5,20 +6,20 @@ import { pageError } from "../lib/pageError.js";
 import { activity } from "../lib/activity.js";
 import { confirmDialog } from "../lib/confirm.js";
 
-const categoryLabels: Record<Memory["category"], string> = {
-  identity: "Identidade",
-  project: "Projeto",
-  preference: "Preferência",
-  procedure: "Procedimento",
-  decision: "Decisão",
-  person: "Pessoa",
-  idea: "Ideia",
-  pending: "Pendência",
-  knowledge: "Conhecimento"
+const categoryLabels: Record<Memory["category"], MessageKey> = {
+  identity: "memories.identity",
+  project: "memories.project",
+  preference: "memories.preference",
+  procedure: "memories.procedure",
+  decision: "memories.decision",
+  person: "memories.person",
+  idea: "memories.idea",
+  pending: "memories.pending",
+  knowledge: "memories.knowledge"
 };
 
 export function categoryLabel(category: Memory["category"]): string {
-  return categoryLabels[category];
+  return t(categoryLabels[category]);
 }
 
 export interface UseMemoriesDeps {
@@ -37,7 +38,7 @@ export function useMemories(deps: UseMemoriesDeps) {
       memories.value = await request<Memory[]>("/v1/memories");
       pageError.value = "";
     } catch (error: unknown) {
-      pageError.value = error instanceof Error ? error.message : "Não foi possível carregar memórias.";
+      pageError.value = error instanceof Error ? error.message : t("memories.loadFailed");
     }
   }
 
@@ -51,18 +52,18 @@ export function useMemories(deps: UseMemoriesDeps) {
       memoryForm.content = "";
       return true;
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível salvar a memória.");
+      activity.value.push(error instanceof Error ? error.message : t("memories.saveFailed"));
       return false;
     }
   }
 
   async function deleteMemory(memory: Memory) {
-    if (!(await confirmDialog({ title: "Apagar memória", message: `Apagar a memória "${memory.title}"? Ela deixará de entrar no contexto do Lumard.`, confirmLabel: "Apagar", danger: true }))) return;
+    if (!(await confirmDialog({ title: t("memories.deleteTitle"), message: t("memories.deleteMessage", { title: memory.title }), confirmLabel: t("common.erase"), danger: true }))) return;
     try {
       await request<void>(`/v1/memories/${memory.id}`, { method: "DELETE" });
       memories.value = memories.value.filter((item) => item.id !== memory.id);
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível remover a memória.");
+      activity.value.push(error instanceof Error ? error.message : t("memories.deleteFailed"));
     }
   }
 
@@ -86,7 +87,7 @@ export function useMemories(deps: UseMemoriesDeps) {
       editingMemoryId.value = null;
       return true;
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível atualizar a memória.");
+      activity.value.push(error instanceof Error ? error.message : t("memories.updateFailed"));
       return false;
     }
   }

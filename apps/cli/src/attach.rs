@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::io::{IsTerminal, Read, Write};
 use std::process::{Command, Stdio};
 
@@ -18,15 +19,19 @@ pub fn runs_listing(listing: &Value) -> String {
         .flatten()
         .collect();
     if runs.is_empty() {
-        return "Nenhuma delegação registrada.\n".to_string();
+        return tr(
+            "Nenhuma delegação registrada.\n",
+            "No delegations recorded.\n",
+        )
+        .to_string();
     }
     let mut out = String::new();
     for run in runs {
         let text = |key: &str| run.get(key).and_then(Value::as_str).unwrap_or("?");
         let hint = match run.get("inputHint").and_then(Value::as_str) {
-            Some("permission") => " · pede permissão",
-            Some("turn_done") => " · terminou o turno",
-            Some("stalled") => " · parado?",
+            Some("permission") => tr(" · pede permissão", " · asks for permission"),
+            Some("turn_done") => tr(" · terminou o turno", " · finished its turn"),
+            Some("stalled") => tr(" · parado?", " · stalled?"),
             _ => "",
         };
         let branch = run
@@ -116,10 +121,21 @@ fn resolve_run(listing: &Value, wanted: Option<&str>) -> Result<String, String> 
     match candidates.as_slice() {
         [one] => Ok(field(one, "terminalId")),
         [] => Err(match wanted {
-            Some(prefix) => format!("Nenhuma sessão começa com \"{prefix}\"."),
-            None => "Nenhum agente rodando agora. Veja `lumard agentes`.".to_string(),
+            Some(prefix) => trf!(
+                "Nenhuma sessão começa com \"{prefix}\".",
+                "No session starts with \"{prefix}\"."
+            ),
+            None => tr(
+                "Nenhum agente rodando agora. Veja `lumard agentes`.",
+                "No agent running now. See `lumard agents`.",
+            )
+            .to_string(),
         }),
-        _ => Err("Mais de um agente; diga qual (veja `lumard agentes`).".to_string()),
+        _ => Err(tr(
+            "Mais de um agente; diga qual (veja `lumard agentes`).",
+            "More than one agent; say which (see `lumard agents`).",
+        )
+        .to_string()),
     }
 }
 
@@ -148,16 +164,31 @@ pub fn prompting_run(
             let text = |key: &str| one.get(key).and_then(Value::as_str).unwrap_or_default();
             let excerpt = text("promptExcerpt");
             if excerpt.is_empty() {
-                return Err("Esse agente não está mostrando um pedido agora.".to_string());
+                return Err(tr(
+                    "Esse agente não está mostrando um pedido agora.",
+                    "That agent is not showing a request now.",
+                )
+                .to_string());
             }
             let destructive = one.get("destructivePrompt").and_then(Value::as_bool) == Some(true);
             Ok((text("fullId").to_string(), excerpt.to_string(), destructive))
         }
         [] => Err(match wanted {
-            Some(prefix) => format!("Nenhuma sessão começa com \"{prefix}\"."),
-            None => "Nenhum agente está pedindo permissão agora.".to_string(),
+            Some(prefix) => trf!(
+                "Nenhuma sessão começa com \"{prefix}\".",
+                "No session starts with \"{prefix}\"."
+            ),
+            None => tr(
+                "Nenhum agente está pedindo permissão agora.",
+                "No agent is asking for permission now.",
+            )
+            .to_string(),
         }),
-        _ => Err("Mais de um agente; diga qual (veja `lumard agentes`).".to_string()),
+        _ => Err(tr(
+            "Mais de um agente; diga qual (veja `lumard agentes`).",
+            "More than one agent; say which (see `lumard agents`).",
+        )
+        .to_string()),
     }
 }
 
@@ -190,8 +221,14 @@ struct RawMode(String);
 
 impl RawMode {
     fn enter() -> Result<Self, String> {
-        let saved = stty(&["-g"]).ok_or("não consegui ler o estado do terminal")?;
-        stty(&["raw", "-echo"]).ok_or("não consegui colocar o terminal em modo bruto")?;
+        let saved = stty(&["-g"]).ok_or(tr(
+            "não consegui ler o estado do terminal",
+            "could not read the terminal state",
+        ))?;
+        stty(&["raw", "-echo"]).ok_or(tr(
+            "não consegui colocar o terminal em modo bruto",
+            "could not put the terminal in raw mode",
+        ))?;
         Ok(RawMode(saved))
     }
 }
@@ -206,7 +243,11 @@ impl Drop for RawMode {
 /// agent running.
 pub async fn attach(api: &Api, terminal_id: &str) -> Result<(), String> {
     if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
-        return Err("attach precisa de um terminal interativo.".to_string());
+        return Err(tr(
+            "attach precisa de um terminal interativo.",
+            "attach needs an interactive terminal.",
+        )
+        .to_string());
     }
     let socket_url = format!(
         "{}/v1/terminals/{terminal_id}/stream",
@@ -219,16 +260,24 @@ pub async fn attach(api: &Api, terminal_id: &str) -> Result<(), String> {
         "authorization",
         format!("Bearer {}", api.settings.token)
             .parse()
-            .map_err(|_| "token inválido".to_string())?,
+            .map_err(|_| tr("token inválido", "invalid token").to_string())?,
     );
     let (socket, _) = tokio_tungstenite::connect_async(request)
         .await
-        .map_err(|error| format!("não consegui abrir o terminal: {error}"))?;
+        .map_err(|error| {
+            trf!(
+                "não consegui abrir o terminal: {error}",
+                "could not open the terminal: {error}"
+            )
+        })?;
     let (mut sink, mut stream) = socket.split();
 
     eprintln!(
         "{}",
-        render::dim("Anexado. Ctrl-] sai e deixa o agente rodando.")
+        render::dim(tr(
+            "Anexado. Ctrl-] sai e deixa o agente rodando.",
+            "Attached. Ctrl-] exits and leaves the agent running."
+        ))
     );
     let _raw = RawMode::enter()?;
     let (cols, rows) = size();
@@ -293,7 +342,7 @@ pub async fn attach(api: &Api, terminal_id: &str) -> Result<(), String> {
     }
     let _ = sink.close().await;
     drop(_raw);
-    eprintln!("\r\n{}", render::dim("Desanexado."));
+    eprintln!("\r\n{}", render::dim(tr("Desanexado.", "Detached.")));
     Ok(())
 }
 

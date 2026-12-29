@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
@@ -90,7 +91,11 @@ fn clip(text: String) -> (String, bool) {
 
 fn as_added_lines(content: &str) -> String {
     let lines: Vec<&str> = content.lines().collect();
-    let mut diff = format!("novo arquivo ({} linhas)\n", lines.len());
+    let mut diff = trf!(
+        "novo arquivo ({} linhas)\n",
+        "new file ({} lines)\n",
+        lines.len()
+    );
     for line in lines {
         diff.push('+');
         diff.push_str(line);
@@ -112,11 +117,15 @@ pub async fn diff_since(
     path: &str,
 ) -> Result<FileDiff, String> {
     if !is_safe_relative(path) {
-        return Err("Caminho inválido.".to_string());
+        return Err(tr("Caminho inválido.", "Invalid path.").to_string());
     }
     let evidence = agent_runs::evidence_since(project_path, baseline).await;
     if !agent_runs::changed_paths(&evidence).contains(path) {
-        return Err("Este arquivo não está entre as mudanças desta sessão.".to_string());
+        return Err(tr(
+            "Este arquivo não está entre as mudanças desta sessão.",
+            "This file is not among the changes of this session.",
+        )
+        .to_string());
     }
     let tracked = run_git(project_path, &["ls-files", "--error-unmatch", "--", path])
         .await
@@ -125,15 +134,16 @@ pub async fn diff_since(
         run_git(project_path, &["diff", &baseline.head, "--", path]).await?
     } else {
         let root = std::fs::canonicalize(project_path).map_err(|error| error.to_string())?;
-        let file = std::fs::canonicalize(root.join(path))
-            .map_err(|_| "O arquivo não existe mais.".to_string())?;
+        let file = std::fs::canonicalize(root.join(path)).map_err(|_| {
+            tr("O arquivo não existe mais.", "The file no longer exists.").to_string()
+        })?;
         if !file.starts_with(&root) {
-            return Err("Caminho inválido.".to_string());
+            return Err(tr("Caminho inválido.", "Invalid path.").to_string());
         }
         let bytes = std::fs::read(&file).map_err(|error| error.to_string())?;
         match String::from_utf8(bytes) {
             Ok(text) => as_added_lines(&text),
-            Err(_) => "arquivo binário".to_string(),
+            Err(_) => tr("arquivo binário", "binary file").to_string(),
         }
     };
     let (diff, truncated) = clip(redact_sensitive_text(&raw));
@@ -200,18 +210,28 @@ pub async fn clean_orphan_worktree(
     path: &str,
     known_paths: &[String],
 ) -> Result<Discarded, String> {
-    let root = std::fs::canonicalize(worktrees_dir()).map_err(|_| "Sem worktrees.".to_string())?;
-    let target =
-        std::fs::canonicalize(path).map_err(|_| "Esse worktree não existe.".to_string())?;
+    let root = std::fs::canonicalize(worktrees_dir())
+        .map_err(|_| tr("Sem worktrees.", "No worktrees.").to_string())?;
+    let target = std::fs::canonicalize(path).map_err(|_| {
+        tr("Esse worktree não existe.", "That worktree does not exist.").to_string()
+    })?;
     if target.parent() != Some(root.as_path()) {
-        return Err("Só worktrees criados pelo Lumard podem ser limpos aqui.".to_string());
+        return Err(tr(
+            "Só worktrees criados pelo Lumard podem ser limpos aqui.",
+            "Only worktrees created by Lumard can be cleaned up here.",
+        )
+        .to_string());
     }
     let text = target.to_string_lossy().into_owned();
     if known_paths
         .iter()
         .any(|known| *known == text || *known == path)
     {
-        return Err("Esse worktree ainda pertence a uma sessão.".to_string());
+        return Err(tr(
+            "Esse worktree ainda pertence a uma sessão.",
+            "That worktree still belongs to a session.",
+        )
+        .to_string());
     }
     let mut outcome = Discarded::default();
     let backup = backups_dir().join(format!(
@@ -318,20 +338,22 @@ async fn git_apply_reverse(dir: &str, patch: &str) -> Result<(), String> {
 /// is copied to the backup folder first.
 pub async fn discard_hunk(run: &RunRecord, path: &str, index: usize) -> Result<Discarded, String> {
     if !is_safe_relative(path) {
-        return Err("Caminho inválido.".to_string());
+        return Err(tr("Caminho inválido.", "Invalid path.").to_string());
     }
     let evidence = agent_runs::collect_evidence(run).await;
     if evidence.diff.head_moved || evidence.diff.branch_changed {
-        return Err(
-            "O agente criou commits ou trocou de branch; desfaça isso no Git, não aqui."
-                .to_string(),
-        );
+        return Err(tr(
+            "O agente criou commits ou trocou de branch; desfaça isso no Git, não aqui.",
+            "The agent created commits or switched branches; undo that in Git, not here.",
+        )
+        .to_string());
     }
     if !evidence.diff.changed.iter().any(|changed| changed == path) {
-        return Err(
-            "Só dá para descartar trechos de arquivos que estavam limpos quando o run começou."
-                .to_string(),
-        );
+        return Err(tr(
+            "Só dá para descartar trechos de arquivos que estavam limpos quando o run começou.",
+            "You can only discard hunks of files that were clean when the run started.",
+        )
+        .to_string());
     }
     let tracked = run_git(
         &run.project_path,
@@ -340,20 +362,26 @@ pub async fn discard_hunk(run: &RunRecord, path: &str, index: usize) -> Result<D
     .await
     .is_ok();
     if !tracked {
-        return Err(
-            "Arquivo novo não tem trechos; descarte o run ou apague o arquivo.".to_string(),
-        );
+        return Err(tr(
+            "Arquivo novo não tem trechos; descarte o run ou apague o arquivo.",
+            "A new file has no hunks; discard the run or delete the file.",
+        )
+        .to_string());
     }
     let diff = run_git(&run.project_path, &["diff", "HEAD", "--", path]).await?;
     let (header, hunks) = split_hunks(&diff);
     let Some(hunk) = hunks.get(index) else {
-        return Err("Esse trecho não existe mais; recarregue o diff.".to_string());
+        return Err(tr(
+            "Esse trecho não existe mais; recarregue o diff.",
+            "That hunk no longer exists; reload the diff.",
+        )
+        .to_string());
     };
     let root = backup_root(run);
     copy_into(&root, path, &Path::new(&run.project_path).join(path));
     git_apply_reverse(&run.project_path, &format!("{header}{hunk}")).await?;
     Ok(Discarded {
-        restored: vec![format!("{path} (trecho {})", index + 1)],
+        restored: vec![trf!("{path} (trecho {})", "{path} (hunk {})", index + 1)],
         skipped: Vec::new(),
         backup_dir: Some(root.to_string_lossy().into_owned()),
     })
@@ -372,12 +400,19 @@ pub struct AppliedConflictResolution {
 pub async fn apply_conflict_resolution(
     run: &RunRecord,
 ) -> Result<AppliedConflictResolution, String> {
-    let source = run
-        .conflict_source_path
-        .as_deref()
-        .ok_or_else(|| "Esta sessão não é uma resolução isolada de conflitos.".to_string())?;
+    let source = run.conflict_source_path.as_deref().ok_or_else(|| {
+        tr(
+            "Esta sessão não é uma resolução isolada de conflitos.",
+            "This session is not an isolated conflict resolution.",
+        )
+        .to_string()
+    })?;
     if run.review.as_ref().map(|review| review.decision.as_str()) != Some("accepted") {
-        return Err("Revise e aceite a resolução do agente antes de aplicá-la.".to_string());
+        return Err(tr(
+            "Revise e aceite a resolução do agente antes de aplicá-la.",
+            "Review and accept the agent's resolution before applying it.",
+        )
+        .to_string());
     }
     if run.conflict_paths.is_empty()
         || run
@@ -385,11 +420,19 @@ pub async fn apply_conflict_resolution(
             .iter()
             .any(|path| !crate::git_workspace::safe_conflict_path(path))
     {
-        return Err("A lista de arquivos de conflito desta sessão é inválida.".to_string());
+        return Err(tr(
+            "A lista de arquivos de conflito desta sessão é inválida.",
+            "The list of conflicted files of this session is invalid.",
+        )
+        .to_string());
     }
     let status = crate::git_workspace::status(source).await?;
     if status.operation.is_none() {
-        return Err("A operação de merge/rebase já não está em andamento.".to_string());
+        return Err(tr(
+            "A operação de merge/rebase já não está em andamento.",
+            "The merge/rebase operation is no longer in progress.",
+        )
+        .to_string());
     }
     if run.conflict_paths.iter().any(|path| {
         !status
@@ -397,10 +440,11 @@ pub async fn apply_conflict_resolution(
             .iter()
             .any(|file| file.conflicted && file.path == *path)
     }) {
-        return Err(
-            "Os conflitos mudaram desde que o agente começou; atualize e revise novamente."
-                .to_string(),
-        );
+        return Err(tr(
+            "Os conflitos mudaram desde que o agente começou; atualize e revise novamente.",
+            "The conflicts changed since the agent started; refresh and review again.",
+        )
+        .to_string());
     }
     let source_root = std::fs::canonicalize(source).map_err(|error| error.to_string())?;
     let run_root = std::fs::canonicalize(&run.project_path).map_err(|error| error.to_string())?;
@@ -408,35 +452,64 @@ pub async fn apply_conflict_resolution(
     for relative in &run.conflict_paths {
         let source_candidate = source_root.join(relative);
         let run_candidate = run_root.join(relative);
-        let source_meta = std::fs::symlink_metadata(&source_candidate)
-            .map_err(|_| format!("O arquivo {relative} não existe mais na árvore original."))?;
-        let run_meta = std::fs::symlink_metadata(&run_candidate)
-            .map_err(|_| format!("O agente removeu o arquivo {relative}."))?;
+        let source_meta = std::fs::symlink_metadata(&source_candidate).map_err(|_| {
+            trf!(
+                "O arquivo {relative} não existe mais na árvore original.",
+                "The file {relative} no longer exists in the original tree."
+            )
+        })?;
+        let run_meta = std::fs::symlink_metadata(&run_candidate).map_err(|_| {
+            trf!(
+                "O agente removeu o arquivo {relative}.",
+                "The agent removed the file {relative}."
+            )
+        })?;
         if source_meta.file_type().is_symlink()
             || run_meta.file_type().is_symlink()
             || !source_meta.is_file()
             || !run_meta.is_file()
         {
-            return Err(format!(
-                "O arquivo {relative} precisa ser regular, sem symlink."
+            return Err(trf!(
+                "O arquivo {relative} precisa ser regular, sem symlink.",
+                "The file {relative} must be a regular file, not a symlink."
             ));
         }
-        let target = std::fs::canonicalize(source_candidate)
-            .map_err(|_| format!("O arquivo {relative} não existe mais na árvore original."))?;
-        let candidate = std::fs::canonicalize(run_candidate)
-            .map_err(|_| format!("O agente removeu o arquivo {relative}."))?;
+        let target = std::fs::canonicalize(source_candidate).map_err(|_| {
+            trf!(
+                "O arquivo {relative} não existe mais na árvore original.",
+                "The file {relative} no longer exists in the original tree."
+            )
+        })?;
+        let candidate = std::fs::canonicalize(run_candidate).map_err(|_| {
+            trf!(
+                "O agente removeu o arquivo {relative}.",
+                "The agent removed the file {relative}."
+            )
+        })?;
         if !target.starts_with(&source_root) || !candidate.starts_with(&run_root) {
-            return Err("Um caminho de conflito saiu da raiz do repositório.".to_string());
+            return Err(tr(
+                "Um caminho de conflito saiu da raiz do repositório.",
+                "A conflict path left the repository root.",
+            )
+            .to_string());
         }
         let bytes = std::fs::read(&candidate).map_err(|error| error.to_string())?;
         if bytes.len() > 20_000_000 {
-            return Err(format!("O arquivo {relative} excede o limite de 20 MB."));
+            return Err(trf!(
+                "O arquivo {relative} excede o limite de 20 MB.",
+                "The file {relative} is over the 20 MB limit."
+            ));
         }
-        let content = String::from_utf8(bytes)
-            .map_err(|_| format!("O arquivo {relative} não é texto UTF-8."))?;
+        let content = String::from_utf8(bytes).map_err(|_| {
+            trf!(
+                "O arquivo {relative} não é texto UTF-8.",
+                "The file {relative} is not UTF-8 text."
+            )
+        })?;
         if has_conflict_markers(&content) {
-            return Err(format!(
-                "O agente ainda deixou marcadores de conflito em {relative}."
+            return Err(trf!(
+                "O agente ainda deixou marcadores de conflito em {relative}.",
+                "The agent still left conflict markers in {relative}."
             ));
         }
         resolved.push((relative.clone(), target, content));
@@ -497,15 +570,18 @@ fn copy_into(root: &Path, relative: &str, from: &Path) {
 pub async fn discard_changes(run: &RunRecord) -> Result<Discarded, String> {
     let evidence = agent_runs::collect_evidence(run).await;
     if !evidence.diff.is_git {
-        return Err(
-            "O projeto não é um repositório Git; não há como desfazer com segurança.".to_string(),
-        );
+        return Err(tr(
+            "O projeto não é um repositório Git; não há como desfazer com segurança.",
+            "The project is not a Git repository; there is no safe way to undo.",
+        )
+        .to_string());
     }
     if evidence.diff.head_moved || evidence.diff.branch_changed {
-        return Err(
-            "O agente criou commits ou trocou de branch; desfaça isso no Git, não aqui."
-                .to_string(),
-        );
+        return Err(tr(
+            "O agente criou commits ou trocou de branch; desfaça isso no Git, não aqui.",
+            "The agent created commits or switched branches; undo that in Git, not here.",
+        )
+        .to_string());
     }
     let root = backup_root(run);
     let mut outcome = Discarded {
@@ -568,16 +644,28 @@ pub struct Committed {
 /// never merges: the command that would is handed back to be run by hand.
 pub async fn commit_worktree(run: &RunRecord, message: &str) -> Result<Committed, String> {
     let (Some(source), Some(branch)) = (run.source_path.as_deref(), run.branch.as_deref()) else {
-        return Err("Só um run isolado tem uma branch própria para receber o commit.".to_string());
+        return Err(tr(
+            "Só um run isolado tem uma branch própria para receber o commit.",
+            "Only an isolated run has its own branch to receive the commit.",
+        )
+        .to_string());
     };
     let message = message.trim();
     if message.is_empty() || message.chars().count() > 300 {
-        return Err("A mensagem do commit deve ter de 1 a 300 caracteres.".to_string());
+        return Err(tr(
+            "A mensagem do commit deve ter de 1 a 300 caracteres.",
+            "The commit message must have 1 to 300 characters.",
+        )
+        .to_string());
     }
     run_git(&run.project_path, &["add", "-A"]).await?;
     let staged = run_git(&run.project_path, &["diff", "--cached", "--name-only"]).await?;
     if staged.trim().is_empty() {
-        return Err("Não há mudanças para commitar neste worktree.".to_string());
+        return Err(tr(
+            "Não há mudanças para commitar neste worktree.",
+            "There are no changes to commit in this worktree.",
+        )
+        .to_string());
     }
     run_git(&run.project_path, &["commit", "-q", "-m", message]).await?;
     let commit = run_git(&run.project_path, &["rev-parse", "--short", "HEAD"])
@@ -596,20 +684,29 @@ pub async fn commit_worktree(run: &RunRecord, message: &str) -> Result<Committed
 /// aborted, leaving the repository as it was.
 pub async fn merge_branch(run: &RunRecord) -> Result<String, String> {
     let (Some(source), Some(branch)) = (run.source_path.as_deref(), run.branch.as_deref()) else {
-        return Err("Só um run isolado tem uma branch para mesclar.".to_string());
+        return Err(tr(
+            "Só um run isolado tem uma branch para mesclar.",
+            "Only an isolated run has a branch to merge.",
+        )
+        .to_string());
     };
     let pending = run_git(&run.project_path, &["status", "--porcelain"])
         .await
         .unwrap_or_default();
     if !pending.trim().is_empty() {
-        return Err(
-            "O worktree tem mudanças não commitadas; aceite com uma mensagem de commit antes."
-                .to_string(),
-        );
+        return Err(tr(
+            "O worktree tem mudanças não commitadas; aceite com uma mensagem de commit antes.",
+            "The worktree has uncommitted changes; accept with a commit message first.",
+        )
+        .to_string());
     }
     let ahead = run_git(source, &["rev-list", "--count", &format!("HEAD..{branch}")]).await?;
     if ahead.trim() == "0" {
-        return Err("A branch não tem nada novo para mesclar.".to_string());
+        return Err(tr(
+            "A branch não tem nada novo para mesclar.",
+            "The branch has nothing new to merge.",
+        )
+        .to_string());
     }
     let message = format!("Merge {branch}");
     match run_git(source, &["merge", "--no-ff", "-m", &message, branch]).await {
@@ -617,8 +714,7 @@ pub async fn merge_branch(run: &RunRecord) -> Result<String, String> {
         Err(error) => {
             let _ = run_git(source, &["merge", "--abort"]).await;
             let detail = error.trim();
-            Err(format!(
-                "O Git recusou o merge (conflito ou mudanças locais no caminho); nada foi alterado.{}",
+            Err(trf!("O Git recusou o merge (conflito ou mudanças locais no caminho); nada foi alterado.{}", "Git refused the merge (conflict or local changes in the way); nothing was changed.{}",
                 if detail.is_empty() { String::new() } else { format!(" {detail}") }
             ))
         }
@@ -629,16 +725,21 @@ pub async fn merge_branch(run: &RunRecord) -> Result<String, String> {
 /// would be lost.
 pub async fn release_worktree(run: &RunRecord) -> Result<(), String> {
     let Some(source) = run.source_path.as_deref() else {
-        return Err("Esta sessão não usa um worktree próprio.".to_string());
+        return Err(tr(
+            "Esta sessão não usa um worktree próprio.",
+            "This session does not use its own worktree.",
+        )
+        .to_string());
     };
     let pending = run_git(&run.project_path, &["status", "--porcelain"])
         .await
         .unwrap_or_default();
     if !pending.trim().is_empty() {
-        return Err(
-            "O worktree tem mudanças não commitadas; faça o commit ou descarte antes de liberar."
-                .to_string(),
-        );
+        return Err(tr(
+            "O worktree tem mudanças não commitadas; faça o commit ou descarte antes de liberar.",
+            "The worktree has uncommitted changes; commit or discard them before releasing it.",
+        )
+        .to_string());
     }
     run_git(source, &["worktree", "remove", &run.project_path]).await?;
     Ok(())
@@ -648,7 +749,11 @@ pub async fn release_worktree(run: &RunRecord) -> Result<(), String> {
 /// is saved as a patch first.
 pub async fn discard_worktree(run: &RunRecord) -> Result<Discarded, String> {
     let (Some(source), Some(branch)) = (run.source_path.as_deref(), run.branch.as_deref()) else {
-        return Err("Esta sessão não usa um worktree próprio.".to_string());
+        return Err(tr(
+            "Esta sessão não usa um worktree próprio.",
+            "This session does not use its own worktree.",
+        )
+        .to_string());
     };
     let root = backup_root(run);
     let mut outcome = Discarded::default();

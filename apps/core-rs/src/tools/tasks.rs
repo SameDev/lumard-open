@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -25,14 +26,18 @@ pub struct TaskUpdateTool {
 }
 
 fn invalid(message: &str) -> ToolOutcome {
-    ToolOutcome::err("INVALID_INPUT", message, "Entrada inválida")
+    ToolOutcome::err(
+        "INVALID_INPUT",
+        message,
+        tr("Entrada inválida", "Invalid input"),
+    )
 }
 
 fn unavailable() -> ToolOutcome {
     ToolOutcome::err(
         "DATABASE_UNAVAILABLE",
-        "Banco de dados indisponível.",
-        "Banco indisponível",
+        tr("Banco de dados indisponível.", "Database unavailable."),
+        tr("Banco indisponível", "Database unavailable"),
     )
 }
 
@@ -47,7 +52,10 @@ fn clip(text: &str, max: usize) -> String {
 fn validated_title(value: &Value) -> Result<String, ToolOutcome> {
     let title = value.as_str().unwrap_or("").trim().to_string();
     if title.is_empty() || title.chars().count() > 180 {
-        return Err(invalid("title deve ter entre 1 e 180 caracteres"));
+        return Err(invalid(tr(
+            "title deve ter entre 1 e 180 caracteres",
+            "title must have between 1 and 180 characters",
+        )));
     }
     Ok(title)
 }
@@ -57,11 +65,17 @@ fn validated_details(value: &Value) -> Result<Option<String>, ToolOutcome> {
         return Ok(None);
     }
     let Some(details) = value.as_str() else {
-        return Err(invalid("details deve ser texto"));
+        return Err(invalid(tr(
+            "details deve ser texto",
+            "details must be text",
+        )));
     };
     let details = details.trim();
     if details.chars().count() > 4_000 {
-        return Err(invalid("details deve ter no máximo 4000 caracteres"));
+        return Err(invalid(tr(
+            "details deve ter no máximo 4000 caracteres",
+            "details must have at most 4000 characters",
+        )));
     }
     Ok((!details.is_empty()).then(|| details.to_string()))
 }
@@ -69,7 +83,10 @@ fn validated_details(value: &Value) -> Result<Option<String>, ToolOutcome> {
 fn validated_priority(value: &Value) -> Result<String, ToolOutcome> {
     match value.as_str() {
         Some(priority) if VALID_PRIORITIES.contains(&priority) => Ok(priority.to_string()),
-        _ => Err(invalid("priority deve ser low, normal ou high")),
+        _ => Err(invalid(tr(
+            "priority deve ser low, normal ou high",
+            "priority must be low, normal or high",
+        ))),
     }
 }
 
@@ -79,7 +96,10 @@ impl LumardTool for TaskListTool {
         "task.list"
     }
     fn description(&self) -> &'static str {
-        "Lista as tarefas pessoais locais do usuário guardadas no Lumard, por status e texto."
+        tr(
+            "Lista as tarefas pessoais locais do usuário guardadas no Lumard, por status e texto.",
+            "Lists the user's local personal tasks stored in Lumard, by status and text.",
+        )
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -107,7 +127,10 @@ impl LumardTool for TaskListTool {
             .and_then(Value::as_str)
             .unwrap_or("open");
         if !matches!(status, "open" | "completed" | "all") {
-            return invalid("status deve ser open, completed ou all");
+            return invalid(tr(
+                "status deve ser open, completed ou all",
+                "status must be open, completed or all",
+            ));
         }
         let query = input
             .get("query")
@@ -157,7 +180,10 @@ impl LumardTool for TaskListTool {
         let count = tasks.len();
         ToolOutcome::ok(
             json!({ "tasks": tasks }),
-            format!("{count} tarefa(s) pessoal(is) encontrada(s)"),
+            trf!(
+                "{count} tarefa(s) pessoal(is) encontrada(s)",
+                "{count} personal task(s) found"
+            ),
         )
     }
 }
@@ -168,7 +194,10 @@ impl LumardTool for TaskCreateTool {
         "task.create"
     }
     fn description(&self) -> &'static str {
-        "Cria uma tarefa pessoal local na lista do Lumard; exige confirmação do usuário."
+        tr(
+            "Cria uma tarefa pessoal local na lista do Lumard; exige confirmação do usuário.",
+            "Creates a local personal task in the Lumard list; requires the user's confirmation.",
+        )
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -229,8 +258,8 @@ impl LumardTool for TaskCreateTool {
             if !matches!(exists, Ok(Some(()))) {
                 return ToolOutcome::err(
                     "PROJECT_NOT_FOUND",
-                    "Projeto não encontrado.",
-                    "Projeto não encontrado",
+                    tr("Projeto não encontrado.", "Project not found."),
+                    tr("Projeto não encontrado", "Project not found"),
                 );
             }
         }
@@ -256,7 +285,11 @@ impl LumardTool for TaskCreateTool {
         {
             return unavailable();
         }
-        let summary = format!("Tarefa pessoal criada: {}", task.title);
+        let summary = trf!(
+            "Tarefa pessoal criada: {}",
+            "Personal task created: {}",
+            task.title
+        );
         ToolOutcome::ok(json!({ "task": task }), summary)
     }
 }
@@ -267,7 +300,7 @@ impl LumardTool for TaskUpdateTool {
         "task.update"
     }
     fn description(&self) -> &'static str {
-        "Atualiza título, detalhes, status (open/completed) ou prioridade de uma tarefa pessoal local do Lumard; exige confirmação do usuário."
+        tr("Atualiza título, detalhes, status (open/completed) ou prioridade de uma tarefa pessoal local do Lumard; exige confirmação do usuário.", "Updates title, details, status (open/completed) or priority of a local personal task in Lumard; requires the user's confirmation.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -295,14 +328,14 @@ impl LumardTool for TaskUpdateTool {
     async fn execute(&self, _ctx: &ToolContext, input: Value) -> ToolOutcome {
         let id = input.get("id").and_then(Value::as_str).unwrap_or("").trim();
         if id.is_empty() {
-            return invalid("id é obrigatório");
+            return invalid(tr("id é obrigatório", "id is required"));
         }
         let has = |field: &str| input.get(field).is_some();
         if !["title", "details", "status", "priority"]
             .iter()
             .any(|field| has(field))
         {
-            return invalid("nenhum campo para atualizar");
+            return invalid(tr("nenhum campo para atualizar", "no field to update"));
         }
         let Ok(conn) = self.db.lock() else {
             return unavailable();
@@ -320,15 +353,15 @@ impl LumardTool for TaskUpdateTool {
         let Some(mut task) = current else {
             return ToolOutcome::err(
                 "TASK_NOT_FOUND",
-                "Tarefa não encontrada.",
-                "Tarefa não encontrada",
+                tr("Tarefa não encontrada.", "Task not found."),
+                tr("Tarefa não encontrada", "Task not found"),
             );
         };
         if task.source != "lumard" {
             return ToolOutcome::err(
                 "TASK_NOT_LOCAL",
-                "Essa tarefa foi sincronizada de uma integração externa; altere-a na origem, não pela lista pessoal do Lumard.",
-                "Tarefa não é local",
+                tr("Essa tarefa foi sincronizada de uma integração externa; altere-a na origem, não pela lista pessoal do Lumard.", "That task was synced from an external integration; change it at the source, not through Lumard's personal list."),
+                tr("Tarefa não é local", "Task is not local"),
             );
         }
         if has("title") {
@@ -346,7 +379,12 @@ impl LumardTool for TaskUpdateTool {
         if has("status") {
             match input["status"].as_str() {
                 Some(status @ ("open" | "completed")) => task.status = status.to_string(),
-                _ => return invalid("status deve ser open ou completed"),
+                _ => {
+                    return invalid(tr(
+                        "status deve ser open ou completed",
+                        "status must be open or completed",
+                    ))
+                }
             }
         }
         if has("priority") {
@@ -365,7 +403,11 @@ impl LumardTool for TaskUpdateTool {
         {
             return unavailable();
         }
-        let summary = format!("Tarefa pessoal atualizada: {}", task.title);
+        let summary = trf!(
+            "Tarefa pessoal atualizada: {}",
+            "Personal task updated: {}",
+            task.title
+        );
         ToolOutcome::ok(json!({ "task": task }), summary)
     }
 }

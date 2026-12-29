@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import type { GitFile } from "@lumard/contracts";
 
 export type GitGroups = { conflicts: GitFile[]; staged: GitFile[]; changes: GitFile[] };
@@ -17,7 +18,7 @@ export function gitFileLetter(file: GitFile, side: "staged" | "changes"): string
 }
 
 export function gitSyncLabel(ahead: number, behind: number, upstream: string | null): string {
-  if (!upstream) return "sem upstream";
-  if (!ahead && !behind) return "em dia";
+  if (!upstream) return t("git.noUpstream");
+  if (!ahead && !behind) return t("git.upToDate");
   return [ahead ? `↑${ahead}` : "", behind ? `↓${behind}` : ""].filter(Boolean).join(" ");
 }

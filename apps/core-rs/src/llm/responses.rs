@@ -1,6 +1,7 @@
 use super::images::image_data_url;
 use super::messages::{from_wire_name, to_wire_name};
 use super::*;
+use lumard_language::{tr, trf};
 use serde_json::{json, Value};
 
 fn responses_input(messages: &[LlmMessage]) -> Vec<Value> {
@@ -35,8 +36,9 @@ fn responses_input(messages: &[LlmMessage]) -> Vec<Value> {
 
 fn parse_response(payload: &Value, selection: &ProviderSelection) -> Result<LlmResult, LlmError> {
     if payload.get("status").and_then(Value::as_str) != Some("completed") {
-        return Err(LlmError::InvalidResponse(format!(
+        return Err(LlmError::InvalidResponse(trf!(
             "{}: resposta não concluída",
+            "{}: response not completed",
             selection.name
         )));
     }
@@ -66,19 +68,32 @@ fn parse_response(payload: &Value, selection: &ProviderSelection) -> Result<LlmR
             }
             Some("function_call") => {
                 let id = item.get("call_id").and_then(Value::as_str).ok_or_else(|| {
-                    LlmError::InvalidResponse("OpenAI: função sem call_id".into())
+                    LlmError::InvalidResponse(
+                        tr(
+                            "OpenAI: função sem call_id",
+                            "OpenAI: function without call_id",
+                        )
+                        .into(),
+                    )
                 })?;
-                let name = item
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| LlmError::InvalidResponse("OpenAI: função sem nome".into()))?;
+                let name = item.get("name").and_then(Value::as_str).ok_or_else(|| {
+                    LlmError::InvalidResponse(
+                        tr("OpenAI: função sem nome", "OpenAI: function without a name").into(),
+                    )
+                })?;
                 let arguments = serde_json::from_str(
                     item.get("arguments")
                         .and_then(Value::as_str)
                         .unwrap_or("{}"),
                 )
                 .map_err(|_| {
-                    LlmError::InvalidResponse("OpenAI: argumentos de função inválidos".into())
+                    LlmError::InvalidResponse(
+                        tr(
+                            "OpenAI: argumentos de função inválidos",
+                            "OpenAI: invalid function arguments",
+                        )
+                        .into(),
+                    )
                 })?;
                 tool_calls.push(LlmToolCall {
                     id: id.into(),

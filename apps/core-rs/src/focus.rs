@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -230,18 +231,17 @@ impl FocusError {
         match self {
             FocusError::Invalid(message) => message.clone(),
             FocusError::ActiveExists => {
-                "Já existe uma sessão de foco ativa; encerre ou cancele antes de iniciar outra."
+                tr("Já existe uma sessão de foco ativa; encerre ou cancele antes de iniciar outra.", "There is already an active focus session; finish or cancel it before starting another.")
                     .to_string()
             }
             FocusError::NoRoom => {
-                "Não cabe nem um ciclo antes do horário-limite.".to_string()
+                tr("Não cabe nem um ciclo antes do horário-limite.", "Not even one cycle fits before the time limit.").to_string()
             }
-            FocusError::CyclesDontFit { requested, fit } => format!(
-                "{requested} ciclos não cabem antes do horário-limite; cabem {fit}. Confirme com {fit} para iniciar."
+            FocusError::CyclesDontFit { requested, fit } => trf!("{requested} ciclos não cabem antes do horário-limite; cabem {fit}. Confirme com {fit} para iniciar.", "{requested} cycles do not fit before the time limit; {fit} fit. Confirm with {fit} to start."
             ),
             FocusError::InvalidTransition(message) => message.to_string(),
-            FocusError::NotFound => "Sessão de foco não encontrada.".to_string(),
-            FocusError::Database => "Banco de dados indisponível.".to_string(),
+            FocusError::NotFound => tr("Sessão de foco não encontrada.", "Focus session not found.").to_string(),
+            FocusError::Database => tr("Banco de dados indisponível.", "Database unavailable.").to_string(),
         }
     }
 }
@@ -269,8 +269,9 @@ fn clean(text: Option<&str>, field: &str, max: usize) -> Result<Option<String>, 
         return Ok(None);
     };
     if text.chars().count() > max {
-        return Err(FocusError::Invalid(format!(
-            "{field} deve ter no máximo {max} caracteres"
+        return Err(FocusError::Invalid(trf!(
+            "{field} deve ter no máximo {max} caracteres",
+            "{field} must have at most {max} characters"
         )));
     }
     Ok(Some(text.to_string()))
@@ -280,8 +281,9 @@ fn minutes_in_range(value: i64, field: &str) -> Result<i64, FocusError> {
     if (1..=MAX_MINUTES).contains(&value) {
         Ok(value)
     } else {
-        Err(FocusError::Invalid(format!(
-            "{field} deve estar entre 1 e {MAX_MINUTES} minutos"
+        Err(FocusError::Invalid(trf!(
+            "{field} deve estar entre 1 e {MAX_MINUTES} minutos",
+            "{field} must be between 1 and {MAX_MINUTES} minutes"
         )))
     }
 }
@@ -319,17 +321,36 @@ pub fn parse_deadline(value: &str, now: DateTime<Utc>) -> Result<DateTime<Utc>, 
     if let Ok(parsed) = DateTime::parse_from_rfc3339(value) {
         return Ok(parsed.with_timezone(&Utc));
     }
-    let time = NaiveTime::parse_from_str(value, "%H:%M")
-        .map_err(|_| FocusError::Invalid("deadline deve ser HH:MM ou ISO 8601 com fuso".into()))?;
+    let time = NaiveTime::parse_from_str(value, "%H:%M").map_err(|_| {
+        FocusError::Invalid(
+            tr(
+                "deadline deve ser HH:MM ou ISO 8601 com fuso",
+                "deadline must be HH:MM or ISO 8601 with a time zone",
+            )
+            .into(),
+        )
+    })?;
     let local_now = now.with_timezone(&Local);
     let local = Local
         .from_local_datetime(&local_now.date_naive().and_time(time))
         .single()
-        .ok_or_else(|| FocusError::Invalid("horário-limite ambíguo neste fuso".into()))?;
+        .ok_or_else(|| {
+            FocusError::Invalid(
+                tr(
+                    "horário-limite ambíguo neste fuso",
+                    "ambiguous time limit in this time zone",
+                )
+                .into(),
+            )
+        })?;
     let deadline = local.with_timezone(&Utc);
     if deadline <= now {
         return Err(FocusError::Invalid(
-            "o horário-limite de hoje já passou".to_string(),
+            tr(
+                "o horário-limite de hoje já passou",
+                "today's time limit has already passed",
+            )
+            .to_string(),
         ));
     }
     Ok(deadline)
@@ -337,8 +358,9 @@ pub fn parse_deadline(value: &str, now: DateTime<Utc>) -> Result<DateTime<Utc>, 
 
 impl FocusSession {
     pub fn new(input: StartInput, now: DateTime<Utc>) -> Result<Self, FocusError> {
-        let goal = clean(Some(&input.goal), "goal", MAX_GOAL_CHARS)?
-            .ok_or_else(|| FocusError::Invalid("goal é obrigatório".into()))?;
+        let goal = clean(Some(&input.goal), "goal", MAX_GOAL_CHARS)?.ok_or_else(|| {
+            FocusError::Invalid(tr("goal é obrigatório", "goal is required").into())
+        })?;
         let (focus, short, long, cycles) = input.preset.defaults();
         let focus_minutes = minutes_in_range(input.focus_minutes.unwrap_or(focus), "focusMinutes")?;
         let short_break_minutes = minutes_in_range(
@@ -349,13 +371,18 @@ impl FocusSession {
             minutes_in_range(input.long_break_minutes.unwrap_or(long), "longBreakMinutes")?;
         let requested = input.cycles.unwrap_or(cycles);
         if !(1..=MAX_CYCLES).contains(&requested) {
-            return Err(FocusError::Invalid(format!(
-                "cycles deve estar entre 1 e {MAX_CYCLES}"
+            return Err(FocusError::Invalid(trf!(
+                "cycles deve estar entre 1 e {MAX_CYCLES}",
+                "cycles must be between 1 and {MAX_CYCLES}"
             )));
         }
         if input.deadline.is_some_and(|deadline| deadline <= now) {
             return Err(FocusError::Invalid(
-                "o horário-limite já passou".to_string(),
+                tr(
+                    "o horário-limite já passou",
+                    "the time limit has already passed",
+                )
+                .to_string(),
             ));
         }
         let fit = cycles_that_fit(
@@ -504,9 +531,10 @@ impl FocusSession {
                 self.state = FocusState::Paused;
                 Ok(true)
             }
-            _ => Err(FocusError::InvalidTransition(
+            _ => Err(FocusError::InvalidTransition(tr(
                 "Só dá para pausar uma sessão ativa.",
-            )),
+                "Only an active session can be paused.",
+            ))),
         }
     }
 
@@ -522,9 +550,10 @@ impl FocusSession {
                 Ok(true)
             }
             state if state.is_running() => Ok(false),
-            _ => Err(FocusError::InvalidTransition(
+            _ => Err(FocusError::InvalidTransition(tr(
                 "Só dá para retomar uma sessão pausada.",
-            )),
+                "Only a paused session can be resumed.",
+            ))),
         }
     }
 
@@ -541,9 +570,10 @@ impl FocusSession {
             }
             FocusState::Ended | FocusState::Expired => {}
             _ => {
-                return Err(FocusError::InvalidTransition(
+                return Err(FocusError::InvalidTransition(tr(
                     "Uma sessão cancelada não recebe resultado.",
-                ))
+                    "A cancelled session does not take a result.",
+                )))
             }
         }
         if let Some(outcome) = record.outcome {
@@ -570,9 +600,10 @@ impl FocusSession {
                 self.outbox.clear();
                 Ok(true)
             }
-            _ => Err(FocusError::InvalidTransition(
+            _ => Err(FocusError::InvalidTransition(tr(
                 "Uma sessão que já terminou não pode ser cancelada; registre o resultado.",
-            )),
+                "A session that already ended cannot be cancelled; record the result.",
+            ))),
         }
     }
 
@@ -638,7 +669,11 @@ impl Record {
             None => None,
             Some(value) => Some(FocusOutcome::parse(value).ok_or_else(|| {
                 FocusError::Invalid(
-                    "outcome deve ser completed, partial, blocked ou abandoned".into(),
+                    tr(
+                        "outcome deve ser completed, partial, blocked ou abandoned",
+                        "outcome must be completed, partial, blocked or abandoned",
+                    )
+                    .into(),
                 )
             })?),
         };
@@ -862,7 +897,9 @@ impl Focus {
                     )
                     .optional()?;
                 if exists.is_none() {
-                    return Err(FocusError::Invalid("Projeto não encontrado.".into()));
+                    return Err(FocusError::Invalid(
+                        tr("Projeto não encontrado.", "Project not found.").into(),
+                    ));
                 }
             }
             let previous = latest_next_step(&conn, session.project_id.as_deref());
@@ -1073,28 +1110,49 @@ impl Brief {
 /// Telegram, and the goal can name a client.
 fn notice_message(notice: &Notice, brief: &Brief) -> String {
     match notice.kind {
-        NoticeKind::Started => format!("Foco iniciado: {} min.", brief.focus_minutes),
-        NoticeKind::FocusEnded => format!(
-            "Bloco {} de {} concluído. Pausa de {} min.",
-            notice.cycle, brief.cycles_total, brief.short_break_minutes
+        NoticeKind::Started => trf!(
+            "Foco iniciado: {} min.",
+            "Focus started: {} min.",
+            brief.focus_minutes
         ),
-        NoticeKind::LongBreakStarted => format!(
+        NoticeKind::FocusEnded => trf!(
+            "Bloco {} de {} concluído. Pausa de {} min.",
+            "Block {} of {} finished. {} min break.",
+            notice.cycle,
+            brief.cycles_total,
+            brief.short_break_minutes
+        ),
+        NoticeKind::LongBreakStarted => trf!(
             "Último bloco concluído. Pausa longa de {} min; depois registre o resultado.",
+            "Last block finished. {} min long break; then record the result.",
             brief.long_break_minutes
         ),
-        NoticeKind::BreakEnded => format!(
+        NoticeKind::BreakEnded => trf!(
             "Pausa acabou. Bloco {} de {}.",
-            notice.cycle, brief.cycles_total
+            "Break is over. Block {} of {}.",
+            notice.cycle,
+            brief.cycles_total
         ),
-        NoticeKind::Completed => "Sessão concluída. Registre o resultado e o próximo passo.".into(),
-        NoticeKind::NoRoomForNextCycle => {
-            "Não cabe outro bloco antes do limite; sessão encerrada. Registre o resultado.".into()
-        }
-        NoticeKind::DeadlineWarning => "Faltam 10 minutos para o horário-limite.".into(),
-        NoticeKind::Expired => {
-            "Horário-limite atingido; sessão encerrada. Registre o resultado e o próximo passo."
-                .into()
-        }
+        NoticeKind::Completed => tr(
+            "Sessão concluída. Registre o resultado e o próximo passo.",
+            "Session finished. Record the result and the next step.",
+        )
+        .into(),
+        NoticeKind::NoRoomForNextCycle => tr(
+            "Não cabe outro bloco antes do limite; sessão encerrada. Registre o resultado.",
+            "No other block fits before the limit; session ended. Record the result.",
+        )
+        .into(),
+        NoticeKind::DeadlineWarning => tr(
+            "Faltam 10 minutos para o horário-limite.",
+            "10 minutes left until the time limit.",
+        )
+        .into(),
+        NoticeKind::Expired => tr(
+            "Horário-limite atingido; sessão encerrada. Registre o resultado e o próximo passo.",
+            "Time limit reached; session ended. Record the result and the next step.",
+        )
+        .into(),
     }
 }
 
@@ -1131,7 +1189,7 @@ pub async fn deliver(
         execute_audited_tool(
             state,
             "notify.alert_user",
-            json!({ "title": "Foco", "message": notice_message(&notice, &brief), "delivery": "essential" }),
+            json!({ "title": tr("Foco", "Focus"), "message": notice_message(&notice, &brief), "delivery": "essential" }),
             None,
             None,
             false,

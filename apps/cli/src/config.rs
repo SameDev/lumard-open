@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::net::IpAddr;
 use std::path::PathBuf;
 
@@ -12,6 +13,8 @@ pub struct Stored {
     pub token: String,
     #[serde(default)]
     pub last_session: Option<String>,
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -61,9 +64,11 @@ pub fn resolve(stored: &Stored) -> Result<Settings, String> {
         .to_string();
     let token = pick("LUMARD_TOKEN", &stored.token).trim().to_string();
     if url.is_empty() || token.is_empty() {
-        return Err(
-            "Sem login. Rode `lumard login --url http://<ip-do-tailscale>:7342`.".to_string(),
-        );
+        return Err(tr(
+            "Sem login. Rode `lumard login --url http://<ip-do-tailscale>:7342`.",
+            "Not logged in. Run `lumard login --url http://<tailscale-ip>:7342`.",
+        )
+        .to_string());
     }
     Ok(Settings { url, token })
 }
@@ -150,7 +155,7 @@ pub fn lan_warning(url: &str) -> Option<&'static str> {
         IpAddr::V4(v4) => {
             let [a, b, ..] = v4.octets();
             let private = a == 10 || (a == 172 && (16..=31).contains(&b)) || (a == 192 && b == 168);
-            private.then_some("rede local sem criptografia: o token passa em texto puro; fora de casa use o IP do Tailscale")
+            private.then_some(tr("rede local sem criptografia: o token passa em texto puro; fora de casa use o IP do Tailscale", "local network without encryption: the token travels in plain text; away from home use the Tailscale IP"))
         }
         IpAddr::V6(_) => None,
     }
@@ -202,6 +207,7 @@ mod tests {
             url: "http://100.64.10.20:7342".into(),
             token: "t".into(),
             last_session: Some("s1".into()),
+            language: None,
         };
         save_to(&path, &stored).expect("saved");
         assert_eq!(

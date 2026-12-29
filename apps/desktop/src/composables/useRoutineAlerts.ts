@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { ref } from "vue";
 import type { RoutineAlert, RoutineAlertInput } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -14,7 +15,7 @@ export function useRoutineAlerts() {
   async function loadAlerts() {
     try {
       alerts.value = await request<RoutineAlert[]>("/v1/routine-alerts");
-    } catch (error) { fail(error, "Não foi possível carregar os avisos da rotina."); }
+    } catch (error) { fail(error, t("routineAlerts.loadFailed")); }
   }
 
   async function run(path: string, init: RequestInit): Promise<boolean> {
@@ -23,7 +24,7 @@ export function useRoutineAlerts() {
       await request<unknown>(path, init);
       await loadAlerts();
       return true;
-    } catch (error) { fail(error, "Não foi possível atualizar o aviso."); return false; }
+    } catch (error) { fail(error, t("routineAlerts.updateFailed")); return false; }
     finally { busy.value = false; }
   }
 

@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 const WIDTH = 640;
 const HEIGHT = 330;
 const PLOT = { left: 56, top: 36, right: 620, bottom: 274 };
@@ -100,7 +101,7 @@ export function renderMathChart(source: string): string | null {
     path.replaceAll('class="math-chart-series"', 'class="math-chart-series series-' + index + '"')
       .replaceAll('class="math-chart-point"', 'class="math-chart-point series-' + index + '"')
   ).join("")).join("");
-  const title = typeof chart.title === "string" ? chart.title : "Gráfico";
+  const title = typeof chart.title === "string" ? chart.title : t("markdown.chart");
   const xLabel = typeof chart.xLabel === "string" ? chart.xLabel : "x";
   const yLabel = typeof chart.yLabel === "string" ? chart.yLabel : "y";
   const legend = series.map((item, index) =>

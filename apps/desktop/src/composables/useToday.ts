@@ -1,3 +1,4 @@
+import { intlLocale, t } from "../i18n/index.js";
 import { ref } from "vue";
 import { todaySummarySchema, type MediaAction, type TodaySummary } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -7,7 +8,7 @@ const refreshMs = 60_000;
 
 export function clockLabel(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  return new Intl.DateTimeFormat(intlLocale.value, { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
 
 export function useToday() {
@@ -24,7 +25,7 @@ export function useToday() {
       summary.value = todaySummarySchema.parse(await request("/v1/today"));
       error.value = "";
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "Não consegui carregar o painel de hoje.";
+      error.value = failure instanceof Error ? failure.message : t("today.loadFailed");
     } finally {
       loading.value = false;
     }
@@ -39,7 +40,7 @@ export function useToday() {
     try {
       await request(`/v1/media/${action}`, { method: "POST", body: "{}" });
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "O Spotify não respondeu.";
+      error.value = failure instanceof Error ? failure.message : t("today.spotifyFailed");
     }
     await load();
   }
@@ -49,7 +50,7 @@ export function useToday() {
       await request(`/v1/notifications/${encodeURIComponent(id)}/feedback`, { method: "PUT", body: JSON.stringify({ verdict }) });
       await load();
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "Não consegui registrar sua avaliação do aviso.";
+      error.value = failure instanceof Error ? failure.message : t("today.rateFailed");
     }
   }
 

@@ -1,4 +1,5 @@
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
+use lumard_language::{tr, trf};
 
 use super::{InputHint, RunRecord, RunState, TerminalView};
 use crate::local::terminal::AgentSignal;
@@ -46,30 +47,42 @@ pub fn observe(
     if run.stopped_by_user {
         return reading(
             RunState::Interrupted,
-            "você encerrou o terminal desta sessão",
+            tr(
+                "você encerrou o terminal desta sessão",
+                "you closed the terminal of this session",
+            ),
         );
     }
     let Some(terminal) = terminal else {
         return reading(
             RunState::Unknown,
-            "o terminal não existe mais (o Lumard reiniciou ou ele foi fechado); não há evidência de como terminou",
+            tr("o terminal não existe mais (o Lumard reiniciou ou ele foi fechado); não há evidência de como terminou", "the terminal no longer exists (Lumard restarted or it was closed); there is no evidence of how it ended"),
         );
     };
     if !terminal.running {
         return match terminal.exit_code {
             Some(0) => reading(
                 RunState::Completed,
-                "o processo do agente encerrou com código 0",
+                tr(
+                    "o processo do agente encerrou com código 0",
+                    "the agent process exited with code 0",
+                ),
             ),
             Some(code) => StateReading {
                 state: RunState::Failed,
-                reason: format!("o processo do agente encerrou com código {code}"),
+                reason: trf!(
+                    "o processo do agente encerrou com código {code}",
+                    "the agent process exited with code {code}"
+                ),
                 hint: None,
                 excerpt: None,
             },
             None => reading(
                 RunState::Unknown,
-                "o processo encerrou sem informar o código de saída",
+                tr(
+                    "o processo encerrou sem informar o código de saída",
+                    "the process ended without reporting an exit code",
+                ),
             ),
         };
     }
@@ -82,20 +95,23 @@ pub fn observe(
     if at - started < ChronoDuration::seconds(STARTING_SECONDS)
         && terminal.total_bytes < STARTING_MAX_BYTES
     {
-        return reading(RunState::Starting, "o agente acabou de abrir");
+        return reading(
+            RunState::Starting,
+            tr("o agente acabou de abrir", "the agent just opened"),
+        );
     }
     if let Some((signal, reported)) = terminal.signal {
         if changed <= reported + ChronoDuration::seconds(SIGNAL_SLACK_SECONDS) {
             return match signal {
                 AgentSignal::Permission => StateReading {
                     state: RunState::WaitingForInput,
-                    reason: "o próprio agente avisou que precisa da sua permissão".to_string(),
+                    reason: tr("o próprio agente avisou que precisa da sua permissão", "the agent itself said it needs your permission").to_string(),
                     hint: Some(InputHint::Permission),
                     excerpt: None,
                 },
                 AgentSignal::TurnDone => StateReading {
                     state: RunState::WaitingForInput,
-                    reason: "o agente terminou o turno e espera a sua próxima instrução; isso não prova que a tarefa está certa".to_string(),
+                    reason: tr("o agente terminou o turno e espera a sua próxima instrução; isso não prova que a tarefa está certa", "the agent finished its turn and is waiting for your next instruction; that does not prove the task is right").to_string(),
                     hint: Some(InputHint::TurnDone),
                     excerpt: None,
                 },
@@ -106,8 +122,11 @@ pub fn observe(
     if terminal.prompt && quiet >= PROMPT_QUIET_SECONDS {
         return StateReading {
             state: RunState::WaitingForInput,
-            reason: "a tela do agente mostra um pedido de permissão ou uma escolha esperando você"
-                .to_string(),
+            reason: tr(
+                "a tela do agente mostra um pedido de permissão ou uma escolha esperando você",
+                "the agent's screen shows a permission request or a choice waiting for you",
+            )
+            .to_string(),
             hint: Some(InputHint::Permission),
             excerpt: None,
         };
@@ -115,8 +134,7 @@ pub fn observe(
     if quiet >= STALLED_SECONDS {
         return StateReading {
             state: RunState::WaitingForInput,
-            reason: format!(
-                "sem saída nova há {} min e sem pedido visível na tela; pode ter travado ou terminado, mas isso não prova conclusão",
+            reason: trf!("sem saída nova há {} min e sem pedido visível na tela; pode ter travado ou terminado, mas isso não prova conclusão", "no new output for {} min and no visible request on the screen; it may have hung or finished, but that does not prove completion",
                 quiet / 60
             ),
             hint: Some(InputHint::Stalled),
@@ -126,12 +144,17 @@ pub fn observe(
     if quiet >= QUIET_SECONDS {
         return StateReading {
             state: RunState::WaitingForInput,
-            reason: format!(
-                "sem saída nova há {quiet} s; pode estar esperando você ou ter terminado, mas isso não prova conclusão"
+            reason: trf!("sem saída nova há {quiet} s; pode estar esperando você ou ter terminado, mas isso não prova conclusão", "no new output for {quiet} s; it may be waiting for you or have finished, but that does not prove completion"
             ),
             hint: None,
             excerpt: None,
         };
     }
-    reading(RunState::Running, "o agente está produzindo saída")
+    reading(
+        RunState::Running,
+        tr(
+            "o agente está produzindo saída",
+            "the agent is producing output",
+        ),
+    )
 }

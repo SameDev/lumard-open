@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::HashSet;
 use std::time::{Duration, SystemTime};
 
@@ -32,8 +33,8 @@ pub(crate) fn agent_label(agent: &str) -> &str {
 
 fn minutes(since: SystemTime, now: SystemTime) -> String {
     match now.duration_since(since).unwrap_or_default().as_secs() / 60 {
-        0 | 1 => "1 minuto".to_string(),
-        count => format!("{count} minutos"),
+        0 | 1 => tr("1 minuto", "1 minute").to_string(),
+        count => trf!("{count} minutos", "{count} minutes"),
     }
 }
 
@@ -42,19 +43,25 @@ fn compose(sessions: &[&WaitingSession], now: SystemTime) -> Option<(String, Str
     match sessions {
         [] => None,
         [one] => Some((
-            format!("{} precisa de você", one.project),
-            format!(
+            trf!("{} precisa de você", "{} needs you", one.project),
+            trf!(
                 "{} espera sua resposta há {}.",
+                "{} has been waiting for your answer for {}.",
                 agent_label(one.agent),
                 minutes(one.since, now)
             ),
         )),
         many => Some((
-            format!("{} agentes precisam de você", many.len()),
+            trf!(
+                "{} agentes precisam de você",
+                "{} agents need you",
+                many.len()
+            ),
             many.iter()
                 .map(|session| {
-                    format!(
+                    trf!(
                         "{} em {}, há {}.",
+                        "{} in {}, for {}.",
                         agent_label(session.agent),
                         session.project,
                         minutes(session.since, now)

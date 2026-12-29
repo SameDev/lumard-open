@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use futures_util::future::join_all;
@@ -142,22 +143,25 @@ impl<'a> ToolExecutor<'a> {
         messages: &mut Vec<LlmMessage>,
     ) -> Result<(), String> {
         if self.calls_used >= self.max_calls {
-            messages.push(tool_message(call, json!({ "ok": false, "code": "TOOL_LIMIT_REACHED", "message": "Limite de ferramentas nesta resposta atingido." }).to_string()));
+            messages.push(tool_message(call, json!({ "ok": false, "code": "TOOL_LIMIT_REACHED", "message": tr("Limite de ferramentas nesta resposta atingido.", "Tool limit for this reply reached.") }).to_string()));
             return Ok(());
         }
         self.calls_used += 1;
         let Some(tool) = self.state.tools.get(&call.name) else {
-            self.plan_trace
-                .push(format!("{}: ferramenta indisponível", call.name));
+            self.plan_trace.push(trf!(
+                "{}: ferramenta indisponível",
+                "{}: tool unavailable",
+                call.name
+            ));
             messages.push(tool_message(
                 call,
-                json!({ "ok": false, "code": "TOOL_NOT_ALLOWED", "message": "Ferramenta indisponível; nenhuma ação foi executada." })
+                json!({ "ok": false, "code": "TOOL_NOT_ALLOWED", "message": tr("Ferramenta indisponível; nenhuma ação foi executada.", "Tool unavailable; no action was run.") })
                     .to_string(),
             ));
             return Ok(());
         };
         if self.private && call.name == "media.generate" {
-            messages.push(tool_message(call, json!({"ok":false,"code":"PRIVATE_MODE", "message":"Geração de mídia hospedada indisponível no modo Privado."}).to_string()));
+            messages.push(tool_message(call, json!({"ok":false,"code":"PRIVATE_MODE", "message":tr("Geração de mídia hospedada indisponível no modo Privado.", "Hosted media generation is not available in Private mode.")}).to_string()));
             return Ok(());
         }
         if tool.risk() != RiskLevel::Read && !tool.requires_local_control() {
@@ -199,11 +203,10 @@ impl<'a> ToolExecutor<'a> {
     ) -> Result<(), String> {
         let (mut arguments, description) = if memory::is_memory_tool(&call.name) {
             let proposal = {
-                let conn = self
-                    .state
-                    .db
-                    .lock()
-                    .map_err(|_| "Banco indisponível.".to_string())?;
+                let conn =
+                    self.state.db.lock().map_err(|_| {
+                        tr("Banco indisponível.", "Database unavailable.").to_string()
+                    })?;
                 memory::prepare_proposal(
                     &conn,
                     &call.name,
@@ -222,8 +225,12 @@ impl<'a> ToolExecutor<'a> {
                     prepared
                 }
                 Err(refusal) => {
-                    self.plan_trace
-                        .push(format!("{}: recusada ({})", call.name, refusal.code));
+                    self.plan_trace.push(trf!(
+                        "{}: recusada ({})",
+                        "{}: refused ({})",
+                        call.name,
+                        refusal.code
+                    ));
                     messages.push(tool_message(call, refusal.to_json().to_string()));
                     return Ok(());
                 }
@@ -245,10 +252,13 @@ impl<'a> ToolExecutor<'a> {
             Some(self.session_id.to_string()),
         )
         .map_err(|error| error.message)?;
-        self.plan_trace
-            .push(format!("{}: aguardando confirmação do usuário", call.name));
+        self.plan_trace.push(trf!(
+            "{}: aguardando confirmação do usuário",
+            "{}: waiting for the user's confirmation",
+            call.name
+        ));
         self.pending_confirmation_tools.push(call.name.clone());
-        messages.push(tool_message(call, json!({ "ok": false, "code": "CONFIRMATION_REQUIRED", "message": "A ação foi preparada e aguarda confirmação do usuário.", "confirmation": confirmation }).to_string()));
+        messages.push(tool_message(call, json!({ "ok": false, "code": "CONFIRMATION_REQUIRED", "message": tr("A ação foi preparada e aguarda confirmação do usuário.", "The action was prepared and is waiting for the user's confirmation."), "confirmation": confirmation }).to_string()));
         Ok(())
     }
 }

@@ -1,6 +1,7 @@
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::Json;
+use lumard_language::tr;
 use serde_json::{json, Value};
 
 use super::error::ApiError;
@@ -40,7 +41,7 @@ async fn read_tool(state: &SharedState, name: &str, input: Value) -> Result<Json
         None => Err(ApiError::new(
             StatusCode::NOT_FOUND,
             "TOOL_NOT_FOUND",
-            "Ferramenta indisponível.",
+            tr("Ferramenta indisponível.", "Tool unavailable."),
         )),
     }
 }

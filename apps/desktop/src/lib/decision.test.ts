@@ -28,6 +28,14 @@ describe("readDecision", () => {
     });
   });
 
+  it("reads the description the Core writes in English", () => {
+    expect(readDecision('⚠️ Requested after reading external content. Confirm git.push: {"branch":"main"}', "git.push")).toEqual({
+      title: readDecision('Confirmar git.push: {"branch":"main"}', "git.push").title,
+      warning: "Requested after reading external content.",
+      fields: [{ name: "branch", value: "main" }]
+    });
+  });
+
   it("keeps long or multi-line values out of the headline", () => {
     const title = "a".repeat(61);
     expect(readDecision(`Confirmar task.create: ${JSON.stringify({ title })}`, "task.create")).toEqual({ title: "Criar uma tarefa?", warning: "", fields: [{ name: "Título", value: title }] });

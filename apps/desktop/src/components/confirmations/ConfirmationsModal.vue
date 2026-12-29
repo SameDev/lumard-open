@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { readDecision } from "../../lib/decision.js";
 import { nextTick, onUnmounted, reactive, ref, watch } from "vue";
 import type { Confirmation } from "@lumard/contracts";
@@ -29,8 +30,8 @@ function confirmItem(item: Confirmation) {
 
 function remaining(item: Confirmation): string {
   const seconds = Math.max(0, Math.floor((new Date(item.expiresAt).getTime() - now.value) / 1000));
-  if (seconds <= 0) return "expirou";
-  return seconds >= 60 ? `expira em ${Math.ceil(seconds / 60)} min` : `expira em ${seconds}s`;
+  if (seconds <= 0) return t("confirmations.expired");
+  return seconds >= 60 ? t("confirmations.expiresMinutes", { minutes: Math.ceil(seconds / 60) }) : t("confirmations.expiresSeconds", { seconds });
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -51,15 +52,15 @@ onUnmounted(() => window.clearInterval(ticker));
 
 <template>
   <div v-if="open" class="confirm-backdrop" @click.self="emit('close')">
-    <div ref="panel" class="confirm-modal" role="dialog" aria-modal="true" aria-label="Confirmações" tabindex="-1" @keydown="onKeydown">
+    <div ref="panel" class="confirm-modal" role="dialog" aria-modal="true" :aria-label="t('confirmations.title')" tabindex="-1" @keydown="onKeydown">
       <header>
         <Ele :mood="pendingConfirmations.length ? 'alert' : 'happy'" :size="34" />
         <div>
-          <h2>Confirmações</h2>
-          <p>Estas ações ainda não foram executadas. Confira os detalhes antes de confirmar.</p>
+          <h2>{{ t("confirmations.title") }}</h2>
+          <p>{{ t("confirmations.intro") }}</p>
         </div>
         <span v-if="pendingConfirmations.length" class="confirm-count">{{ pendingConfirmations.length }}</span>
-        <button type="button" class="confirm-close" aria-label="Fechar" title="Fechar (Esc)" @click="emit('close')"><i class="icon-[lucide--x]" /></button>
+        <button type="button" class="confirm-close" :aria-label="t('common.close')" :title="t('common.closeEsc')" @click="emit('close')"><i class="icon-[lucide--x]" /></button>
       </header>
 
       <p v-if="pageError" class="confirm-error" role="alert">{{ pageError }}</p>
@@ -67,7 +68,7 @@ onUnmounted(() => window.clearInterval(ticker));
       <ul v-if="pendingConfirmations.length" class="confirm-list">
         <li v-for="item in pendingConfirmations" :key="item.id" class="confirm-item" :class="item.risk">
           <div class="confirm-meta">
-            <span :class="['risk-tag', item.risk]">{{ item.risk === "write" ? "Escrita" : "Ação sensível" }}</span>
+            <span :class="['risk-tag', item.risk]">{{ item.risk === "write" ? t("capabilities.write") : t("capabilities.dangerous") }}</span>
             <code>{{ item.toolName }}</code>
             <time class="confirm-expiry">{{ remaining(item) }}</time>
           </div>
@@ -76,21 +77,21 @@ onUnmounted(() => window.clearInterval(ticker));
           <dl v-if="readDecision(item.description, item.toolName).fields.length"><div v-for="field in readDecision(item.description, item.toolName).fields" :key="field.name"><dt>{{ field.name }}</dt><dd>{{ field.value }}</dd></div></dl>
 
           <label v-if="item.risk === 'dangerous'" class="confirm-type">
-            <span>Para confirmar, digite <code>{{ item.toolName }}</code></span>
+            <span>{{ t("confirmations.typeToConfirm") }} <code>{{ item.toolName }}</code></span>
             <input v-model="typedConfirmText[item.id]" :placeholder="item.toolName" autocomplete="off" spellcheck="false" @keydown.enter.prevent="confirmItem(item)" />
           </label>
 
           <div class="confirm-actions">
-            <button type="button" class="action-secondary" @click="emit('reject', item.id)">Recusar</button>
-            <button type="button" class="action-primary" :disabled="!canConfirm(item)" @click="confirmItem(item)">Aprovar</button>
+            <button type="button" class="action-secondary" @click="emit('reject', item.id)">{{ t("common.reject") }}</button>
+            <button type="button" class="action-primary" :disabled="!canConfirm(item)" @click="confirmItem(item)">{{ t("common.approve") }}</button>
           </div>
         </li>
       </ul>
 
       <div v-else class="confirm-empty">
         <Ele mood="happy" :size="56" />
-        <strong>Nada pendente</strong>
-        <span>As ações de escrita aparecem aqui antes de alterar qualquer coisa.</span>
+        <strong>{{ t("confirmations.empty") }}</strong>
+        <span>{{ t("confirmations.emptyHint") }}</span>
       </div>
     </div>
   </div>

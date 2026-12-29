@@ -2,6 +2,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{header, StatusCode};
 use axum::response::{Html, IntoResponse};
 use axum::Json;
+use lumard_language::tr;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -55,7 +56,10 @@ pub async fn review_sample(
         _ => {
             return Err(ApiError::bad_request(
                 "INVALID_REVIEW_ACTION",
-                "A ação deve ser approve ou reject.",
+                tr(
+                    "A ação deve ser approve ou reject.",
+                    "The action must be approve or reject.",
+                ),
             ))
         }
     };
@@ -74,23 +78,35 @@ pub async fn review_sample(
         Ok(()) => Ok(StatusCode::NO_CONTENT),
         Err(ReviewError::NotFound) => Err(ApiError::not_found(
             "INTENT_SAMPLE_NOT_FOUND",
-            "Amostra não encontrada.",
+            tr("Amostra não encontrada.", "Sample not found."),
         )),
         Err(ReviewError::InvalidLabel) => Err(ApiError::bad_request(
             "INVALID_INTENT_LABEL",
-            "O rótulo deve ter letras minúsculas, números e _ (até 40 caracteres).",
+            tr(
+                "O rótulo deve ter letras minúsculas, números e _ (até 40 caracteres).",
+                "The label must have lowercase letters, numbers and _ (up to 40 characters).",
+            ),
         )),
         Err(ReviewError::InvalidTier) => Err(ApiError::bad_request(
             "INVALID_TIER",
-            "O tier deve ser direct, fast ou reasoning.",
+            tr(
+                "O tier deve ser direct, fast ou reasoning.",
+                "The tier must be direct, fast or reasoning.",
+            ),
         )),
         Err(ReviewError::InvalidSensitivity) => Err(ApiError::bad_request(
             "INVALID_SENSITIVITY",
-            "A sensibilidade deve ser public ou sensitive.",
+            tr(
+                "A sensibilidade deve ser public ou sensitive.",
+                "The sensitivity must be public or sensitive.",
+            ),
         )),
         Err(ReviewError::NoLabel) => Err(ApiError::bad_request(
             "INTENT_LABEL_REQUIRED",
-            "Esta amostra não tem rótulo previsto; escolha um.",
+            tr(
+                "Esta amostra não tem rótulo previsto; escolha um.",
+                "This sample has no predicted label; pick one.",
+            ),
         )),
     }
 }

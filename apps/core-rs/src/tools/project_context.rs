@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::{tr, trf};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -169,7 +170,7 @@ impl LumardTool for ProjectGetContextTool {
         "project.get_context"
     }
     fn description(&self) -> &'static str {
-        "Lê o projeto cadastrado e suas instruções principais, incluindo os repositórios do projeto (AGENTS.md/CLAUDE.md de cada um) quando houver vários. Use o projectId exato fornecido pelo contexto da conversa ou por project.list."
+        tr("Lê o projeto cadastrado e suas instruções principais, incluindo os repositórios do projeto (AGENTS.md/CLAUDE.md de cada um) quando houver vários. Use o projectId exato fornecido pelo contexto da conversa ou por project.list.", "Reads the registered project and its main instructions, including the project's repositories (AGENTS.md/CLAUDE.md of each) when there are several. Use the exact projectId given by the conversation context or by project.list.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -187,7 +188,7 @@ impl LumardTool for ProjectGetContextTool {
             "properties": {
                 "projectId": {
                     "type": "string",
-                    "description": "ID exato do projeto cadastrado, disponível no contexto atual da conversa ou em project.list"
+                    "description": tr("ID exato do projeto cadastrado, disponível no contexto atual da conversa ou em project.list", "Exact ID of the registered project, available in the current conversation context or in project.list")
                 }
             },
             "required": ["projectId"],
@@ -199,23 +200,29 @@ impl LumardTool for ProjectGetContextTool {
         let Ok(input) = serde_json::from_value::<Input>(input) else {
             return ToolOutcome::err(
                 "INVALID_TOOL_INPUT",
-                "projectId é obrigatório.",
-                "Entrada inválida.",
+                tr("projectId é obrigatório.", "projectId is required."),
+                tr("Entrada inválida.", "Invalid input."),
             );
         };
         let Some(project) = get_project(&self.services, &input.project_id) else {
             return ToolOutcome::err(
                 "PROJECT_NOT_FOUND",
-                "Projeto não encontrado.",
-                "Projeto não encontrado.",
+                tr("Projeto não encontrado.", "Project not found."),
+                tr("Projeto não encontrado.", "Project not found."),
             );
         };
 
         let Ok(project_path) = validate_project_path(&project.path) else {
             return ToolOutcome::err(
                 "PROJECT_PATH_NOT_ALLOWED",
-                "O caminho cadastrado do projeto não pode ser acessado com segurança.",
-                "Falha ao acessar o projeto.",
+                tr(
+                    "O caminho cadastrado do projeto não pode ser acessado com segurança.",
+                    "The registered project path cannot be accessed safely.",
+                ),
+                tr(
+                    "Falha ao acessar o projeto.",
+                    "Failed to access the project.",
+                ),
             );
         };
         let project_path_buf = std::path::PathBuf::from(&project_path);
@@ -244,8 +251,9 @@ impl LumardTool for ProjectGetContextTool {
         }
         let context_files = read_context_files(&self.services, &project.id, &mut budget).await;
 
-        let summary = format!(
+        let summary = trf!(
             "Contexto carregado: {} · {} repo(s), {} instrução(ões), {} arquivo(s)",
+            "Context loaded: {} · {} repo(s), {} instruction(s), {} file(s)",
             project.name,
             repos.len(),
             instructions.len()

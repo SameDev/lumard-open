@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, onMounted, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -14,7 +15,7 @@ const localControl = ref(false);
 const { mission, usage, now, loaded, error, refresh } = useMission(() => localControl.value);
 
 const items = computed(() => [...mission.value.needsYou, ...mission.value.working, ...mission.value.done, ...mission.value.open]);
-const headline = computed(() => (error.value ? "Lumard sem resposta" : loaded.value ? pillHeadline(mission.value) : "Lendo a máquina…"));
+const headline = computed(() => (error.value ? t("agents.pillOffline") : loaded.value ? pillHeadline(mission.value) : t("agents.readingMachineEllipsis")));
 const urgent = computed(() => mission.value.needsYou.length > 0 || clashing(mission.value).length > 0);
 const expanded = ref(false);
 const note = ref("");
@@ -84,7 +85,7 @@ async function choose(item: MissionItem) {
     await request(`/v1/agent-sessions/${item.source.session.pid}/focus`, { method: "POST" });
     expanded.value = false;
   } catch (cause) {
-    note.value = cause instanceof Error ? cause.message : "Não foi possível trazer a janela.";
+    note.value = cause instanceof Error ? cause.message : t("agents.focusWindowFailed");
   }
 }
 
@@ -108,7 +109,7 @@ onMounted(async () => {
 
 <template>
   <main class="pill" :class="{ expanded, urgent }" @pointerenter="keepOpen" @pointerleave="collapseSoon">
-    <button type="button" class="pill-head" :aria-expanded="expanded" title="Clique para ver os agentes. Arraste para mover." @pointerdown="pointerDown" @pointermove="pointerMove" @click="toggle">
+    <button type="button" class="pill-head" :aria-expanded="expanded" :title="t('agents.pillHint')" @pointerdown="pointerDown" @pointermove="pointerMove" @click="toggle">
       <span v-if="items.length && !expanded" class="marks" aria-hidden="true"><AgentMark v-for="item in items.slice(0, pillMarks)" :key="item.key" :agent="item.agent" :group="item.group" /></span>
       <span class="headline" aria-live="polite">{{ headline }}</span>
       <span v-if="tightest && !expanded" class="limits"><AgentMark :agent="tightest.agent" group="open" class="limits-mark" /><span v-for="window in tightest.windows" :key="window.label" :class="{ high: window.usedPercent >= usageWarning }">{{ window.label }} {{ Math.round(window.usedPercent) }}%</span></span>
@@ -129,8 +130,8 @@ onMounted(async () => {
       <footer>
         <p v-if="note" role="alert">{{ note }}</p>
         <template v-else>
-          <button type="button" @click="openPage">Ver todos no Lumard</button>
-          <button type="button" @click="hide">Esconder</button>
+          <button type="button" @click="openPage">{{ t("agents.seeAllInLumard") }}</button>
+          <button type="button" @click="hide">{{ t("agents.hide") }}</button>
         </template>
       </footer>
     </template>

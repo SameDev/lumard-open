@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { intlLocale, t } from "../../i18n/index.js";
 import { ref } from "vue";
 import { agentRunsResponseSchema, type AgentRun } from "@lumard/contracts";
 import { request } from "../../lib/api.js";
@@ -20,33 +21,33 @@ async function load() {
     orphans.value = await request<Orphans>("/v1/agent-runs/orphans");
     error.value = "";
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Não foi possível carregar o histórico.";
+    error.value = cause instanceof Error ? cause.message : t("agentHistory.historyLoadFailed");
   }
 }
 
 async function clean(kind: "worktree" | "session", target: string, label: string) {
   const confirmed = await confirmDialog({
-    title: "Limpar sobra de agente?",
-    message: kind === "worktree" ? `${label} será removido. Se houver mudanças, o diff fica salvo como patch em uma pasta de backup.` : `A sessão tmux ${label} será encerrada.`,
-    confirmLabel: "Limpar",
+    title: t("runs.cleanTitle"),
+    message: kind === "worktree" ? t("runs.cleanWorktree", { label }) : t("runs.cleanSession", { label }),
+    confirmLabel: t("runs.clean"),
     danger: true
   });
   if (!confirmed) return;
   try {
     await request<unknown>("/v1/agent-runs/orphans/clean", { method: "POST", body: JSON.stringify({ kind, target }) });
-    note.value = "Limpo.";
+    note.value = t("runs.cleaned");
     await load();
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Não foi possível limpar.";
+    error.value = cause instanceof Error ? cause.message : t("runs.cleanFailed");
   }
 }
 
-const when = (value: string) => new Date(value).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const when = (value: string) => new Date(value).toLocaleString(intlLocale.value, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 </script>
 
 <template>
   <details class="history" @toggle="($event.target as HTMLDetailsElement).open && load()">
-    <summary><i class="icon-[lucide--history]" /> Histórico e limpeza dos agentes <i class="summary-chevron icon-[lucide--chevron-right]" /></summary>
+    <summary><i class="icon-[lucide--history]" /> {{ t("runs.historyTitle") }} <i class="summary-chevron icon-[lucide--chevron-right]" /></summary>
     <div class="body">
       <ul v-if="runs.length" class="runs">
         <li v-for="run in runs" :key="run.fullId">
@@ -54,22 +55,22 @@ const when = (value: string) => new Date(value).toLocaleString("pt-BR", { day: "
             <span class="when">{{ when(run.startedAt) }}</span>
             <span class="agent">{{ run.agent }}</span>
             <span class="task">{{ run.task }}</span>
-            <small class="state">{{ runStateText[run.state] }}{{ run.review ? ` · ${run.review.decision === 'accepted' ? 'aceito' : 'descartado'}` : '' }}</small>
+            <small class="state">{{ t(runStateText[run.state]) }}{{ run.review ? ` · ${run.review.decision === 'accepted' ? t("runs.accepted") : t("runs.discarded")}` : '' }}</small>
           </button>
         </li>
       </ul>
-      <p v-else class="empty">Nenhuma delegação registrada.</p>
+      <p v-else class="empty">{{ t("runs.noDelegations") }}</p>
 
       <section v-if="orphans.worktrees.length || orphans.sessions.length" class="orphans">
-        <h4>Sobras sem sessão</h4>
+        <h4>{{ t("runs.orphans") }}</h4>
         <ul>
           <li v-for="item in orphans.worktrees" :key="item.path">
-            <code>{{ item.path }}</code> <small>{{ item.branch ?? 'sem branch Lumard' }} · {{ formatBytes(item.sizeBytes) }}</small>
-            <button class="panel-action" type="button" @click="clean('worktree', item.path, item.path)">Limpar</button>
+            <code>{{ item.path }}</code> <small>{{ item.branch ?? t("runs.noLumardBranch") }} · {{ formatBytes(item.sizeBytes) }}</small>
+            <button class="panel-action" type="button" @click="clean('worktree', item.path, item.path)">{{ t("runs.clean") }}</button>
           </li>
           <li v-for="name in orphans.sessions" :key="name">
-            <code>{{ name }}</code> <small>sessão tmux</small>
-            <button class="panel-action" type="button" @click="clean('session', name, name)">Encerrar</button>
+            <code>{{ name }}</code> <small>{{ t("runs.tmuxSession") }}</small>
+            <button class="panel-action" type="button" @click="clean('session', name, name)">{{ t("runs.endSession") }}</button>
           </li>
         </ul>
       </section>

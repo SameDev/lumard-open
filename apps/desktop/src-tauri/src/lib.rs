@@ -1,4 +1,6 @@
+use lumard_language::tr;
 #[cfg(target_os = "linux")]
+use lumard_language::trf;
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, path::PathBuf};
 #[cfg(target_os = "linux")]
@@ -17,7 +19,7 @@ const KWIN_STICKY_SCRIPT: &str = include_str!("../kwin-sticky.js");
 
 #[cfg(target_os = "linux")]
 fn run_qdbus(args: &[&str]) -> Result<std::process::Output, String> {
-    let mut last_error = String::from("qdbus6 não encontrado");
+    let mut last_error = String::from(tr("qdbus6 não encontrado", "qdbus6 not found"));
     for binary in ["qdbus6", "qdbus"] {
         match Command::new(binary).args(args).output() {
             Ok(output) if output.status.success() => return Ok(output),
@@ -47,14 +49,20 @@ fn enable_kde_workspace_pinning(app: &tauri::AppHandle) -> Result<(), String> {
         .app_data_dir()
         .map_err(|error| error.to_string())?
         .join("kwin-sticky.js");
-    let parent = script_path
-        .parent()
-        .ok_or_else(|| String::from("Diretório do script KWin inválido"))?;
+    let parent = script_path.parent().ok_or_else(|| {
+        String::from(tr(
+            "Diretório do script KWin inválido",
+            "Invalid KWin script directory",
+        ))
+    })?;
     fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     fs::write(&script_path, KWIN_STICKY_SCRIPT).map_err(|error| error.to_string())?;
-    let script_path = script_path
-        .to_str()
-        .ok_or_else(|| String::from("Caminho do script KWin inválido"))?;
+    let script_path = script_path.to_str().ok_or_else(|| {
+        String::from(tr(
+            "Caminho do script KWin inválido",
+            "Invalid KWin script path",
+        ))
+    })?;
 
     let _ = run_qdbus(&[
         "org.kde.KWin",
@@ -73,7 +81,12 @@ fn enable_kde_workspace_pinning(app: &tauri::AppHandle) -> Result<(), String> {
     let script_instance = String::from_utf8_lossy(&loaded.stdout)
         .trim()
         .parse::<u32>()
-        .map_err(|error| format!("KWin retornou um ID de script inválido: {error}"))?;
+        .map_err(|error| {
+            trf!(
+                "KWin retornou um ID de script inválido: {error}",
+                "KWin returned an invalid script ID: {error}"
+            )
+        })?;
     let object_path = format!("/Scripting/Script{script_instance}");
     run_qdbus(&["org.kde.KWin", &object_path, "org.kde.kwin.Script.run"])?;
     Ok(())
@@ -120,18 +133,22 @@ fn toggle_openwhispr_dictation() -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
         if !is_kde_session() {
-            return Err(String::from("O acionamento integrado do OpenWhispr está disponível nesta versão para KDE Plasma."));
+            return Err(String::from(tr("O acionamento integrado do OpenWhispr está disponível nesta versão para KDE Plasma.", "The built-in OpenWhispr trigger is available in this version for KDE Plasma.")));
         }
         let shortcuts = openwhispr_dictation_shortcut_names().map_err(|_| {
-            String::from("Não encontrei o OpenWhispr ativo no serviço de atalhos do KDE.")
+            String::from(tr(
+                "Não encontrei o OpenWhispr ativo no serviço de atalhos do KDE.",
+                "I did not find OpenWhispr active in the KDE shortcut service.",
+            ))
         })?;
         let has_dictation = String::from_utf8_lossy(&shortcuts.stdout)
             .lines()
             .any(|name| name.trim() == "dictation");
         if !has_dictation {
-            return Err(String::from(
+            return Err(String::from(tr(
                 "O atalho de ditado do OpenWhispr não está registrado no KDE.",
-            ));
+                "The OpenWhispr dictation shortcut is not registered in KDE.",
+            )));
         }
         run_qdbus(&[
             "org.kde.kglobalaccel",
@@ -139,13 +156,19 @@ fn toggle_openwhispr_dictation() -> Result<(), String> {
             "org.kde.kglobalaccel.Component.invokeShortcut",
             "dictation",
         ])
-        .map_err(|error| format!("Não consegui acionar o OpenWhispr: {error}"))?;
+        .map_err(|error| {
+            trf!(
+                "Não consegui acionar o OpenWhispr: {error}",
+                "Could not trigger OpenWhispr: {error}"
+            )
+        })?;
         Ok(())
     }
     #[cfg(not(target_os = "linux"))]
-    Err(String::from(
+    Err(String::from(tr(
         "O acionamento integrado do OpenWhispr ainda não está disponível nesta plataforma.",
-    ))
+        "The built-in OpenWhispr trigger is not available on this platform yet.",
+    )))
 }
 
 /// Opens Spectacle's interactive region picker. The image stays in a private
@@ -166,7 +189,12 @@ async fn capture_screen_region() -> Result<Vec<u8>, String> {
             fs::DirBuilder::new()
                 .mode(0o700)
                 .create(&dir)
-                .map_err(|error| format!("Não consegui preparar a captura: {error}"))?;
+                .map_err(|error| {
+                    trf!(
+                        "Não consegui preparar a captura: {error}",
+                        "Could not prepare the capture: {error}"
+                    )
+                })?;
             let path = dir.join("capture.png");
             let result = (|| {
                 let status = Command::new("spectacle")
@@ -174,19 +202,31 @@ async fn capture_screen_region() -> Result<Vec<u8>, String> {
                     .arg(&path)
                     .status()
                     .map_err(|_| {
-                        String::from("Spectacle não está disponível para capturar a tela.")
+                        String::from(tr(
+                            "Spectacle não está disponível para capturar a tela.",
+                            "Spectacle is not available to capture the screen.",
+                        ))
                     })?;
                 if !status.success() {
-                    return Err(String::from("Captura cancelada ou indisponível."));
+                    return Err(String::from(tr(
+                        "Captura cancelada ou indisponível.",
+                        "Capture cancelled or unavailable.",
+                    )));
                 }
-                let data = fs::read(&path).map_err(|_| String::from("A captura não foi salva."))?;
+                let data = fs::read(&path).map_err(|_| {
+                    String::from(tr("A captura não foi salva.", "The capture was not saved."))
+                })?;
                 if !data.starts_with(b"\x89PNG\r\n\x1a\n") {
-                    return Err(String::from("A captura retornou um formato inesperado."));
+                    return Err(String::from(tr(
+                        "A captura retornou um formato inesperado.",
+                        "The capture returned an unexpected format.",
+                    )));
                 }
                 if data.len() > 8_000_000 {
-                    return Err(String::from(
+                    return Err(String::from(tr(
                         "A captura excedeu 8 MB. Selecione uma região menor.",
-                    ));
+                        "The capture is over 8 MB. Pick a smaller region.",
+                    )));
                 }
                 Ok(data)
             })();
@@ -195,12 +235,18 @@ async fn capture_screen_region() -> Result<Vec<u8>, String> {
             result
         })
         .await
-        .map_err(|error| format!("Falha ao capturar a tela: {error}"))?
+        .map_err(|error| {
+            trf!(
+                "Falha ao capturar a tela: {error}",
+                "Failed to capture the screen: {error}"
+            )
+        })?
     }
     #[cfg(not(target_os = "linux"))]
-    Err(String::from(
+    Err(String::from(tr(
         "A captura integrada está disponível nesta versão para KDE Plasma.",
-    ))
+        "The built-in capture is available in this version for KDE Plasma.",
+    )))
 }
 
 #[tauri::command]
@@ -208,17 +254,19 @@ fn read_local_auth_token() -> Result<String, String> {
     let configured =
         env::var("LUMARD_DATA_DIR").unwrap_or_else(|_| String::from("~/.local/share/lumard"));
     let data_dir = if let Some(relative) = configured.strip_prefix("~/") {
-        let home = env::var_os("HOME").ok_or_else(|| String::from("HOME não está disponível."))?;
+        let home = env::var_os("HOME").ok_or_else(|| {
+            String::from(tr("HOME não está disponível.", "HOME is not available."))
+        })?;
         PathBuf::from(home).join(relative)
     } else {
         PathBuf::from(configured)
     };
     let token_path = data_dir.join("auth.token");
     let token = std::fs::read_to_string(&token_path)
-        .map_err(|_| String::from("Token local não encontrado."))?;
+        .map_err(|_| String::from(tr("Token local não encontrado.", "Local token not found.")))?;
     let token = token.trim().to_owned();
     if token.is_empty() {
-        return Err(String::from("Token local vazio."));
+        return Err(String::from(tr("Token local vazio.", "Empty local token.")));
     }
     Ok(token)
 }
@@ -353,7 +401,7 @@ fn app_url(path: &str) -> WebviewUrl {
         WebviewUrl::External(
             format!("http://127.0.0.1:5173/{path}")
                 .parse::<tauri::Url>()
-                .expect("URL local do desktop inválida"),
+                .expect("the dev server URL is valid"),
         )
     }
     #[cfg(not(debug_assertions))]
@@ -409,7 +457,10 @@ fn pill_visible(app: AppHandle) -> bool {
 /// the focus: it appears while the user is typing somewhere else.
 #[tauri::command]
 fn set_pill_visible(app: AppHandle, visible: bool) -> Result<(), String> {
-    let marker = pill_hidden_marker(&app).ok_or("Pasta de dados do app indisponível.")?;
+    let marker = pill_hidden_marker(&app).ok_or(tr(
+        "Pasta de dados do app indisponível.",
+        "App data folder unavailable.",
+    ))?;
     if visible {
         match std::fs::remove_file(&marker) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
@@ -477,6 +528,27 @@ fn open_agents(app: AppHandle) {
     let _ = app.emit_to("main", "open-agents", ());
 }
 
+struct TrayItems {
+    open_main: MenuItem<tauri::Wry>,
+    open_widget: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+#[tauri::command]
+fn set_language(items: tauri::State<'_, TrayItems>, language: String) -> Result<(), String> {
+    lumard_language::set_code(&language);
+    items
+        .open_main
+        .set_text(tr("Abrir Lumard", "Open Lumard"))
+        .and_then(|()| {
+            items
+                .open_widget
+                .set_text(tr("Abrir mini chat", "Open mini chat"))
+        })
+        .and_then(|()| items.quit.set_text(tr("Sair", "Quit")))
+        .map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 fn main_closed(app: AppHandle) {
     hide_window(&app, "main");
@@ -485,11 +557,18 @@ fn main_closed(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    lumard_language::set_from_system();
     tauri::Builder::default()
         .setup(|app| {
             #[cfg(target_os = "linux")]
             if let Err(error) = enable_kde_workspace_pinning(app.handle()) {
-                eprintln!("Lumard: não foi possível configurar desktops do KWin: {error}");
+                eprintln!(
+                    "{}",
+                    trf!(
+                        "Lumard: não foi possível configurar desktops do KWin: {error}",
+                        "Lumard: could not set up KWin desktops: {error}"
+                    )
+                );
             }
 
             #[cfg(target_os = "linux")]
@@ -522,7 +601,7 @@ pub fn run() {
                 .skip_taskbar(true)
                 .build()?;
             let pill = WebviewWindowBuilder::new(app, "pill", app_url("index.html?mode=pill"))
-                .title("Lumard · Agentes")
+                .title(tr("Lumard · Agents", "Lumard · Agents"))
                 .inner_size(230.0, 36.0)
                 .min_inner_size(230.0, 36.0)
                 .max_inner_size(230.0, 36.0)
@@ -544,12 +623,27 @@ pub fn run() {
             if !pill_hidden_marker(app.handle()).is_some_and(|marker| marker.exists()) {
                 show_pill(app.handle());
             }
-            let open_main =
-                MenuItem::with_id(app, "open-main", "Abrir Lumard", true, None::<&str>)?;
-            let open_widget =
-                MenuItem::with_id(app, "open-widget", "Abrir mini chat", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
+            let open_main = MenuItem::with_id(
+                app,
+                "open-main",
+                tr("Abrir Lumard", "Open Lumard"),
+                true,
+                None::<&str>,
+            )?;
+            let open_widget = MenuItem::with_id(
+                app,
+                "open-widget",
+                tr("Abrir mini chat", "Open mini chat"),
+                true,
+                None::<&str>,
+            )?;
+            let quit = MenuItem::with_id(app, "quit", tr("Sair", "Quit"), true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open_main, &open_widget, &quit])?;
+            app.manage(TrayItems {
+                open_main,
+                open_widget,
+                quit,
+            });
 
             TrayIconBuilder::new()
                 .icon(
@@ -608,6 +702,7 @@ pub fn run() {
             open_main,
             main_closed,
             set_launcher_size,
+            set_language,
             pill_visible,
             set_pill_visible,
             resize_pill,

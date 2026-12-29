@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import Ele from "../mascot/Ele.vue";
 import type { Memory } from "@lumard/contracts";
 import { categoryLabel } from "../../composables/useMemories.js";
@@ -16,41 +17,41 @@ const emit = defineEmits<{ save: []; edit: [memory: Memory]; cancelEdit: []; upd
 </script>
 
 <template>
-  <div class="section-heading"><h1>Memória</h1><p>Notas que você salva entram no contexto das conversas do Lumard. Nada é capturado silenciosamente.</p></div>
+  <div class="section-heading"><h1>{{ t("settings.memory") }}</h1><p>{{ t("memories.intro") }}</p></div>
   <form class="workspace-form memory-form" @submit.prevent="emit('save')">
     <div class="form-controls">
-      <select v-model="memoryForm.category" class="select" aria-label="Categoria da memória">
-        <option value="identity">Identidade</option>
-        <option value="project">Projeto</option>
-        <option value="preference">Preferência</option>
-        <option value="procedure">Procedimento</option>
-        <option value="decision">Decisão</option>
-        <option value="person">Pessoa</option>
-        <option value="idea">Ideia</option>
-        <option value="pending">Pendência</option>
-        <option value="knowledge">Conhecimento</option>
+      <select v-model="memoryForm.category" class="select" :aria-label="t('memories.categoryLabel')">
+        <option value="identity">{{ t("memories.identity") }}</option>
+        <option value="project">{{ t("memories.project") }}</option>
+        <option value="preference">{{ t("memories.preference") }}</option>
+        <option value="procedure">{{ t("memories.procedure") }}</option>
+        <option value="decision">{{ t("memories.decision") }}</option>
+        <option value="person">{{ t("memories.person") }}</option>
+        <option value="idea">{{ t("memories.idea") }}</option>
+        <option value="pending">{{ t("memories.pending") }}</option>
+        <option value="knowledge">{{ t("memories.knowledge") }}</option>
       </select>
-      <input v-model="memoryForm.title" required maxlength="120" placeholder="Título curto" />
+      <input v-model="memoryForm.title" required maxlength="120" :placeholder="t('memories.titlePlaceholder')" />
     </div>
-    <textarea v-model="memoryForm.content" required maxlength="10000" rows="4" placeholder="O que vale a pena lembrar?" />
-    <button class="panel-action primary-action" type="submit"><i class="icon-[lucide--save]" /> Salvar memória</button>
+    <textarea v-model="memoryForm.content" required maxlength="10000" rows="4" :placeholder="t('memories.contentPlaceholder')" />
+    <button class="panel-action primary-action" type="submit"><i class="icon-[lucide--save]" /> {{ t("memories.save") }}</button>
   </form>
   <div v-if="memories.length" class="memory-list">
     <article v-for="memory in memories" :key="memory.id" :data-memory-id="memory.id" class="memory-card" :class="{ 'search-highlight': focusedMemoryId === memory.id }">
       <template v-if="editingMemoryId === memory.id">
         <form class="memory-edit-form" @submit.prevent="emit('update')">
-          <div class="form-controls"><select v-model="editForm.category" class="select" aria-label="Categoria da memória editada"><option value="identity">Identidade</option><option value="preference">Preferência</option><option value="procedure">Procedimento</option><option value="project">Projeto</option><option value="decision">Decisão</option><option value="person">Pessoa</option><option value="idea">Ideia</option><option value="pending">Pendência</option><option value="knowledge">Conhecimento</option></select><input v-model="editForm.title" required maxlength="120" aria-label="Título da memória" /></div>
-          <textarea v-model="editForm.content" required maxlength="10000" rows="5" aria-label="Conteúdo da memória" />
-          <div class="memory-edit-actions"><button class="panel-action primary-action" type="submit"><i class="icon-[lucide--check]" /> Salvar alterações</button><button class="panel-action" type="button" @click="emit('cancelEdit')">Cancelar</button></div>
+          <div class="form-controls"><select v-model="editForm.category" class="select" :aria-label="t('memories.editCategoryLabel')"><option value="identity">{{ t("memories.identity") }}</option><option value="preference">{{ t("memories.preference") }}</option><option value="procedure">{{ t("memories.procedure") }}</option><option value="project">{{ t("memories.project") }}</option><option value="decision">{{ t("memories.decision") }}</option><option value="person">{{ t("memories.person") }}</option><option value="idea">{{ t("memories.idea") }}</option><option value="pending">{{ t("memories.pending") }}</option><option value="knowledge">{{ t("memories.knowledge") }}</option></select><input v-model="editForm.title" required maxlength="120" :aria-label="t('memories.titleLabel')" /></div>
+          <textarea v-model="editForm.content" required maxlength="10000" rows="5" :aria-label="t('memories.contentLabel')" />
+          <div class="memory-edit-actions"><button class="panel-action primary-action" type="submit"><i class="icon-[lucide--check]" /> {{ t("common.saveChanges") }}</button><button class="panel-action" type="button" @click="emit('cancelEdit')">{{ t("common.cancel") }}</button></div>
         </form>
       </template>
       <template v-else>
-        <div class="memory-card-heading"><span class="memory-category">{{ categoryLabel(memory.category) }}</span><div class="memory-card-actions"><button class="quiet-icon" type="button" :aria-label="`Editar ${memory.title}`" title="Editar memória" @click="emit('edit', memory)"><i class="icon-[lucide--pencil]" /></button><button class="quiet-icon danger" type="button" :aria-label="`Apagar ${memory.title}`" @click="emit('delete', memory)"><i class="icon-[lucide--trash-2]" /></button></div></div>
+        <div class="memory-card-heading"><span class="memory-category">{{ categoryLabel(memory.category) }}</span><div class="memory-card-actions"><button class="quiet-icon" type="button" :aria-label="t('memories.editNamed', { title: memory.title })" :title="t('memories.edit')" @click="emit('edit', memory)"><i class="icon-[lucide--pencil]" /></button><button class="quiet-icon danger" type="button" :aria-label="t('memories.deleteNamed', { title: memory.title })" @click="emit('delete', memory)"><i class="icon-[lucide--trash-2]" /></button></div></div>
         <h2>{{ memory.title }}</h2>
         <p>{{ memory.content }}</p>
-        <small>Salva em {{ sessionDate(memory.updatedAt) }} · usada como contexto<template v-if="memory.sourceSessionTitle"> · vinda de "{{ memory.sourceSessionTitle }}"</template><template v-if="memory.basis"> · <span :title="memory.evidence ? `Você disse: “${memory.evidence}”` : undefined">{{ memory.basis === 'inferred' ? 'inferida pelo Lumard, confirmada por você' : 'proposta pelo Lumard, confirmada por você' }}</span></template></small>
+        <small>{{ t("memories.savedOn", { date: sessionDate(memory.updatedAt) }) }}<template v-if="memory.sourceSessionTitle">{{ t("memories.sourceChat", { title: memory.sourceSessionTitle }) }}</template><template v-if="memory.basis"> · <span :title="memory.evidence ? t('memories.evidence', { evidence: memory.evidence }) : undefined">{{ memory.basis === 'inferred' ? t("memories.inferred") : t("memories.proposed") }}</span></template></small>
       </template>
     </article>
   </div>
-  <div v-else class="empty-panel page-empty"><Ele mood="curious" :size="56" /><strong>Memória ainda vazia</strong><span>Registre preferências e decisões importantes para reaproveitá-las nas conversas.</span></div>
+  <div v-else class="empty-panel page-empty"><Ele mood="curious" :size="56" /><strong>{{ t("memories.empty") }}</strong><span>{{ t("memories.emptyHint") }}</span></div>
 </template>

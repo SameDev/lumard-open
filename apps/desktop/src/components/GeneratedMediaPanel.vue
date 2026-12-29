@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../i18n/index.js";
 import { ref, watch, onBeforeUnmount, onMounted, nextTick } from "vue";
 import { generatedMediaListSchema, type GeneratedMedia, type Message } from "@lumard/contracts";
 import { coreUrl, headers, request } from "../lib/api.js";
@@ -54,12 +55,12 @@ async function load() {
     publishGenerating(items.value);
     for (const item of data.items.filter((item) => item.status === "completed" && !urls.value[item.id])) {
       const response = await fetch(`${coreUrl}/v1/media/${encodeURIComponent(item.id)}/content`, { headers: headers.value });
-      if (!response.ok) throw new Error("Não foi possível abrir a mídia gerada.");
+      if (!response.ok) throw new Error(t("media.openFailed"));
       const blob = await response.blob();
       if (currentVersion !== version) return;
       urls.value[item.id] = URL.createObjectURL(blob);
     }
-  } catch (cause) { if (currentVersion === version) error.value = cause instanceof Error ? cause.message : "Falha ao carregar mídia."; }
+  } catch (cause) { if (currentVersion === version) error.value = cause instanceof Error ? cause.message : t("media.loadFailed"); }
 }
 async function refresh() {
   if (busy.value) return;
@@ -70,7 +71,7 @@ async function refresh() {
       await request("/v1/tools/media.get_result/execute", { method: "POST", body: JSON.stringify({ sessionId: props.sessionId, input: { id: item.id } }) });
     }
     await load();
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : "Falha ao consultar geração."; }
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : t("media.checkFailed"); }
   finally { busy.value = false; }
 }
 watch(() => props.sessionId, () => { ++version; generationInFlight = false; stopGenerationPoll(); revokeUrls(); items.value = []; error.value = ""; emit("generating-change", false); void load(); }, { immediate: true });
@@ -112,26 +113,26 @@ onBeforeUnmount(() => { ++version; if (pollTimer !== undefined) window.clearInte
       <div class="generated-media-inline">
         <div class="generated-media-content">
           <small>{{ item.model }}</small>
-          <div v-if="item.status === 'pending'" class="media-skeleton" :class="{ 'media-skeleton-stalled': imageTimedOut(item) }" role="status" :aria-label="`${item.kind === 'image' ? 'Imagem' : item.kind === 'audio' ? 'Áudio' : 'Vídeo'} em geração`">
+          <div v-if="item.status === 'pending'" class="media-skeleton" :class="{ 'media-skeleton-stalled': imageTimedOut(item) }" role="status" :aria-label="t('media.generatingLabel', { kind: item.kind === 'image' ? t('media.imageTitle') : item.kind === 'audio' ? t('media.audioTitle') : t('media.videoTitle') })">
             <span class="media-skeleton-glow" />
-            <span v-if="imageTimedOut(item)" class="media-timeout" role="alert">A geração não respondeu em 4 minutos. Não foi reenviada para evitar uma cobrança duplicada.<button type="button" :disabled="busy" @click="refresh">{{ busy ? "Atualizando…" : "Atualizar estado" }}</button></span>
+            <span v-if="imageTimedOut(item)" class="media-timeout" role="alert">{{ t("media.timedOut") }}<button type="button" :disabled="busy" @click="refresh">{{ busy ? t("media.updating") : t("media.updateState") }}</button></span>
             <Ele v-else-if="item.kind === 'image'" mood="working" :size="66" />
             <i v-else class="media-skeleton-mark " :class="item.kind === 'audio' ? 'icon-[lucide--music]' : 'icon-[lucide--film]'" aria-hidden="true" />
-            <span v-if="!imageTimedOut(item)">Gerando {{ item.kind === 'image' ? 'imagem' : item.kind === 'audio' ? 'áudio' : 'vídeo' }}…</span>
+            <span v-if="!imageTimedOut(item)">{{ t("media.generating", { kind: item.kind === 'image' ? t("media.image") : item.kind === 'audio' ? t("media.audio") : t("media.video") }) }}</span>
             <span v-if="!imageTimedOut(item)" class="media-skeleton-track"><i /></span>
           </div>
-          <p v-else-if="item.status === 'failed'" role="alert">{{ item.error || "A geração falhou." }}</p>
+          <p v-else-if="item.status === 'failed'" role="alert">{{ item.error || t("media.failed") }}</p>
           <template v-else-if="urls[item.id]">
-            <figure v-if="item.kind === 'image'" class="generated-image-preview"><img :src="urls[item.id]" alt="Imagem gerada por IA" loading="lazy" /><figcaption>Imagem gerada</figcaption></figure>
+            <figure v-if="item.kind === 'image'" class="generated-image-preview"><img :src="urls[item.id]" :alt="t('media.imageAlt')" loading="lazy" /><figcaption>{{ t("media.imageCaption") }}</figcaption></figure>
             <audio v-else-if="item.kind === 'audio'" :src="urls[item.id]" controls preload="metadata" />
             <video v-else :src="urls[item.id]" controls preload="metadata" />
-            <a class="generated-media-download" :href="urls[item.id]" :download="`${item.id}.${item.mimeType === 'image/jpeg' ? 'jpg' : item.mimeType?.split('/')[1] ?? 'bin'}`">Baixar {{ item.kind === 'image' ? 'imagem' : item.kind === 'audio' ? 'áudio' : 'vídeo' }}</a>
+            <a class="generated-media-download" :href="urls[item.id]" :download="`${item.id}.${item.mimeType === 'image/jpeg' ? 'jpg' : item.mimeType?.split('/')[1] ?? 'bin'}`">{{ t("media.download", { kind: item.kind === 'image' ? t("media.image") : item.kind === 'audio' ? t("media.audio") : t("media.video") }) }}</a>
           </template>
         </div>
       </div>
     </Teleport>
   </template>
-  <p v-if="error" class="generated-media-error" role="alert">{{ error }} <button type="button" :disabled="busy" @click="refresh">{{ busy ? "Consultando…" : "Atualizar" }}</button></p>
+  <p v-if="error" class="generated-media-error" role="alert">{{ error }} <button type="button" :disabled="busy" @click="refresh">{{ busy ? t("media.checking") : t("common.refresh") }}</button></p>
 </template>
 
 <style scoped>

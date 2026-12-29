@@ -1,4 +1,5 @@
 use crate::llm::LlmMessage;
+use lumard_language::{tr, trf};
 
 pub(super) fn local_day_start_utc(now: chrono::DateTime<chrono::Local>) -> String {
     now.date_naive()
@@ -22,8 +23,9 @@ pub(super) fn stamp_current_time(
         .rev()
         .find(|message| message.role == "user")
     {
-        last_user.content = format!(
+        last_user.content = trf!(
             "{}\n\n(Contexto do sistema: agora é {}.)",
+            "{}\n\n(System context: it is now {}.)",
             last_user.content,
             local_now_label(now)
         );
@@ -43,17 +45,18 @@ pub(super) fn append_to_last_user(messages: &mut [LlmMessage], line: &str) {
 pub(super) fn local_now_label(now: chrono::DateTime<chrono::Local>) -> String {
     use chrono::Datelike;
     let weekday = match now.weekday() {
-        chrono::Weekday::Mon => "segunda-feira",
-        chrono::Weekday::Tue => "terça-feira",
-        chrono::Weekday::Wed => "quarta-feira",
-        chrono::Weekday::Thu => "quinta-feira",
-        chrono::Weekday::Fri => "sexta-feira",
-        chrono::Weekday::Sat => "sábado",
-        chrono::Weekday::Sun => "domingo",
+        chrono::Weekday::Mon => tr("segunda-feira", "Monday"),
+        chrono::Weekday::Tue => tr("terça-feira", "Tuesday"),
+        chrono::Weekday::Wed => tr("quarta-feira", "Wednesday"),
+        chrono::Weekday::Thu => tr("quinta-feira", "Thursday"),
+        chrono::Weekday::Fri => tr("sexta-feira", "Friday"),
+        chrono::Weekday::Sat => tr("sábado", "Saturday"),
+        chrono::Weekday::Sun => tr("domingo", "Sunday"),
     };
-    format!(
+    trf!(
         "{weekday}, {} (horário local, UTC{})",
-        now.format("%d/%m/%Y %H:%M"),
+        "{weekday}, {} (local time, UTC{})",
+        now.format(tr("%d/%m/%Y %H:%M", "%Y-%m-%d %H:%M")),
         now.format("%:z")
     )
 }

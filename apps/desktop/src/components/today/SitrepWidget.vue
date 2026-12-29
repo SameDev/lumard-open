@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import { dockerSummary, gitProjectsSummary, namesSummary, useSitrep } from "../../composables/useSitrep.js";
 import { clockLabel } from "../../composables/useToday.js";
@@ -42,11 +43,11 @@ onUnmounted(stop);
 </script>
 
 <template>
-  <section class="ruled sitrep" aria-label="Situação e protocolos">
+  <section class="ruled sitrep" :aria-label="t('sitrep.label')">
     <header>
-      <h2>Situação</h2>
+      <h2>{{ t("sitrep.title") }}</h2>
       <button type="button" class="action-link" :disabled="loading || briefing || runningProtocol" @click="triggerVoiceBriefing">
-        <i :class="briefing ? 'icon-[lucide--volume-2] pulse' : 'icon-[lucide--volume-1]'" aria-hidden="true" /> {{ briefing ? "Falando…" : "Ouvir" }}
+        <i :class="briefing ? 'icon-[lucide--volume-2] pulse' : 'icon-[lucide--volume-1]'" aria-hidden="true" /> {{ briefing ? t("sitrep.speaking") : t("sitrep.listen") }}
       </button>
     </header>
 
@@ -68,30 +69,30 @@ onUnmounted(stop);
         </dd>
       </div>
       <div class="sitrep-row">
-        <dt>Máquina</dt>
+        <dt>{{ t("sitrep.machine") }}</dt>
         <dd>
-          <span>{{ freeRamLabel }} livres · {{ memoryUsedPercent }}% em uso</span>
-          <small>CPU {{ cpuLoadLabel }}{{ cpuHigh ? " · carga alta" : "" }} · ligada há {{ uptime }}</small>
+          <span>{{ t("sitrep.memoryLine", { free: freeRamLabel, percent: memoryUsedPercent }) }}</span>
+          <small>{{ t("sitrep.cpuLine", { load: cpuLoadLabel, high: cpuHigh ? t("sitrep.highLoad") : "", uptime }) }}</small>
         </dd>
       </div>
       <div class="sitrep-row">
-        <dt>Aberto</dt>
+        <dt>{{ t("sitrep.open") }}</dt>
         <dd>
           <span>{{ pendingLabel }}</span>
         </dd>
       </div>
     </dl>
-    <p v-else-if="!error" class="log-quiet">Lendo o estado da máquina…</p>
+    <p v-else-if="!error" class="log-quiet">{{ t("sitrep.reading") }}</p>
 
-    <div class="sitrep-protocols" role="group" aria-label="Protocolos de ambiente">
-      <button type="button" class="action-link" title="Retoma o Spotify e prepara o ambiente" :disabled="runningProtocol" @click="runProtocol('focus')">Protocolo foco</button>
-      <button type="button" class="action-link" title="Pausa o som, e audita o git" :disabled="runningProtocol" @click="runProtocol('end_of_day')">Encerrar o dia</button>
-      <button v-for="protocol in customProtocols" :key="protocol.id" type="button" class="action-link" :title="`Diga: ${protocol.phrases[0] ?? protocol.name}`" :disabled="runningProtocol" @click="runCustomProtocol(protocol.id)">{{ protocol.name }}</button>
-      <button type="button" class="action-link" title="Containers, CPU, memória e disco" @click="emit('open-infra')">Ver infra</button>
+    <div class="sitrep-protocols" role="group" :aria-label="t('sitrep.protocols')">
+      <button type="button" class="action-link" :title="t('sitrep.focusHint')" :disabled="runningProtocol" @click="runProtocol('focus')">{{ t("sitrep.focusProtocol") }}</button>
+      <button type="button" class="action-link" :title="t('sitrep.endOfDayHint')" :disabled="runningProtocol" @click="runProtocol('end_of_day')">{{ t("sitrep.endOfDay") }}</button>
+      <button v-for="protocol in customProtocols" :key="protocol.id" type="button" class="action-link" :title="t('sitrep.say', { phrase: protocol.phrases[0] ?? protocol.name })" :disabled="runningProtocol" @click="runCustomProtocol(protocol.id)">{{ protocol.name }}</button>
+      <button type="button" class="action-link" :title="t('sitrep.infraHint')" @click="emit('open-infra')">{{ t("sitrep.seeInfra") }}</button>
     </div>
-    <p v-if="runningProtocol" class="sitrep-reply" role="status">Executando…</p>
+    <p v-if="runningProtocol" class="sitrep-reply" role="status">{{ t("sitrep.running") }}</p>
     <p v-else-if="protocolReply" class="sitrep-reply" role="status">
-      {{ protocolReply }}<template v-if="pendingGo"> Esperando sua aprovação: {{ pendingGo }}.</template>
+      {{ protocolReply }}<template v-if="pendingGo">{{ t("sitrep.awaiting", { count: pendingGo }) }}</template>
     </p>
 
     <p v-if="error" class="log-error" role="status">{{ error }}</p>
@@ -99,7 +100,7 @@ onUnmounted(stop);
     <footer v-if="updatedAt || spokenBriefing" class="sitrep-foot">
       <time v-if="updatedAt">{{ clockLabel(updatedAt.toISOString()) }}</time>
       <button v-if="spokenBriefing" type="button" class="action-link" :aria-expanded="showBriefing" @click="showBriefing = !showBriefing">
-        {{ showBriefing ? "Ocultar briefing" : "Ver briefing" }}
+        {{ showBriefing ? t("sitrep.hideBriefing") : t("sitrep.showBriefing") }}
       </button>
     </footer>
     <p v-if="showBriefing && spokenBriefing" class="sitrep-reply">{{ spokenBriefing }}</p>

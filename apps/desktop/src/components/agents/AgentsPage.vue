@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, type MessageKey } from "../../i18n/index.js";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -20,10 +21,10 @@ const emit = defineEmits<{ open: [terminalId: string] }>();
 
 const { mission, summary, usage, now, loaded, error, refresh } = useMission(() => props.localControl);
 
-const sections: Array<{ group: MissionGroup; title: string }> = [
-  { group: "working", title: "Rodando" },
-  { group: "done", title: "Prontos" },
-  { group: "open", title: "Abertos" }
+const sections: Array<{ group: MissionGroup; title: MessageKey }> = [
+  { group: "working", title: "agents.groupWorking" },
+  { group: "done", title: "agents.groupDone" },
+  { group: "open", title: "agents.groupOpen" }
 ];
 const visible = computed(() => sections.filter((section) => mission.value[section.group].length > 0));
 
@@ -46,16 +47,16 @@ async function act(item: MissionItem, action: () => Promise<unknown>, fallback: 
 }
 
 function answer(item: MissionItem, run: AgentRun, choice: "approve" | "deny") {
-  return act(item, () => request(`/v1/agent-runs/${encodeURIComponent(run.fullId)}/answer`, { method: "POST", body: JSON.stringify({ choice, seen: run.promptExcerpt }) }), "Não foi possível responder ao agente.");
+  return act(item, () => request(`/v1/agent-runs/${encodeURIComponent(run.fullId)}/answer`, { method: "POST", body: JSON.stringify({ choice, seen: run.promptExcerpt }) }), t("agents.answerFailed"));
 }
 
 function focusWindow(item: MissionItem, pid: number) {
-  return act(item, () => request(`/v1/agent-sessions/${pid}/focus`, { method: "POST" }), "Não foi possível trazer a janela.");
+  return act(item, () => request(`/v1/agent-sessions/${pid}/focus`, { method: "POST" }), t("agents.focusWindowFailed"));
 }
 
 async function stop(item: MissionItem) {
-  const confirmed = await confirmDialog({ title: "Parar este agente?", message: `${agentNames[item.agent] ?? item.agent} em ${item.project} será encerrado. Os arquivos que ele já mudou ficam como estão.`, confirmLabel: "Parar", danger: true });
-  if (confirmed) await act(item, () => request(`/v1/terminals/${encodeURIComponent(terminalOf(item))}`, { method: "DELETE" }), "Não foi possível parar o agente.");
+  const confirmed = await confirmDialog({ title: t("agents.stopTitle"), message: t("agents.stopMessage", { agent: agentNames[item.agent] ?? item.agent, project: item.project }), confirmLabel: t("common.stop"), danger: true });
+  if (confirmed) await act(item, () => request(`/v1/terminals/${encodeURIComponent(terminalOf(item))}`, { method: "DELETE" }), t("agents.stopFailed"));
 }
 
 const hooks = ref<AgentHooks[]>([]);
@@ -67,19 +68,19 @@ const claudeHooks = computed(() => hooks.value.find((item) => item.agent === "cl
 const claudePending = computed(() => pendingHooks.value.find((item) => item.agent === "claude"));
 const codexInstalled = computed(() => hooks.value.some((item) => item.agent === "codex" && item.status === "installed"));
 
-const hooksText: Record<AgentHooks["status"], string> = {
-  installed: "Acompanhando",
-  outdated: "Precisa atualizar",
-  missing: "Só se está aberto",
-  unreadable: "Configuração ilegível",
-  absent: "Não instalado"
+const hooksText: Record<AgentHooks["status"], MessageKey> = {
+  installed: "agents.hooksInstalled",
+  outdated: "agents.hooksOutdated",
+  missing: "agents.hooksMissing",
+  unreadable: "agents.hooksUnreadable",
+  absent: "agents.hooksAbsent"
 };
 
 async function loadHooks() {
   try {
     hooks.value = agentHooksResponseSchema.parse(await request<unknown>("/v1/agent-hooks")).agents;
   } catch (cause) {
-    hooksError.value = cause instanceof Error ? cause.message : "Não foi possível ler a configuração dos agentes.";
+    hooksError.value = cause instanceof Error ? cause.message : t("agents.hooksReadFailed");
   }
 }
 
@@ -88,8 +89,8 @@ async function changeHooks(targets: AgentHooks[], install: boolean) {
   const names = targets.map((item) => agentNames[item.agent] ?? item.agent).join(", ");
   const paths = targets.map((item) => item.path).join(", ");
   const confirmed = await confirmDialog(install
-    ? { title: `Acompanhar ${names}?`, message: `O Lumard adiciona hooks em ${paths}, sem mexer nos seus, e guarda antes uma cópia do que já existir. Eles anotam só nesta máquina, em memória (em disco só se você ligar o histórico), quando cada sessão começa, trabalha, pergunta e termina, com o texto do seu último pedido, a mensagem final do agente, os caminhos dos arquivos que ele edita e, no Claude Code, os comandos que ele roda.${targets.some((item) => item.agent === "claude") ? " No Claude Code, a sua status line passa por um comando do Lumard que lê os limites de 5h e 7d; o que ela mostra não muda. Os pedidos de permissão só passam pelo Lumard se você ligar Responder daqui." : ""} Os hooks não enviam nada para a rede. Se o Telegram estiver conectado, o Lumard avisa por lá quando um agente espera demais ou quando dois mexem no mesmo arquivo, só com o projeto, os agentes e o tempo.`, confirmLabel: "Acompanhar" }
-    : { title: `Parar de acompanhar ${names}?`, message: `Só os hooks do Lumard saem de ${paths}. As sessões continuam aparecendo, sem detalhe do que estão fazendo.`, confirmLabel: "Remover", danger: true });
+    ? { title: t("agents.trackTitle", { names }), message: t("agents.trackMessage", { paths, claudeNote: targets.some((item) => item.agent === "claude") ? t("agents.trackClaudeNote") : "" }), confirmLabel: t("agents.track") }
+    : { title: t("agents.untrackTitle", { names }), message: t("agents.untrackMessage", { paths }), confirmLabel: t("common.remove"), danger: true });
   if (!confirmed) return;
   hooksBusy.value = true;
   hooksError.value = "";
@@ -99,9 +100,9 @@ async function changeHooks(targets: AgentHooks[], install: boolean) {
       const changed = agentHooksSchema.parse(await request<unknown>(`/v1/agent-hooks/${target.agent}`, { method: install ? "POST" : "DELETE" }));
       hooks.value = hooks.value.map((item) => (item.agent === changed.agent ? changed : item));
     }
-    hooksNote.value = install ? "Pronto. Codex, OpenCode e Antigravity já abertos precisam ser reabertos." : "Removido.";
+    hooksNote.value = install ? t("agents.trackDone") : t("agents.untrackDone");
   } catch (cause) {
-    hooksError.value = cause instanceof Error ? cause.message : "Não foi possível alterar a configuração do agente.";
+    hooksError.value = cause instanceof Error ? cause.message : t("agents.hooksChangeFailed");
   } finally {
     hooksBusy.value = false;
   }
@@ -118,26 +119,26 @@ async function loadAnswers() {
 
 async function toggleAnswers() {
   const enabled = !answersEnabled.value;
-  if (enabled && !await confirmDialog({ title: "Responder ao Claude Code pelo Lumard?", message: "Quando o Claude Code pedir permissão, o comando inteiro aparece aqui e na pílula com Permitir e Negar. Cada resposta vale só para aquele pedido, e o Lumard nunca responde sozinho. O terminal continua funcionando: vale quem responder primeiro.", confirmLabel: "Ligar" })) return;
+  if (enabled && !await confirmDialog({ title: t("agents.answerHereTitle"), message: t("agents.answerHereMessage"), confirmLabel: t("common.turnOn") })) return;
   answersError.value = "";
   try {
     answersEnabled.value = agentAnswersSchema.parse(await request<unknown>("/v1/agent-answers", { method: "PUT", body: JSON.stringify({ enabled }) })).enabled;
   } catch (cause) {
-    answersError.value = cause instanceof Error ? cause.message : "Não foi possível mudar esta opção.";
+    answersError.value = cause instanceof Error ? cause.message : t("common.optionFailed");
   }
 }
 
 const { status: pulls, error: pullsError, setEnabled: setPulls } = usePullRequests();
 const pullsText = computed(() => {
-  if (!pulls.value?.enabled) return "Acompanhe o CI, a revisão e os conflitos dos seus PRs abertos no GitHub.";
-  if (!pulls.value.checkedAt) return "Lendo o GitHub…";
-  if (pulls.value.failed) return "Não consegui ler o GitHub. Entre com gh auth login no terminal ou configure o GITHUB_TOKEN.";
-  return pulls.value.pulls.length ? "O Lumard avisa quando o CI de um deles termina." : "Nenhum PR seu aberto.";
+  if (!pulls.value?.enabled) return t("pulls.intro");
+  if (!pulls.value.checkedAt) return t("pulls.reading");
+  if (pulls.value.failed) return t("pulls.unreadable");
+  return pulls.value.pulls.length ? t("pulls.watching") : t("pulls.none");
 });
 
 async function togglePulls() {
   const enabled = !pulls.value?.enabled;
-  if (enabled && !await confirmDialog({ title: "Acompanhar seus PRs no GitHub?", message: "O Lumard lê os seus PRs abertos, em todos os repositórios, a cada minuto, com o GITHUB_TOKEN ou com o seu login do gh. Ele só lê, nunca comenta, aprova nem faz merge. Quando um CI termina, ele avisa, também no Telegram se estiver conectado, só com o repositório e o número do PR.", confirmLabel: "Ligar" })) return;
+  if (enabled && !await confirmDialog({ title: t("pulls.followTitle"), message: t("pulls.followMessage"), confirmLabel: t("common.turnOn") })) return;
   await setPulls(enabled);
 }
 
@@ -162,15 +163,15 @@ onUnmounted(() => unlistenPill?.());
 <template>
   <div class="agents">
 
-    <p class="visually-hidden" aria-live="polite">{{ error ? "Sem leitura da máquina" : loaded ? summary : "Lendo a máquina" }}</p>
+    <p class="visually-hidden" aria-live="polite">{{ error ? t("agents.machineUnread") : loaded ? summary : t("agents.readingMachine") }}</p>
     <div v-if="error || actionError || mission.needsYou.length" class="waiting">
       <p v-if="error || actionError" class="log-error" role="alert">{{ actionError || error }}</p>
-      <AgentSection v-if="mission.needsYou.length" group="needsYou" title="Precisam de você" :items="mission.needsYou" :now="now" :busy="busy" :local-control="localControl" @answer="answer" @focus="focusWindow" @open="emit('open', $event)" @stop="stop" @answered="refresh" />
+      <AgentSection v-if="mission.needsYou.length" group="needsYou" :title="t('agents.groupNeedsYou')" :items="mission.needsYou" :now="now" :busy="busy" :local-control="localControl" @answer="answer" @focus="focusWindow" @open="emit('open', $event)" @stop="stop" @answered="refresh" />
     </div>
     <AgentTimeline class="agents-band" :local-control="localControl" />
     <div class="log-body">
       <div>
-        <AgentSection v-for="section in visible" :key="section.group" :group="section.group" :title="section.title" :items="mission[section.group]" :now="now" :busy="busy" :local-control="localControl" @answer="answer" @focus="focusWindow" @open="emit('open', $event)" @stop="stop" @answered="refresh" />
+        <AgentSection v-for="section in visible" :key="section.group" :group="section.group" :title="t(section.title)" :items="mission[section.group]" :now="now" :busy="busy" :local-control="localControl" @answer="answer" @focus="focusWindow" @open="emit('open', $event)" @stop="stop" @answered="refresh" />
 
         <PullRequestList v-if="pulls?.pulls.length" :pulls="pulls.pulls" :local-control="localControl" />
         <AgentHistory />
@@ -178,53 +179,53 @@ onUnmounted(() => unlistenPill?.());
 
       <aside class="log-margin">
         <section v-if="usage.length || claudePending || claudeHooks?.status === 'installed'" class="margin-block">
-          <h2>Limites dos planos</h2>
+          <h2>{{ t("agents.planLimits") }}</h2>
           <UsageMeter v-for="item in usage" :key="item.agent" :usage="item" :now="now" />
           <template v-if="claudePending">
-            <p>Para ver os limites de 5h e 7d do Claude Code, o Lumard precisa {{ claudePending.status === "outdated" ? "atualizar os hooks dele" : "acompanhar ele" }}.</p>
-            <button type="button" class="action-primary" :disabled="!localControl || hooksBusy" @click="changeHooks([claudePending], true)">{{ claudePending.status === "outdated" ? "Atualizar" : "Acompanhar" }}</button>
+            <p>{{ t("agents.planLimitsHint", { action: claudePending.status === "outdated" ? t("agents.planLimitsUpdate") : t("agents.planLimitsTrack") }) }}</p>
+            <button type="button" class="action-primary" :disabled="!localControl || hooksBusy" @click="changeHooks([claudePending], true)">{{ claudePending.status === "outdated" ? t("agents.updateHooks") : t("agents.track") }}</button>
           </template>
-          <p v-else-if="!usage.length">Aparecem depois da próxima resposta do Claude Code (planos por assinatura) ou do Codex.</p>
+          <p v-else-if="!usage.length">{{ t("agents.planLimitsLater") }}</p>
         </section>
 
         <section v-if="pillVisible !== null" class="margin-block">
-          <h2>Pílula na tela</h2>
-          <p>Fica no topo, por cima das janelas, e avisa quando um agente precisa de você.</p>
-          <button type="button" :class="pillVisible ? 'action-secondary' : 'action-primary'" @click="togglePill">{{ pillVisible ? "Esconder" : "Mostrar" }}</button>
+          <h2>{{ t("agents.pillTitle") }}</h2>
+          <p>{{ t("agents.pillText") }}</p>
+          <button type="button" :class="pillVisible ? 'action-secondary' : 'action-primary'" @click="togglePill">{{ pillVisible ? t("agents.hide") : t("agents.show") }}</button>
         </section>
 
         <section v-if="answersEnabled !== null" class="margin-block">
-          <h2>Responder daqui</h2>
-          <p v-if="answersEnabled && claudeHooks?.status !== 'installed'">Ligado, mas faltam os hooks atuais do Claude Code. Atualize na lista abaixo.</p>
-          <p v-else>{{ answersEnabled ? "Os pedidos de permissão do Claude Code aparecem aqui e na pílula." : "Permita ou negue os pedidos do Claude Code sem ir até o terminal." }}</p>
-          <button type="button" :class="answersEnabled ? 'action-secondary' : 'action-primary'" :disabled="!localControl && !answersEnabled" @click="toggleAnswers">{{ answersEnabled ? "Desligar" : "Ligar" }}</button>
+          <h2>{{ t("agents.answerHere") }}</h2>
+          <p v-if="answersEnabled && claudeHooks?.status !== 'installed'">{{ t("agents.answerHereOutdated") }}</p>
+          <p v-else>{{ answersEnabled ? t("agents.answerHereOn") : t("agents.answerHereOff") }}</p>
+          <button type="button" :class="answersEnabled ? 'action-secondary' : 'action-primary'" :disabled="!localControl && !answersEnabled" @click="toggleAnswers">{{ answersEnabled ? t("common.turnOff") : t("common.turnOn") }}</button>
           <p v-if="answersError" class="log-error" role="alert">{{ answersError }}</p>
         </section>
 
         <section v-if="pulls" class="margin-block">
-          <h2>PRs do GitHub</h2>
+          <h2>{{ t("pulls.sectionTitle") }}</h2>
           <p>{{ pullsText }}</p>
-          <button type="button" :class="pulls.enabled ? 'action-secondary' : 'action-primary'" @click="togglePulls">{{ pulls.enabled ? "Desligar" : "Ligar" }}</button>
+          <button type="button" :class="pulls.enabled ? 'action-secondary' : 'action-primary'" @click="togglePulls">{{ pulls.enabled ? t("common.turnOff") : t("common.turnOn") }}</button>
           <p v-if="pullsError" class="log-error" role="alert">{{ pullsError }}</p>
         </section>
 
         <section class="margin-block">
-          <h2>O que o Lumard acompanha</h2>
+          <h2>{{ t("agents.trackedTitle") }}</h2>
           <ul class="hooked">
             <li v-for="item in hooks" :key="item.agent">
               <AgentMark :agent="item.agent" :group="item.status === 'installed' ? 'working' : 'open'" class="small" />
-              <div><strong>{{ agentNames[item.agent] }}</strong><small>{{ hooksText[item.status] }}</small></div>
-              <button v-if="item.status === 'installed'" type="button" class="action-link" :disabled="!localControl || hooksBusy" @click="changeHooks([item], false)">Remover</button>
-              <button v-else-if="item.status === 'missing' || item.status === 'outdated'" type="button" class="action-link" :disabled="!localControl || hooksBusy" @click="changeHooks([item], true)">{{ item.status === "outdated" ? "Atualizar" : "Acompanhar" }}</button>
+              <div><strong>{{ agentNames[item.agent] }}</strong><small>{{ t(hooksText[item.status]) }}</small></div>
+              <button v-if="item.status === 'installed'" type="button" class="action-link" :disabled="!localControl || hooksBusy" @click="changeHooks([item], false)">{{ t("common.remove") }}</button>
+              <button v-else-if="item.status === 'missing' || item.status === 'outdated'" type="button" class="action-link" :disabled="!localControl || hooksBusy" @click="changeHooks([item], true)">{{ item.status === "outdated" ? t("agents.updateHooks") : t("agents.track") }}</button>
             </li>
           </ul>
-          <button v-if="pendingHooks.length > 1" type="button" class="action-primary" :disabled="!localControl || hooksBusy" @click="changeHooks(pendingHooks, true)">Acompanhar todos</button>
-          <p v-if="codexInstalled" class="hint">O Codex só roda hooks que você aprovou: digite <code>/hooks</code> nele e confie nos do Lumard.</p>
+          <button v-if="pendingHooks.length > 1" type="button" class="action-primary" :disabled="!localControl || hooksBusy" @click="changeHooks(pendingHooks, true)">{{ t("agents.trackAll") }}</button>
+          <p v-if="codexInstalled" class="hint">{{ t("agents.codexHintBefore") }} <code>/hooks</code> {{ t("agents.codexHintAfter") }}</p>
           <p v-if="hooksNote" role="status">{{ hooksNote }}</p>
           <p v-if="hooksError" class="log-error" role="alert">{{ hooksError }}</p>
         </section>
 
-        <p v-if="!localControl" class="off">Para agir sobre os agentes daqui, ligue o Controle local em Preferências.</p>
+        <p v-if="!localControl" class="off">{{ t("agents.localControlHint") }}</p>
       </aside>
     </div>
   </div>

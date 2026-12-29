@@ -1,27 +1,28 @@
+import type { MessageKey } from "../i18n/index.js";
 import type { FocusOutcome, FocusSession, FocusState } from "@lumard/contracts";
 
-export const focusStateLabels: Record<FocusState, string> = {
-  focusing: "Foco",
-  short_break: "Pausa curta",
-  long_break: "Pausa longa",
-  paused: "Pausado",
-  ended: "Encerrada",
-  cancelled: "Cancelada",
-  expired: "Parou no limite"
+export const focusStateLabels: Record<FocusState, MessageKey> = {
+  focusing: "nav.focus",
+  short_break: "focus.shortBreak",
+  long_break: "focus.longBreak",
+  paused: "focus.paused",
+  ended: "focus.ended",
+  cancelled: "focus.cancelled",
+  expired: "focus.expired"
 };
 
-export const focusOutcomeLabels: Record<FocusOutcome, string> = {
-  completed: "Concluído",
-  partial: "Parcial",
-  blocked: "Bloqueado",
-  abandoned: "Abandonado"
+export const focusOutcomeLabels: Record<FocusOutcome, MessageKey> = {
+  completed: "focus.completed",
+  partial: "focus.partial",
+  blocked: "focus.blocked",
+  abandoned: "focus.abandoned"
 };
 
 export const focusPresetLabels = {
-  deep: "Desenvolvimento profundo · 50/10 · 3 ciclos",
-  admin: "Tarefa administrativa · 25/5 · 4 ciclos",
-  study: "Estudo/leitura · 40/10 · 2 ciclos",
-  custom: "Personalizado"
+  deep: "focus.presetDeep",
+  admin: "focus.presetAdmin",
+  study: "focus.presetStudy",
+  custom: "focus.presetCustom"
 } as const;
 
 export function isActiveState(state: FocusState): boolean {

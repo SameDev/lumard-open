@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -23,9 +24,12 @@ impl WakeDetector {
         config.detector.min_scores = min_scores;
         config.filters.gain_normalizer.enabled = true;
         let mut detector = Rustpotter::new(&config)?;
-        let path_text = path.to_str().ok_or("caminho da wake word inválido")?;
+        let path_text = path.to_str().ok_or(tr(
+            "caminho da wake word inválido",
+            "invalid wake word path",
+        ))?;
         detector.add_wakeword_from_file(WAKEWORD_NAME, path_text).map_err(|error| {
-            format!("não consegui carregar a wake word em {}: {error}. Rode `lumard-ear train` primeiro.", path.display())
+            trf!("não consegui carregar a wake word em {}: {error}. Rode `lumard-ear train` primeiro.", "could not load the wake word from {}: {error}. Run `lumard-ear train` first.", path.display())
         })?;
         Ok(Self {
             detector,
@@ -71,7 +75,10 @@ pub fn build_reference(samples: HashMap<String, Vec<u8>>, path: &Path) -> Result
         samples,
         MFCC_SIZE,
     )?;
-    let path_text = path.to_str().ok_or("caminho da wake word inválido")?;
+    let path_text = path.to_str().ok_or(tr(
+        "caminho da wake word inválido",
+        "invalid wake word path",
+    ))?;
     reference.save_to_file(path_text)
 }
 

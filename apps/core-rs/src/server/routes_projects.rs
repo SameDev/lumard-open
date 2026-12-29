@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::path::{Path as FsPath, PathBuf};
 
 use axum::extract::{Path, State};
@@ -97,9 +98,10 @@ fn normalize_group_path(raw: Option<String>) -> Result<Option<String>, ApiError>
             .iter()
             .any(|segment| segment.chars().count() > MAX_GROUP_SEGMENT_CHARS)
     {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "groupPath aceita até 4 níveis de até 40 caracteres",
-        ));
+            "groupPath takes up to 4 levels of up to 40 characters",
+        )));
     }
     Ok(Some(segments.join("/")))
 }
@@ -133,27 +135,38 @@ pub async fn create_project(
 ) -> Result<(axum::http::StatusCode, Json<Project>), ApiError> {
     let slug = input.slug.trim().to_string();
     if !is_valid_slug(&slug) {
-        return Err(ApiError::invalid_request("slug inválido"));
+        return Err(ApiError::invalid_request(tr(
+            "slug inválido",
+            "invalid slug",
+        )));
     }
     let name = input.name.trim().to_string();
     if name.is_empty() || name.chars().count() > 120 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "name deve ter entre 1 e 120 caracteres",
-        ));
+            "name must have between 1 and 120 characters",
+        )));
     }
     if input.path.trim().is_empty() {
-        return Err(ApiError::invalid_request("path é obrigatório"));
+        return Err(ApiError::invalid_request(tr(
+            "path é obrigatório",
+            "path is required",
+        )));
     }
     if let Some(ref agent) = input.preferred_agent {
         if agent != "claude" && agent != "codex" {
-            return Err(ApiError::invalid_request("preferredAgent inválido"));
+            return Err(ApiError::invalid_request(tr(
+                "preferredAgent inválido",
+                "invalid preferredAgent",
+            )));
         }
     }
     if let Some(ref repository_url) = input.repository_url {
         if crate::github::parse_repo(repository_url).is_none() {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "repositoryUrl não é uma URL do GitHub reconhecida",
-            ));
+                "repositoryUrl is not a recognized GitHub URL",
+            )));
         }
     }
 
@@ -169,7 +182,10 @@ pub async fn create_project(
         if clash.is_some() {
             return Err(ApiError::conflict(
                 "PROJECT_ALREADY_REGISTERED",
-                "Já existe um projeto com este slug.",
+                tr(
+                    "Já existe um projeto com este slug.",
+                    "A project with this slug already exists.",
+                ),
             ));
         }
     }
@@ -177,7 +193,7 @@ pub async fn create_project(
     let project_path = validate_project_path(input.path.trim()).map_err(|code| {
         ApiError::bad_request(
             if code == "PROJECT_PATH_NOT_OWNED" { "PROJECT_PATH_NOT_OWNED" } else { "PROJECT_PATH_NOT_ALLOWED" },
-            "O caminho precisa ser um diretório existente, específico e pertencente ao usuário atual.",
+            tr("O caminho precisa ser um diretório existente, específico e pertencente ao usuário atual.", "The path must be an existing, specific directory owned by the current user."),
         )
     })?;
 
@@ -230,7 +246,12 @@ pub async fn get_project(
             Project::from_row,
         )
         .optional()?
-        .ok_or_else(|| ApiError::not_found("PROJECT_NOT_FOUND", "Projeto não encontrado."))?;
+        .ok_or_else(|| {
+            ApiError::not_found(
+                "PROJECT_NOT_FOUND",
+                tr("Projeto não encontrado.", "Project not found."),
+            )
+        })?;
     Ok(Json(project))
 }
 
@@ -239,8 +260,12 @@ pub async fn resume_project(
     Path(id): Path<String>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let conn = state.db.lock().expect("db mutex poisoned");
-    let snapshot = crate::project_resume::snapshot(&conn, Some(&id))?
-        .ok_or_else(|| ApiError::not_found("PROJECT_NOT_FOUND", "Projeto não encontrado."))?;
+    let snapshot = crate::project_resume::snapshot(&conn, Some(&id))?.ok_or_else(|| {
+        ApiError::not_found(
+            "PROJECT_NOT_FOUND",
+            tr("Projeto não encontrado.", "Project not found."),
+        )
+    })?;
     Ok(Json(snapshot))
 }
 
@@ -259,7 +284,7 @@ pub async fn list_context_files(
     if exists.is_none() {
         return Err(ApiError::not_found(
             "PROJECT_NOT_FOUND",
-            "Projeto não encontrado.",
+            tr("Projeto não encontrado.", "Project not found."),
         ));
     }
     let mut stmt = conn.prepare("SELECT id, project_id, file_name, size_bytes, mime_type, created_at FROM project_files WHERE project_id = ?1 ORDER BY created_at DESC")?;
@@ -307,7 +332,10 @@ fn safe_context_file_name(file_name: &str) -> Result<String, ApiError> {
     if sanitized.is_empty() || sanitized == "." || sanitized == ".." {
         return Err(ApiError::bad_request(
             "CONTEXT_FILE_NAME_INVALID",
-            "O nome do arquivo não é válido.",
+            tr(
+                "O nome do arquivo não é válido.",
+                "The file name is not valid.",
+            ),
         ));
     }
     Ok(sanitized)
@@ -326,13 +354,19 @@ pub async fn upload_context_file(
             |row| row.get::<_, String>(0),
         )
         .optional()?
-        .ok_or_else(|| ApiError::not_found("PROJECT_NOT_FOUND", "Projeto não encontrado."))?
+        .ok_or_else(|| {
+            ApiError::not_found(
+                "PROJECT_NOT_FOUND",
+                tr("Projeto não encontrado.", "Project not found."),
+            )
+        })?
     };
 
     if input.file_name.trim().is_empty() || input.file_name.chars().count() > 255 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "fileName deve ter entre 1 e 255 caracteres",
-        ));
+            "fileName must have between 1 and 255 characters",
+        )));
     }
     let file_name = safe_context_file_name(&input.file_name)?;
 
@@ -341,7 +375,10 @@ pub async fn upload_context_file(
         return Err(ApiError::new(
             axum::http::StatusCode::PAYLOAD_TOO_LARGE,
             "CONTEXT_FILE_TOO_LARGE",
-            "O arquivo de contexto deve ter no máximo 2 MB.",
+            tr(
+                "O arquivo de contexto deve ter no máximo 2 MB.",
+                "The context file must be at most 2 MB.",
+            ),
         ));
     }
 
@@ -427,15 +464,21 @@ pub async fn update_project(
             Project::from_row,
         )
         .optional()?
-        .ok_or_else(|| ApiError::not_found("PROJECT_NOT_FOUND", "Projeto não encontrado."))?
+        .ok_or_else(|| {
+            ApiError::not_found(
+                "PROJECT_NOT_FOUND",
+                tr("Projeto não encontrado.", "Project not found."),
+            )
+        })?
     };
 
     if let Some(name) = input.name {
         let name = name.trim().to_string();
         if name.is_empty() || name.chars().count() > 120 {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "name deve ter entre 1 e 120 caracteres",
-            ));
+                "name must have between 1 and 120 characters",
+            )));
         }
         project.name = name;
     }
@@ -443,7 +486,7 @@ pub async fn update_project(
         project.path = validate_project_path(path.trim()).map_err(|code| {
             ApiError::bad_request(
                 if code == "PROJECT_PATH_NOT_OWNED" { "PROJECT_PATH_NOT_OWNED" } else { "PROJECT_PATH_NOT_ALLOWED" },
-                "O caminho precisa ser um diretório existente, específico e pertencente ao usuário atual.",
+                tr("O caminho precisa ser um diretório existente, específico e pertencente ao usuário atual.", "The path must be an existing, specific directory owned by the current user."),
             )
         })?;
     }
@@ -451,9 +494,10 @@ pub async fn update_project(
         let repository_url = blank_to_none(input.repository_url);
         if let Some(ref url) = repository_url {
             if crate::github::parse_repo(url).is_none() {
-                return Err(ApiError::invalid_request(
+                return Err(ApiError::invalid_request(tr(
                     "repositoryUrl não é uma URL do GitHub reconhecida",
-                ));
+                    "repositoryUrl is not a recognized GitHub URL",
+                )));
             }
         }
         project.repository_url = repository_url;
@@ -498,7 +542,12 @@ pub async fn delete_project(
                 |row| row.get(0),
             )
             .optional()?
-            .ok_or_else(|| ApiError::not_found("PROJECT_NOT_FOUND", "Projeto não encontrado."))?;
+            .ok_or_else(|| {
+                ApiError::not_found(
+                    "PROJECT_NOT_FOUND",
+                    tr("Projeto não encontrado.", "Project not found."),
+                )
+            })?;
         conn.execute(
             "UPDATE sessions SET project_id=NULL WHERE project_id=?1",
             params![id],

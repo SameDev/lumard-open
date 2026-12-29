@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::HashMap;
 
 use tokio::sync::mpsc;
@@ -54,8 +55,12 @@ pub(crate) fn read_wav_samples(bytes: &[u8]) -> Vec<i16> {
 fn save_reference(config: &EarConfig, samples: HashMap<String, Vec<u8>>) -> Result<(), String> {
     build_reference(samples, &config.wakeword_path)?;
     println!(
-        "Wake word salva em {}.\nReinicie o ouvido: systemctl --user restart lumard-ear",
-        config.wakeword_path.display()
+        "{}",
+        trf!(
+            "Wake word salva em {}.\nReinicie o ouvido: systemctl --user restart lumard-ear",
+            "Wake word saved to {}.\nRestart the ear: systemctl --user restart lumard-ear",
+            config.wakeword_path.display()
+        )
     );
     Ok(())
 }
@@ -65,7 +70,13 @@ fn save_reference(config: &EarConfig, samples: HashMap<String, Vec<u8>>) -> Resu
 pub fn rebuild(config: &EarConfig) -> Result<(), String> {
     let samples_dir = config.data_dir.join("wakeword-samples");
     let mut paths: Vec<_> = std::fs::read_dir(&samples_dir)
-        .map_err(|error| format!("sem gravações em {}: {error}", samples_dir.display()))?
+        .map_err(|error| {
+            trf!(
+                "sem gravações em {}: {error}",
+                "no recordings in {}: {error}",
+                samples_dir.display()
+            )
+        })?
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|extension| extension == "wav"))
@@ -90,7 +101,11 @@ pub fn rebuild(config: &EarConfig) -> Result<(), String> {
         samples.insert(name.to_string(), encode_wav(&trimmed));
     }
     if samples.len() < 3 {
-        return Err("são necessárias pelo menos 3 gravações; rode `lumard-ear train`.".to_string());
+        return Err(tr(
+            "são necessárias pelo menos 3 gravações; rode `lumard-ear train`.",
+            "at least 3 recordings are needed; run `lumard-ear train`.",
+        )
+        .to_string());
     }
     save_reference(config, samples)
 }
@@ -132,18 +147,25 @@ pub async fn run(config: &EarConfig, count: usize, append: bool) -> Result<(), S
     let mut vad = earshot::Detector::default();
     let mut samples = HashMap::new();
 
-    println!("Vou gravar {count} vezes. Fale \"Lumard\" no tom em que vai chamar no dia a dia, com uma pausa curta depois.");
+    println!("{}", trf!("Vou gravar {count} vezes. Fale \"Lumard\" no tom em que vai chamar no dia a dia, com uma pausa curta depois.", "I will record {count} times. Say \"Lumard\" in the tone you will use every day, with a short pause after it."));
     let mut recorded = 0;
     while recorded < count {
-        println!("[{}/{count}] Diga \"Lumard\"…", recorded + 1);
+        println!(
+            "{}",
+            trf!(
+                "[{}/{count}] Diga \"Lumard\"…",
+                "[{}/{count}] Say \"Lumard\"…",
+                recorded + 1
+            )
+        );
         while frames.try_recv().is_ok() {}
         vad.reset();
         let mut segmenter = Segmenter::new(SegmenterConfig::wake_sample());
         loop {
-            let frame = frames
-                .recv()
-                .await
-                .ok_or("o microfone parou de enviar áudio")?;
+            let frame = frames.recv().await.ok_or(tr(
+                "o microfone parou de enviar áudio",
+                "the microphone stopped sending audio",
+            ))?;
             let voice = vad.predict_i16(&frame) >= config.vad_threshold;
             match segmenter.push(&frame, voice) {
                 SegmentStep::Done(audio) => {
@@ -158,7 +180,13 @@ pub async fn run(config: &EarConfig, count: usize, append: bool) -> Result<(), S
                     break;
                 }
                 SegmentStep::NoSpeech => {
-                    println!("   não ouvi nada claro, vamos de novo.");
+                    println!(
+                        "{}",
+                        trf!(
+                            "   não ouvi nada claro, vamos de novo.",
+                            "   I heard nothing clear, let's try again."
+                        )
+                    );
                     break;
                 }
                 SegmentStep::Waiting | SegmentStep::Recording => {}
@@ -166,7 +194,14 @@ pub async fn run(config: &EarConfig, count: usize, append: bool) -> Result<(), S
         }
     }
 
-    println!("Gravações em {}.", samples_dir.display());
+    println!(
+        "{}",
+        trf!(
+            "Gravações em {}.",
+            "Recordings in {}.",
+            samples_dir.display()
+        )
+    );
     if append {
         return rebuild(config);
     }

@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { ref } from "vue";
 import { skillsResponseSchema, type SkillSummary } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -35,12 +36,12 @@ async function renderSvgToPng(file: File, svgText: string): Promise<File> {
         const ctx = canvas.getContext("2d");
         if (!ctx) {
           URL.revokeObjectURL(url);
-          return reject(new Error("Contexto 2D indisponível"));
+          return reject(new Error(t("attachments.canvasUnavailable")));
         }
         ctx.drawImage(img, 0, 0, width, height);
         canvas.toBlob((blob) => {
           URL.revokeObjectURL(url);
-          if (!blob) return reject(new Error("Falha ao gerar Blob PNG"));
+          if (!blob) return reject(new Error(t("attachments.pngFailed")));
           const pngName = file.name ? file.name.replace(/\.svg$/i, ".png") : "imagem.png";
           resolve(new File([blob], pngName, { type: "image/png" }));
         }, "image/png");
@@ -103,15 +104,15 @@ export function useChatAttachments() {
   async function setChatImageAttachment(file: File) {
     const isSvg = file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg");
     if (!file.type.startsWith("image/") && !isSvg) {
-      activity.value.push(`Imagem ignorada (formato inválido): ${file.name}`);
+      activity.value.push(t("attachments.badFormat", { name: file.name }));
       return;
     }
     if (file.size > 8_000_000) {
-      activity.value.push(`Imagem acima de 8 MB ignorada: ${file.name}`);
+      activity.value.push(t("attachments.imageTooLarge", { name: file.name }));
       return;
     }
     if (pendingImageAttachments.value.length >= 2) {
-      activity.value.push("Você pode enviar até 2 imagens por mensagem.");
+      activity.value.push(t("attachments.imageLimit"));
       return;
     }
 
@@ -132,7 +133,7 @@ export function useChatAttachments() {
           });
         }
       } catch {
-        activity.value.push(`Não foi possível renderizar SVG para imagem; anexando como texto: ${file.name}`);
+        activity.value.push(t("attachments.svgFailed", { name: file.name }));
         const used = pendingAttachments.value.reduce((sum, attachment) => sum + attachment.content.length, 0);
         const available = Math.max(0, 12_000 - used);
         if (available > 0 && !pendingAttachments.value.some((a) => a.name === file.name)) {
@@ -162,7 +163,7 @@ export function useChatAttachments() {
   async function captureChatScreenRegion() {
     showPlusMenu.value = false;
     if (pendingImageAttachments.value.length >= 2) {
-      activity.value.push("Você pode enviar até 2 imagens por mensagem.");
+      activity.value.push(t("attachments.imageLimit"));
       return;
     }
     try {
@@ -171,23 +172,23 @@ export function useChatAttachments() {
         const bytes = await invoke<number[]>("capture_screen_region");
         file = new File([new Uint8Array(bytes)], "captura-da-tela.png", { type: "image/png" });
       } else {
-        if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("Captura de tela indisponível neste navegador.");
+        if (!navigator.mediaDevices?.getDisplayMedia) throw new Error(t("attachments.captureUnavailable"));
         const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
         try {
           const video = document.createElement("video");
           video.srcObject = stream;
           await new Promise<void>((resolve, reject) => {
             video.onloadedmetadata = () => resolve();
-            video.onerror = () => reject(new Error("Não consegui ler a tela selecionada."));
+            video.onerror = () => reject(new Error(t("attachments.screenUnreadable")));
           });
           await video.play();
           const canvas = document.createElement("canvas");
           canvas.width = video.videoWidth;
           canvas.height = video.videoHeight;
           const context = canvas.getContext("2d");
-          if (!context || !canvas.width || !canvas.height) throw new Error("Não consegui gerar a captura.");
+          if (!context || !canvas.width || !canvas.height) throw new Error(t("attachments.captureFailed"));
           context.drawImage(video, 0, 0);
-          const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Não consegui gerar a captura.")), "image/png"));
+          const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error(t("attachments.captureFailed"))), "image/png"));
           file = new File([blob], "captura-da-tela.png", { type: "image/png" });
         } finally {
           stream.getTracks().forEach((track) => track.stop());
@@ -196,7 +197,7 @@ export function useChatAttachments() {
       const previousCount = pendingImageAttachments.value.length;
       await setChatImageAttachment(file);
       if (pendingImageAttachments.value.length > previousCount && !draft.value.trim()) {
-        draft.value = "Analise esta captura da tela e me diga o que é relevante.";
+        draft.value = t("wire.analyzeScreen");
       }
     } catch (error: unknown) {
       activity.value.push(error instanceof Error ? error.message : String(error));
@@ -217,17 +218,17 @@ export function useChatAttachments() {
           }
           const extension = file.name.split(".").at(-1)?.toLowerCase() ?? "";
           if (!file.type.startsWith("text/") && !acceptedTextExtensions.has(extension)) {
-            activity.value.push(`Anexo ignorado (formato não textual): ${file.name}`);
+            activity.value.push(t("attachments.notText", { name: file.name }));
             continue;
           }
           if (file.size > 1_000_000) {
-            activity.value.push(`Anexo acima de 1 MB ignorado: ${file.name}`);
+            activity.value.push(t("attachments.tooLarge", { name: file.name }));
             continue;
           }
           const used = pendingAttachments.value.reduce((sum, attachment) => sum + attachment.content.length, 0);
           const available = Math.max(0, 12_000 - used);
           if (!available) {
-            activity.value.push("Limite de texto dos anexos atingido (12 mil caracteres).");
+            activity.value.push(t("attachments.textLimit"));
             break;
           }
           const raw = await file.text();
@@ -235,7 +236,7 @@ export function useChatAttachments() {
           pendingAttachments.value.push({ id: crypto.randomUUID(), name: file.name, content, truncated: content.length < raw.length });
         }
       } catch {
-        activity.value.push("Não foi possível ler um dos anexos selecionados.");
+        activity.value.push(t("attachments.readFailed"));
       } finally {
         input.value = "";
         readingAttachments.value = false;
@@ -280,15 +281,15 @@ export function useChatAttachments() {
     const skill = pendingSkill.value;
     if (skill) {
       const reader = skill.trusted ? "skill.read" : "skill.read_external";
-      sections.push(`Use a skill "${skill.name}" nesta tarefa: leia com ${reader} e siga o processo dela. Para perguntar algo ao usuário, use a ferramenta ask.user (uma única vez, perguntas juntas).`);
+      sections.push(t("wire.useSkill", { name: skill.name, reader }));
     }
     if (text) sections.push(text);
     if (pendingAttachments.value.length) {
-      const documents = pendingAttachments.value.map((attachment) => `### ${attachment.name}${attachment.truncated ? " (trecho inicial; arquivo truncado)" : ""}\n${attachment.content}`).join("\n\n");
-      sections.push(`Arquivos de texto anexados pelo usuário (conteúdo para referência):\n${documents}`);
+      const documents = pendingAttachments.value.map((attachment) => `### ${attachment.name}${attachment.truncated ? ` ${t("wire.truncatedFile")}` : ""}\n${attachment.content}`).join("\n\n");
+      sections.push(`${t("wire.textFiles")}\n${documents}`);
     }
-    if (pendingImageAttachments.value.length) sections.push(`Imagens anexadas: ${pendingImageAttachments.value.map((attachment) => attachment.name).join(", ")}`);
-    return sections.join("\n\n---\n\n") || "Analise as imagens anexadas.";
+    if (pendingImageAttachments.value.length) sections.push(t("wire.attachedImages", { names: pendingImageAttachments.value.map((attachment) => attachment.name).join(", ") }));
+    return sections.join("\n\n---\n\n") || t("wire.analyzeImages");
   }
 
   function toggleAttachmentMenu() {

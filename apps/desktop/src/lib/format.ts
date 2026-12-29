@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 /** Three-letter mission code for a project: first, second and last consonant ("Lumard" → LMD). */
 export function missionCode(name: string): string {
   const letters = name.normalize("NFD").replace(/[^a-zA-Z]/g, "").toUpperCase();
@@ -21,8 +22,8 @@ export function formatBytes(value: number): string {
 // serem lidos caractere por caractere.
 export function stripMarkdownForSpeech(content: string): string {
   let text = content;
-  text = text.replace(/```[\s\S]*?```/g, " (trecho de código, veja o texto) ");
-  text = text.replace(/(?:^[ \t]{0,3}\|.*\|[ \t]*$\n?){2,}/gm, " (tabela, veja o texto) ");
+  text = text.replace(/```[\s\S]*?```/g, ` ${t("wire.spokenCode")} `);
+  text = text.replace(/(?:^[ \t]{0,3}\|.*\|[ \t]*$\n?){2,}/gm, ` ${t("wire.spokenTable")} `);
   text = text.replace(/`([^`]+)`/g, "$1");
   text = text.replace(/^[ \t]{0,3}#{1,6}[ \t]+(.+)$/gm, "$1. ");
   text = text.replace(/^[ \t]{0,3}>[ \t]?(.*)$/gm, "$1");

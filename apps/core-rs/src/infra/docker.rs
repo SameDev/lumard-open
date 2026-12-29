@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -56,7 +57,7 @@ impl DockerProvider {
     pub fn current() -> Self {
         DockerProvider {
             id: "docker",
-            label: "Docker local",
+            label: tr("Docker local", "Local Docker"),
             host: None,
             stats: StatsCache::default(),
         }
@@ -65,7 +66,7 @@ impl DockerProvider {
     pub fn system() -> Self {
         DockerProvider {
             id: "docker-system",
-            label: "Docker do sistema",
+            label: tr("Docker do sistema", "System Docker"),
             host: Some(SYSTEM_DOCKER_SOCKET),
             stats: StatsCache::default(),
         }
@@ -230,8 +231,20 @@ async fn run_docker(
     }
     let output = tokio::time::timeout(timeout, command.args(args).output())
         .await
-        .map_err(|_| "O Docker não respondeu no tempo limite.".to_string())?
-        .map_err(|_| "Docker indisponível nesta máquina.".to_string())?;
+        .map_err(|_| {
+            tr(
+                "O Docker não respondeu no tempo limite.",
+                "Docker did not answer within the time limit.",
+            )
+            .to_string()
+        })?
+        .map_err(|_| {
+            tr(
+                "Docker indisponível nesta máquina.",
+                "Docker is not available on this machine.",
+            )
+            .to_string()
+        })?;
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).to_string())
     } else {
@@ -239,7 +252,10 @@ async fn run_docker(
         Err(stderr
             .lines()
             .next()
-            .unwrap_or("O Docker recusou o comando.")
+            .unwrap_or(tr(
+                "O Docker recusou o comando.",
+                "Docker refused the command.",
+            ))
             .to_string())
     }
 }
@@ -316,7 +332,11 @@ impl InfraProvider for DockerProvider {
         action: ContainerAction,
     ) -> Result<String, String> {
         if !valid_container_id(container_id) {
-            return Err("Identificador de container inválido.".to_string());
+            return Err(tr(
+                "Identificador de container inválido.",
+                "Invalid container identifier.",
+            )
+            .to_string());
         }
         let listing = run_docker(
             self.host,
@@ -327,7 +347,13 @@ impl InfraProvider for DockerProvider {
         let container = parse_docker_ps(&listing)
             .into_iter()
             .find(|container| container.id == container_id || container.name == container_id)
-            .ok_or_else(|| format!("Container {container_id} não existe em {}.", self.label))?;
+            .ok_or_else(|| {
+                trf!(
+                    "Container {container_id} não existe em {}.",
+                    "Container {container_id} does not exist in {}.",
+                    self.label
+                )
+            })?;
         run_docker(
             self.host,
             &[action.docker_verb(), &container.id],
@@ -342,7 +368,11 @@ impl InfraProvider for DockerProvider {
         container_id: &str,
     ) -> Result<Vec<ContainerProcess>, String> {
         if !valid_container_id(container_id) {
-            return Err("Identificador de container inválido.".to_string());
+            return Err(tr(
+                "Identificador de container inválido.",
+                "Invalid container identifier.",
+            )
+            .to_string());
         }
         let output = run_docker(
             self.host,

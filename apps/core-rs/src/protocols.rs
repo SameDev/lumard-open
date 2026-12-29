@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -35,7 +36,7 @@ async fn run_focus_protocol(
 
     // 1. Iniciar ou retomar música no Spotify
     if mpris_call("Play", &[]).await {
-        actions.push("Música iniciada no Spotify".to_string());
+        actions.push(tr("Música iniciada no Spotify", "Music started on Spotify").to_string());
     }
 
     // 2. Se um projeto foi especificado, abrir VS Code no diretório
@@ -52,14 +53,23 @@ async fn run_focus_protocol(
 
         if let Some(path) = proj_path {
             let _ = tokio::process::Command::new("code").arg(&path).spawn();
-            actions.push(format!("Editor aberto em {path}"));
-            project_msg = format!(" Ambiente aberto no projeto {target}.");
+            actions.push(trf!("Editor aberto em {path}", "Editor opened at {path}"));
+            project_msg = trf!(
+                " Ambiente aberto no projeto {target}.",
+                " Workspace opened on project {target}."
+            );
         } else {
-            project_msg = format!(" Não encontrei o projeto {target}.");
+            project_msg = trf!(
+                " Não encontrei o projeto {target}.",
+                " I did not find the project {target}."
+            );
         }
     }
 
-    let message = format!("Protocolo Foco ativado.{project_msg} Foco total em execução.");
+    let message = trf!(
+        "Protocolo Foco ativado.{project_msg} Foco total em execução.",
+        "Focus protocol on.{project_msg} Full focus under way."
+    );
     ProtocolOutcome {
         success: true,
         protocol: "foco".to_string(),
@@ -73,7 +83,7 @@ async fn run_end_of_day_protocol(db: &Arc<Mutex<Connection>>) -> ProtocolOutcome
 
     // 1. Pausar Spotify
     if mpris_call("Pause", &[]).await {
-        actions.push("Música pausada no Spotify".to_string());
+        actions.push(tr("Música pausada no Spotify", "Music paused on Spotify").to_string());
     }
 
     // 2. Verificar repositórios Git
@@ -101,16 +111,36 @@ async fn run_end_of_day_protocol(db: &Arc<Mutex<Connection>>) -> ProtocolOutcome
 
     let git_msg = if !dirty_names.is_empty() {
         let list = dirty_names.join(", ");
-        actions.push(format!("Repositórios com arquivos pendentes: {list}"));
-        format!(" Atenção aos projetos com alterações não salvas: {list}.")
+        actions.push(trf!(
+            "Repositórios com arquivos pendentes: {list}",
+            "Repositories with pending files: {list}"
+        ));
+        trf!(
+            " Atenção aos projetos com alterações não salvas: {list}.",
+            " Watch out for the projects with unsaved changes: {list}."
+        )
     } else {
-        actions.push("Todos os projetos locais limpos".to_string());
-        " Todos os projetos locais estão sincronizados e limpos.".to_string()
+        actions.push(
+            tr(
+                "Todos os projetos locais limpos",
+                "All local projects are clean",
+            )
+            .to_string(),
+        );
+        tr(
+            " Todos os projetos locais estão sincronizados e limpos.",
+            " All local projects are in sync and clean.",
+        )
+        .to_string()
     };
 
-    let message = format!(
+    let message = trf!(
         "Protocolo Fim de Expediente ativado. Música pausada.{git_msg} {farewell}",
-        farewell = crate::util::addressed("Bom descanso", crate::util::user_name().as_deref())
+        "End of day protocol on. Music paused.{git_msg} {farewell}",
+        farewell = crate::util::addressed(
+            tr("Bom descanso", "Rest well"),
+            crate::util::user_name().as_deref()
+        )
     );
     ProtocolOutcome {
         success: true,

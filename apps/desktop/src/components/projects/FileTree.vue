@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, ref, watch } from "vue";
 import { gitPreviewSchema, gitTreeSchema, type GitPreview, type GitTreeEntry } from "@lumard/contracts";
 import { request } from "../../lib/api.js";
@@ -35,7 +36,7 @@ async function loadDirectory(path = "") {
     selectedPath.value = "";
     preview.value = null;
   } catch (cause) {
-    if (sequence === requestId) error.value = cause instanceof Error ? cause.message : "Não foi possível listar a pasta.";
+    if (sequence === requestId) error.value = cause instanceof Error ? cause.message : t("files.listFailed");
   } finally {
     if (sequence === requestId) loading.value = false;
   }
@@ -52,7 +53,7 @@ async function openEntry(entry: GitTreeEntry) {
     const result = gitPreviewSchema.parse(await request<unknown>(`${base()}/preview?${query(entry.path)}`));
     if (sequence === requestId) preview.value = result;
   } catch (cause) {
-    if (sequence === requestId) error.value = cause instanceof Error ? cause.message : "Não foi possível pré-visualizar o arquivo.";
+    if (sequence === requestId) error.value = cause instanceof Error ? cause.message : t("files.previewFailed");
   }
 }
 
@@ -69,28 +70,28 @@ watch(() => [props.projectId, props.repo], () => void loadDirectory(""), { immed
   <div class="file-tree">
     <div class="file-tree-list">
       <div class="file-tree-crumbs">
-        <button type="button" :disabled="!currentPath || loading" @click="loadDirectory('')">raiz</button>
+        <button type="button" :disabled="!currentPath || loading" @click="loadDirectory('')">{{ t("files.root") }}</button>
         <template v-for="(crumb, index) in crumbs" :key="`${crumb}-${index}`">
           <span>/</span><button type="button" :disabled="loading" @click="loadDirectory(crumbs.slice(0, index + 1).join('/'))">{{ crumb }}</button>
         </template>
-        <button v-if="currentPath" type="button" class="file-tree-up" :disabled="loading" aria-label="Pasta acima" @click="goUp"><i class="icon-[lucide--arrow-up]" /></button>
+        <button v-if="currentPath" type="button" class="file-tree-up" :disabled="loading" :aria-label="t('files.parent')" @click="goUp"><i class="icon-[lucide--arrow-up]" /></button>
       </div>
-      <p v-if="loading" class="empty-hint">Carregando pasta…</p>
+      <p v-if="loading" class="empty-hint">{{ t("files.loading") }}</p>
       <button v-for="entry in entries" :key="entry.path" type="button" class="file-tree-entry" :class="{ selected: selectedPath === entry.path }" :disabled="entry.kind === 'link' || loading" @click="openEntry(entry)">
         <i :class="entry.kind === 'directory' ? 'icon-[lucide--folder]' : entry.kind === 'link' ? 'icon-[lucide--link]' : 'icon-[lucide--file-text]'" />
         <span class="file-tree-name">{{ entry.name }}</span>
         <span v-if="entry.status !== 'clean'" class="file-tree-status" :class="entry.status">{{ entry.status === 'modified' ? 'M' : entry.status === 'new' ? 'U' : 'I' }}</span>
       </button>
-      <p v-if="!loading && !entries.length && !error" class="empty-hint">Pasta vazia.</p>
-      <p v-if="truncated" class="empty-hint">Exibindo até 500 entradas.</p>
+      <p v-if="!loading && !entries.length && !error" class="empty-hint">{{ t("files.empty") }}</p>
+      <p v-if="truncated" class="empty-hint">{{ t("files.limit") }}</p>
     </div>
     <div class="file-tree-preview">
       <p v-if="error" class="form-error">{{ error }}</p>
       <template v-else-if="preview">
-        <div class="file-tree-preview-heading"><strong>{{ preview.path }}</strong><small v-if="preview.truncated">Preview limitado a 200 KB</small></div>
+        <div class="file-tree-preview-heading"><strong>{{ preview.path }}</strong><small v-if="preview.truncated">{{ t("files.previewLimit") }}</small></div>
         <pre>{{ preview.content }}</pre>
       </template>
-      <p v-else class="empty-hint">Escolha um arquivo para ver o preview.</p>
+      <p v-else class="empty-hint">{{ t("files.pick") }}</p>
     </div>
   </div>
 </template>

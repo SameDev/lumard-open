@@ -2,6 +2,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::Utc;
+use lumard_language::{tr, trf};
 use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -56,9 +57,9 @@ pub async fn get(
     State(state): State<SharedState>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    row(&state, &id)?
-        .map(Json)
-        .ok_or_else(|| ApiError::not_found("JOB_NOT_FOUND", "Job não encontrado."))
+    row(&state, &id)?.map(Json).ok_or_else(|| {
+        ApiError::not_found("JOB_NOT_FOUND", tr("Job não encontrado.", "Job not found."))
+    })
 }
 
 pub async fn create(
@@ -69,30 +70,37 @@ pub async fn create(
     if job_type != "tool" {
         return Err(ApiError::bad_request(
             "JOB_TYPE_UNSUPPORTED",
-            "Apenas jobs de ferramenta são suportados nesta etapa.",
+            tr(
+                "Apenas jobs de ferramenta são suportados nesta etapa.",
+                "Only tool jobs are supported at this stage.",
+            ),
         ));
     }
     let channel = input.channel.unwrap_or_else(|| "desktop".to_string());
     if !["desktop", "voice", "cli"].contains(&channel.as_str()) {
-        return Err(ApiError::invalid_request("channel inválido"));
+        return Err(ApiError::invalid_request(tr(
+            "channel inválido",
+            "invalid channel",
+        )));
     }
     let requested_by = input.requested_by.unwrap_or_else(|| "user".to_string());
     let Some((tool_name, arguments)) = tool_request(&input.input) else {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "input deve informar toolName e arguments",
-        ));
+            "input must have toolName and arguments",
+        )));
     };
     let Some(tool) = state.tools.get(&tool_name) else {
         return Err(ApiError::not_found(
             "TOOL_NOT_FOUND",
-            "Ferramenta não encontrada.",
+            tr("Ferramenta não encontrada.", "Tool not found."),
         ));
     };
     if tool.risk() != RiskLevel::Read {
         return Err(ApiError::new(
             StatusCode::FORBIDDEN,
             "JOB_REQUIRES_CONFIRMATION",
-            "Jobs só executam ferramentas de leitura; ações de escrita passam pela confirmação.",
+            tr("Jobs só executam ferramentas de leitura; ações de escrita passam pela confirmação.", "Jobs only run read tools; write actions go through confirmation."),
         ));
     }
     let timestamp = now();
@@ -108,11 +116,15 @@ pub async fn create(
         LumardEvent::new(
             "system.notification",
             None,
-            json!({ "message": format!("Job criado: {id}"), "jobId": id, "status": "queued" }),
+            json!({ "message": trf!("Job criado: {id}", "Job created: {id}"), "jobId": id, "status": "queued" }),
         ),
     );
-    let response =
-        row(&state, &id)?.ok_or_else(|| ApiError::internal("Job criado mas não pôde ser lido."))?;
+    let response = row(&state, &id)?.ok_or_else(|| {
+        ApiError::internal(tr(
+            "Job criado mas não pôde ser lido.",
+            "Job created but it could not be read.",
+        ))
+    })?;
     let worker_state = state.clone();
     let worker_id = id.clone();
     tokio::spawn(async move {
@@ -125,13 +137,14 @@ pub async fn cancel(
     State(state): State<SharedState>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    let current = row(&state, &id)?
-        .ok_or_else(|| ApiError::not_found("JOB_NOT_FOUND", "Job não encontrado."))?;
+    let current = row(&state, &id)?.ok_or_else(|| {
+        ApiError::not_found("JOB_NOT_FOUND", tr("Job não encontrado.", "Job not found."))
+    })?;
     let status = current.get("status").and_then(Value::as_str).unwrap_or("");
     if !["queued", "running"].contains(&status) {
         return Err(ApiError::conflict(
             "JOB_NOT_CANCELLABLE",
-            "Este job já terminou.",
+            tr("Este job já terminou.", "This job already ended."),
         ));
     }
     let timestamp = now();
@@ -147,7 +160,7 @@ pub async fn cancel(
         LumardEvent::new(
             "system.notification",
             None,
-            json!({ "message": format!("Job cancelado: {id}"), "jobId": id, "status": "cancelled" }),
+            json!({ "message": trf!("Job cancelado: {id}", "Job cancelled: {id}"), "jobId": id, "status": "cancelled" }),
         ),
     );
     Ok(Json(row(&state, &id)?.unwrap_or(current)))
@@ -167,7 +180,7 @@ async fn run_job(state: SharedState, id: String, tool_name: String, arguments: V
             &id,
             "failed",
             None,
-            Some(json!({ "code": "JOB_REQUIRES_READ_TOOL", "message": "O job não pode executar esta ferramenta." }).to_string()),
+            Some(json!({ "code": "JOB_REQUIRES_READ_TOOL", "message": tr("O job não pode executar esta ferramenta.", "The job cannot run this tool.") }).to_string()),
         );
         return;
     }
@@ -194,7 +207,7 @@ async fn run_job(state: SharedState, id: String, tool_name: String, arguments: V
             "failed",
             None,
             Some(
-                json!({ "code": "TOOL_NOT_FOUND", "message": "Ferramenta não encontrada." })
+                json!({ "code": "TOOL_NOT_FOUND", "message": tr("Ferramenta não encontrada.", "Tool not found.") })
                     .to_string(),
             ),
         ),
@@ -230,7 +243,7 @@ fn finish_job(
         LumardEvent::new(
             "system.notification",
             None,
-            json!({ "message": format!("Job finalizado: {id}"), "jobId": id, "status": status }),
+            json!({ "message": trf!("Job finalizado: {id}", "Job finished: {id}"), "jobId": id, "status": status }),
         ),
     );
     true
@@ -270,7 +283,7 @@ pub fn resume_pending_jobs(state: SharedState) {
                 "failed",
                 None,
                 Some(
-                    json!({ "code": "JOB_INPUT_INVALID", "message": "Input do job inválido." })
+                    json!({ "code": "JOB_INPUT_INVALID", "message": tr("Input do job inválido.", "Invalid job input.") })
                         .to_string(),
                 ),
             );

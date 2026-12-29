@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, type MessageKey } from "../../i18n/index.js";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import type { Confirmation, ContainerProcess, HostProcess, InfraContainer, InfraContainerAction } from "@lumard/contracts";
 import { actionsFor, elapsedLabel, formatBytes, formatPercent, formatRate, pendingFor, pendingKillFor, pendingRemoveFor, useInfra, usagePercent } from "../../composables/useInfra.js";
@@ -22,12 +23,12 @@ const { snapshot, sources, activeSource, activeSourceId, activeHistory, casaosMi
 type Filter = "all" | "running" | "stopped";
 const filter = ref<Filter>("all");
 
-const actionLabels: Record<InfraContainerAction, string> = { start: "Iniciar", stop: "Parar", restart: "Reiniciar" };
-const stateLabels: Record<string, string> = { running: "Rodando", stopped: "Parado", paused: "Pausado", restarting: "Reiniciando", unknown: "Desconhecido" };
-const filterLabels: Array<{ key: Filter; label: string }> = [
-  { key: "all", label: "Todos" },
-  { key: "running", label: "Rodando" },
-  { key: "stopped", label: "Parados" }
+const actionLabels: Record<InfraContainerAction, MessageKey> = { start: "infra.start", stop: "common.stop", restart: "infra.restart" };
+const stateLabels: Record<InfraContainer["state"], MessageKey> = { running: "infra.running", stopped: "infra.stopped", paused: "infra.paused", restarting: "infra.restarting", unknown: "infra.unknown" };
+const filterLabels: Array<{ key: Filter; label: MessageKey }> = [
+  { key: "all", label: "infra.filterAll" },
+  { key: "running", label: "infra.running" },
+  { key: "stopped", label: "infra.filterStopped" }
 ];
 
 const host = computed(() => activeSource.value?.host ?? null);
@@ -118,7 +119,7 @@ async function toggleContainerProcesses(container: InfraContainer) {
   try {
     containerProcesses.value = await loadContainerProcesses(activeSource.value, container);
   } catch (failure: unknown) {
-    containerProcessesError.value = failure instanceof Error ? failure.message : "Não consegui listar os processos.";
+    containerProcessesError.value = failure instanceof Error ? failure.message : t("infra.processesFailed");
   }
 }
 
@@ -132,7 +133,7 @@ async function refreshHostProcesses() {
     hostProcesses.value = await loadHostProcesses("cpu", processFilter.value);
     processesError.value = "";
   } catch (failure: unknown) {
-    processesError.value = failure instanceof Error ? failure.message : "Não consegui listar os processos.";
+    processesError.value = failure instanceof Error ? failure.message : t("infra.processesFailed");
   }
 }
 
@@ -168,10 +169,10 @@ onUnmounted(() => {
   <div class="infra">
     <header class="infra-head">
       <div class="infra-title">
-        <p>Leitura a cada 5 segundos</p>
+        <p>{{ t("infra.interval") }}</p>
       </div>
       <div class="infra-tools">
-        <div v-if="sources.length" class="infra-sources" role="tablist" aria-label="Fontes de infraestrutura">
+        <div v-if="sources.length" class="infra-sources" role="tablist" :aria-label="t('infra.sources')">
           <button
             v-for="source in sources"
             :key="source.id"
@@ -186,52 +187,52 @@ onUnmounted(() => {
           </button>
         </div>
         <time class="infra-stamp">{{ updatedAt }}</time>
-        <button type="button" class="action-link" :disabled="loading" @click="load">Atualizar</button>
+        <button type="button" class="action-link" :disabled="loading" @click="load">{{ t("common.refresh") }}</button>
       </div>
     </header>
 
     <p v-if="error" class="log-error" role="status">{{ error }}</p>
 
-    <p v-if="!snapshot && !error" class="log-quiet">Lendo a infraestrutura…</p>
+    <p v-if="!snapshot && !error" class="log-quiet">{{ t("infra.reading") }}</p>
 
     <div v-else-if="activeSource && !activeSource.online" class="infra-offline" role="status">
-      <strong>Sem sinal</strong>
-      <p>{{ activeSource.label }}: {{ activeSource.error ?? "sem resposta." }}</p>
+      <strong>{{ t("infra.noSignal") }}</strong>
+      <p>{{ activeSource.label }}: {{ activeSource.error ?? t("infra.noResponse") }}</p>
     </div>
 
     <div v-else-if="activeSource" class="infra-grid">
       <div class="infra-column">
-        <InfraPanel title="Carga" :meta="activeSource.label">
+        <InfraPanel :title="t('infra.load')" :meta="activeSource.label">
           <div v-if="host" class="infra-gauges">
-            <InfraGauge label="CPU" :percent="host.cpuPercent" :detail="host.temperatureCelsius !== null ? `${Math.round(host.temperatureCelsius)}°C` : 'carga'" />
-            <InfraGauge label="Memória" :percent="memoryPercent" :detail="`${formatBytes(host.memoryUsedBytes)} de ${formatBytes(host.memoryTotalBytes)}`" />
+            <InfraGauge label="CPU" :percent="host.cpuPercent" :detail="host.temperatureCelsius !== null ? `${Math.round(host.temperatureCelsius)}°C` : t('infra.loadLower')" />
+            <InfraGauge :label="t('infra.memory')" :percent="memoryPercent" :detail="t('infra.amountOf', { used: formatBytes(host.memoryUsedBytes), total: formatBytes(host.memoryTotalBytes) })" />
             <InfraGauge
-              label="Disco"
+              :label="t('infra.disk')"
               :percent="diskPercent"
-              :detail="host.diskUsedBytes !== null && host.diskTotalBytes !== null ? `${formatBytes(host.diskUsedBytes)} de ${formatBytes(host.diskTotalBytes)}` : 'sem leitura'"
+              :detail="host.diskUsedBytes !== null && host.diskTotalBytes !== null ? t('infra.amountOf', { used: formatBytes(host.diskUsedBytes), total: formatBytes(host.diskTotalBytes) }) : t('infra.noReading')"
             />
           </div>
           <dl v-if="host" class="infra-facts">
-            <div><dt>Rede ↓</dt><dd>{{ formatRate(lastSample?.rxRate ?? null) }}</dd></div>
-            <div><dt>Rede ↑</dt><dd>{{ formatRate(lastSample?.txRate ?? null) }}</dd></div>
-            <div v-if="host.uptimeSeconds !== null"><dt>Ligado há</dt><dd>{{ uptimeLabel(host.uptimeSeconds) }}</dd></div>
-            <div><dt>Containers</dt><dd>{{ runningCount }} de {{ containers.length }} rodando</dd></div>
+            <div><dt>{{ t("infra.networkDown") }}</dt><dd>{{ formatRate(lastSample?.rxRate ?? null) }}</dd></div>
+            <div><dt>{{ t("infra.networkUp") }}</dt><dd>{{ formatRate(lastSample?.txRate ?? null) }}</dd></div>
+            <div v-if="host.uptimeSeconds !== null"><dt>{{ t("infra.uptime") }}</dt><dd>{{ uptimeLabel(host.uptimeSeconds) }}</dd></div>
+            <div><dt>Containers</dt><dd>{{ t("infra.runningOf", { running: runningCount, total: containers.length }) }}</dd></div>
           </dl>
         </InfraPanel>
 
-        <InfraPanel title="Tendência" meta="últimos 5 min">
+        <InfraPanel :title="t('infra.trend')" :meta="t('infra.last5Minutes')">
           <div class="infra-series">
             <InfraSeries label="CPU" :format="formatPercent" :max="100" :values="cpuSeries" />
-            <InfraSeries label="Rede ↓" :format="formatRate" :values="rxSeries" />
-            <InfraSeries label="Rede ↑" :format="formatRate" :values="txSeries" />
+            <InfraSeries :label="t('infra.networkDown')" :format="formatRate" :values="rxSeries" />
+            <InfraSeries :label="t('infra.networkUp')" :format="formatRate" :values="txSeries" />
           </div>
         </InfraPanel>
       </div>
 
       <div class="infra-column">
-      <InfraPanel title="Processos da máquina" :meta="`${hostProcesses.length} do seu usuário`">
+      <InfraPanel :title="t('infra.hostProcesses')" :meta="t('infra.fromYourUser', { count: hostProcesses.length })">
         <div class="infra-filters">
-          <input v-model="processFilter" class="infra-search" type="search" placeholder="Filtrar por nome…" aria-label="Filtrar processos" @input="refreshHostProcesses" />
+          <input v-model="processFilter" class="infra-search" type="search" :placeholder="t('infra.filterByName')" :aria-label="t('infra.filterProcesses')" @input="refreshHostProcesses" />
         </div>
         <p v-if="processesError" class="log-error">{{ processesError }}</p>
         <div class="infra-procs">
@@ -239,11 +240,11 @@ onUnmounted(() => {
             <thead>
               <tr>
                 <SortHeader label="PID" :active="processOrder.key === 'pid'" :dir="processOrder.dir" @sort="sortProcesses('pid')" />
-                <SortHeader label="Nome" :active="processOrder.key === 'name'" :dir="processOrder.dir" @sort="sortProcesses('name')" />
+                <SortHeader :label="t('infra.name')" :active="processOrder.key === 'name'" :dir="processOrder.dir" @sort="sortProcesses('name')" />
                 <SortHeader label="CPU" :active="processOrder.key === 'cpu'" :dir="processOrder.dir" @sort="sortProcesses('cpu')" />
-                <SortHeader label="Mem" :active="processOrder.key === 'memory'" :dir="processOrder.dir" @sort="sortProcesses('memory')" />
-                <SortHeader label="Tempo" :active="processOrder.key === 'elapsed'" :dir="processOrder.dir" @sort="sortProcesses('elapsed')" />
-                <SortHeader label="Comando" :active="processOrder.key === 'command'" :dir="processOrder.dir" @sort="sortProcesses('command')" />
+                <SortHeader :label="t('infra.memoryShort')" :active="processOrder.key === 'memory'" :dir="processOrder.dir" @sort="sortProcesses('memory')" />
+                <SortHeader :label="t('infra.time')" :active="processOrder.key === 'elapsed'" :dir="processOrder.dir" @sort="sortProcesses('elapsed')" />
+                <SortHeader :label="t('infra.command')" :active="processOrder.key === 'command'" :dir="processOrder.dir" @sort="sortProcesses('command')" />
                 <th />
               </tr>
             </thead>
@@ -252,22 +253,22 @@ onUnmounted(() => {
                 <td>{{ proc.pid }}</td><td>{{ proc.name }}</td><td>{{ proc.cpuPercent }}%</td><td>{{ proc.memoryPercent }}%</td><td>{{ elapsedLabel(proc.elapsedSeconds) }}</td>
                 <td class="infra-cmd" :title="proc.command">{{ proc.command }}</td>
                 <td class="infra-proc-act">
-                  <template v-if="pendingKill(proc)"><button type="button" class="action-primary" @click="emit('review')">Revisar</button><button type="button" class="action-secondary" @click="emit('reject', pendingKill(proc)!.id)">Recusar</button></template>
-                  <button v-else type="button" class="infra-act infra-danger" @click="askKill(proc)">Encerrar</button>
+                  <template v-if="pendingKill(proc)"><button type="button" class="action-primary" @click="emit('review')">{{ t("agents.reviewAction") }}</button><button type="button" class="action-secondary" @click="emit('reject', pendingKill(proc)!.id)">{{ t("common.reject") }}</button></template>
+                  <button v-else type="button" class="infra-act infra-danger" @click="askKill(proc)">{{ t("infra.killProcess") }}</button>
                 </td>
               </tr>
             </tbody>
           </table>
-          <p v-else class="log-quiet">Nenhum processo.</p>
+          <p v-else class="log-quiet">{{ t("infra.noProcesses") }}</p>
         </div>
       </InfraPanel>
 
-      <InfraPanel title="Containers" :meta="`${runningCount} rodando, ${stoppedCount} ${stoppedCount === 1 ? 'parado' : 'parados'}`">
-        <div class="infra-filters" role="group" aria-label="Filtrar containers">
+      <InfraPanel title="Containers" :meta="t('infra.containersMeta', { running: runningCount, stopped: stoppedCount, stoppedLabel: stoppedCount === 1 ? t('infra.stoppedOne') : t('infra.stoppedMany') })">
+        <div class="infra-filters" role="group" :aria-label="t('infra.filterContainers')">
           <button v-for="item in filterLabels" :key="item.key" type="button" :class="['infra-chip', { active: filter === item.key }]" :aria-pressed="filter === item.key" @click="filter = item.key">
-            {{ item.label }} <small>{{ counts[item.key] }}</small>
+            {{ t(item.label) }} <small>{{ counts[item.key] }}</small>
           </button>
-          <input v-model="containerQuery" class="infra-search" type="search" placeholder="Filtrar por nome, imagem, porta…" aria-label="Filtrar containers" />
+          <input v-model="containerQuery" class="infra-search" type="search" :placeholder="t('infra.containerQuery')" :aria-label="t('infra.filterContainers')" />
         </div>
 
         <div v-if="visibleContainers.length" class="infra-procs infra-containers">
@@ -275,10 +276,10 @@ onUnmounted(() => {
             <thead>
               <tr>
                 <SortHeader label="Container" :active="containerSort.key === 'name'" :dir="containerSort.dir" @sort="sortContainers('name')" />
-                <SortHeader label="Estado" :active="containerSort.key === 'state'" :dir="containerSort.dir" @sort="sortContainers('state')" />
+                <SortHeader :label="t('infra.state')" :active="containerSort.key === 'state'" :dir="containerSort.dir" @sort="sortContainers('state')" />
                 <SortHeader label="CPU" :active="containerSort.key === 'cpu'" :dir="containerSort.dir" @sort="sortContainers('cpu')" />
-                <SortHeader label="Memória" :active="containerSort.key === 'memory'" :dir="containerSort.dir" @sort="sortContainers('memory')" />
-                <SortHeader label="Status e portas" :active="containerSort.key === 'status'" :dir="containerSort.dir" @sort="sortContainers('status')" />
+                <SortHeader :label="t('infra.memory')" :active="containerSort.key === 'memory'" :dir="containerSort.dir" @sort="sortContainers('memory')" />
+                <SortHeader :label="t('infra.statusAndPorts')" :active="containerSort.key === 'status'" :dir="containerSort.dir" @sort="sortContainers('status')" />
                 <th />
               </tr>
             </thead>
@@ -288,35 +289,35 @@ onUnmounted(() => {
                   <td>
                     <div class="infra-name"><strong>{{ container.name }}</strong><small>{{ container.image }}</small></div>
                   </td>
-                  <td><span class="infra-state-cell"><span :class="['infra-state', container.state]" aria-hidden="true" />{{ stateLabels[container.state] ?? container.state }}</span></td>
+                  <td><span class="infra-state-cell"><span :class="['infra-state', container.state]" aria-hidden="true" />{{ t(stateLabels[container.state]) }}</span></td>
                   <td class="infra-metric">{{ cpuLabel(container) }}</td>
                   <td class="infra-metric">{{ memoryLabel(container) }}</td>
                   <td class="infra-cmd" :title="container.status">{{ container.status }}<template v-if="container.ports.length"> · {{ container.ports.join(" · ") }}</template></td>
                   <td class="infra-proc-act">
                     <template v-if="pendingOf(container)">
-                      <span class="infra-awaiting">espera você</span>
-                      <button type="button" class="action-primary" @click="emit('confirm', pendingOf(container)!.id)">Aprovar</button>
-                      <button type="button" class="action-secondary" @click="emit('reject', pendingOf(container)!.id)">Recusar</button>
+                      <span class="infra-awaiting">{{ t("infra.waitsForYou") }}</span>
+                      <button type="button" class="action-primary" @click="emit('confirm', pendingOf(container)!.id)">{{ t("common.approve") }}</button>
+                      <button type="button" class="action-secondary" @click="emit('reject', pendingOf(container)!.id)">{{ t("common.reject") }}</button>
                     </template>
                     <template v-else-if="pendingRemoval(container)">
-                      <span class="infra-awaiting">exclusão aguarda você</span>
-                      <button type="button" class="action-primary" @click="emit('review')">Revisar</button>
-                      <button type="button" class="action-secondary" @click="emit('reject', pendingRemoval(container)!.id)">Recusar</button>
+                      <span class="infra-awaiting">{{ t("infra.removalWaits") }}</span>
+                      <button type="button" class="action-primary" @click="emit('review')">{{ t("agents.reviewAction") }}</button>
+                      <button type="button" class="action-secondary" @click="emit('reject', pendingRemoval(container)!.id)">{{ t("common.reject") }}</button>
                     </template>
                     <template v-else>
-                      <button v-if="container.state === 'running'" type="button" class="infra-act" @click="toggleContainerProcesses(container)">{{ openProcesses === container.id ? "Ocultar" : "Processos" }}</button>
-                      <button v-for="action in actionsFor(container)" :key="action" type="button" class="infra-act" @click="ask(container, action)">{{ actionLabels[action] }}</button>
-                      <button v-if="container.controllable && container.state !== 'running'" type="button" class="infra-act infra-danger" @click="askRemove(container)">Excluir</button>
-                      <span v-if="!container.controllable" class="infra-readonly">Só leitura</span>
+                      <button v-if="container.state === 'running'" type="button" class="infra-act" @click="toggleContainerProcesses(container)">{{ openProcesses === container.id ? t("infra.hideProcesses") : t("infra.processes") }}</button>
+                      <button v-for="action in actionsFor(container)" :key="action" type="button" class="infra-act" @click="ask(container, action)">{{ t(actionLabels[action]) }}</button>
+                      <button v-if="container.controllable && container.state !== 'running'" type="button" class="infra-act infra-danger" @click="askRemove(container)">{{ t("common.delete") }}</button>
+                      <span v-if="!container.controllable" class="infra-readonly">{{ t("infra.readOnly") }}</span>
                     </template>
                   </td>
                 </tr>
                 <tr v-if="openProcesses === container.id" class="infra-subrow">
                   <td colspan="6">
                     <p v-if="containerProcessesError" class="log-error">{{ containerProcessesError }}</p>
-                    <p v-else-if="!containerProcesses.length" class="log-quiet">Lendo processos…</p>
+                    <p v-else-if="!containerProcesses.length" class="log-quiet">{{ t("infra.readingProcesses") }}</p>
                     <table v-else class="infra-subtable">
-                      <thead><tr><th>PID</th><th>usuário</th><th>CPU</th><th>mem</th><th>tempo</th><th>comando</th></tr></thead>
+                      <thead><tr><th>PID</th><th>{{ t("infra.userColumn") }}</th><th>CPU</th><th>{{ t("infra.memColumn") }}</th><th>{{ t("infra.timeColumn") }}</th><th>{{ t("infra.commandColumn") }}</th></tr></thead>
                       <tbody><tr v-for="proc in containerProcesses" :key="proc.pid"><td>{{ proc.pid }}</td><td>{{ proc.user }}</td><td>{{ proc.cpuPercent }}%</td><td>{{ proc.memoryPercent }}%</td><td>{{ proc.elapsed }}</td><td class="infra-cmd" :title="proc.command">{{ proc.command }}</td></tr></tbody>
                     </table>
                   </td>
@@ -325,12 +326,12 @@ onUnmounted(() => {
             </tbody>
           </table>
         </div>
-        <p v-else class="log-quiet">Nenhum container neste filtro.</p>
+        <p v-else class="log-quiet">{{ t("infra.noContainers") }}</p>
       </InfraPanel>
       </div>
     </div>
 
-    <p v-if="casaosMissing" class="infra-hint">CasaOS fora da lista: defina CASAOS_BASE_URL, CASAOS_USERNAME e CASAOS_PASSWORD no .env para incluir o servidor.</p>
+    <p v-if="casaosMissing" class="infra-hint">{{ t("infra.casaosMissing") }}</p>
   </div>
 </template>
 

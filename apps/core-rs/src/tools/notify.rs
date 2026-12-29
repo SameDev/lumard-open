@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -104,7 +105,7 @@ impl LumardTool for AlertUserTool {
         "notify.alert_user"
     }
     fn description(&self) -> &'static str {
-        "Avisa o usuário diretamente (notificação no desktop e, se configurado, Telegram) quando algo é importante e vale a pena interromper. Use só quando realmente valer a pena — não chame se não houver nada relevante. O que é informativo e pode esperar (notícias, novidades) vai com delivery=digest e sai no próximo resumo do dia."
+        tr("Avisa o usuário diretamente (notificação no desktop e, se configurado, Telegram) quando algo é importante e vale a pena interromper. Use só quando realmente valer a pena — não chame se não houver nada relevante. O que é informativo e pode esperar (notícias, novidades) vai com delivery=digest e sai no próximo resumo do dia.", "Alerts the user directly (desktop notification and, if configured, Telegram) when something is important and worth interrupting. Use it only when it is really worth it — do not call it if there is nothing relevant. What is informative and can wait (news, updates) goes with delivery=digest and comes out in the next daily summary.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -116,7 +117,7 @@ impl LumardTool for AlertUserTool {
         10_000
     }
     fn parameters(&self) -> Value {
-        json!({ "type": "object", "properties": { "title": { "type": "string", "minLength": 1, "maxLength": 120 }, "message": { "type": "string", "minLength": 1, "maxLength": 1000 }, "delivery": { "type": "string", "enum": ["now", "digest"], "description": "now (padrão) interrompe agora; digest junta no próximo resumo do dia." } }, "required": ["title", "message"], "additionalProperties": false })
+        json!({ "type": "object", "properties": { "title": { "type": "string", "minLength": 1, "maxLength": 120 }, "message": { "type": "string", "minLength": 1, "maxLength": 1000 }, "delivery": { "type": "string", "enum": ["now", "digest"], "description": tr("now (padrão) interrompe agora; digest junta no próximo resumo do dia.", "now (default) interrupts now; digest adds it to the next daily summary.") } }, "required": ["title", "message"], "additionalProperties": false })
     }
     async fn execute(&self, _ctx: &ToolContext, input: Value) -> ToolOutcome {
         let title = input
@@ -134,8 +135,11 @@ impl LumardTool for AlertUserTool {
         if title.is_empty() || message.is_empty() {
             return ToolOutcome::err(
                 "INVALID_TOOL_INPUT",
-                "title e message são obrigatórios.",
-                "Entrada inválida",
+                tr(
+                    "title e message são obrigatórios.",
+                    "title and message are required.",
+                ),
+                tr("Entrada inválida", "Invalid input"),
             );
         }
         let delivery = Delivery::from_input(&input);
@@ -143,8 +147,11 @@ impl LumardTool for AlertUserTool {
             if let Err(error) = crate::digest::push(&self.db, &title, &message) {
                 return ToolOutcome::err(
                     "NOTIFY_QUEUE_FAILED",
-                    format!("Não consegui guardar o aviso para o resumo: {error}"),
-                    "Falha ao guardar o aviso",
+                    trf!(
+                        "Não consegui guardar o aviso para o resumo: {error}",
+                        "I could not keep the alert for the summary: {error}"
+                    ),
+                    tr("Falha ao guardar o aviso", "Failed to keep the alert"),
                 );
             }
             record_event(
@@ -158,14 +165,17 @@ impl LumardTool for AlertUserTool {
             );
             return ToolOutcome::ok(
                 json!({ "title": title, "queued": true }),
-                format!("Guardado para o próximo resumo: {title}"),
+                trf!(
+                    "Guardado para o próximo resumo: {title}",
+                    "Kept for the next summary: {title}"
+                ),
             );
         }
         if !self.allow_call(delivery == Delivery::Essential) {
             return ToolOutcome::err(
                 "NOTIFY_RATE_LIMITED",
-                "Limite de avisos proativos por hora atingido; aguarde antes de avisar de novo.",
-                "Limite de avisos atingido",
+                tr("Limite de avisos proativos por hora atingido; aguarde antes de avisar de novo.", "Hourly limit of proactive alerts reached; wait before alerting again."),
+                tr("Limite de avisos atingido", "Alert limit reached"),
             );
         }
 
@@ -190,7 +200,7 @@ impl LumardTool for AlertUserTool {
 
         ToolOutcome::ok(
             json!({ "title": title, "desktopNotified": true, "telegramNotified": telegram_notified }),
-            format!("O usuário avisado: {title}"),
+            trf!("O usuário avisado: {title}", "User alerted: {title}"),
         )
     }
 }

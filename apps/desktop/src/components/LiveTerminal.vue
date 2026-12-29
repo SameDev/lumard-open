@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, type MessageKey } from "../i18n/index.js";
 import { nextTick, onMounted, onUnmounted, ref } from "vue";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
@@ -9,7 +10,7 @@ const props = defineProps<{ coreUrl: string; token: string; terminalId: string; 
 const emit = defineEmits<{ dismiss: []; openInTerminal: [] }>();
 
 const host = ref<HTMLElement | null>(null);
-const status = ref("Conectando…");
+const status = ref<MessageKey>("terminal.connecting");
 
 let terminal: Terminal | undefined;
 let socket: WebSocket | undefined;
@@ -37,13 +38,13 @@ onMounted(async () => {
   fit.fit();
   const connection = new WebSocket(`${props.coreUrl.replace(/^http/, "ws")}/v1/terminals/${encodeURIComponent(props.terminalId)}/stream`, [`lumard-token.${props.token}`]);
   socket = connection;
-  connection.onopen = () => { status.value = "Ao vivo"; fit.fit(); sendControl({ type: "resize", cols: instance.cols, rows: instance.rows }); };
-  connection.onclose = () => { status.value = "Encerrado"; };
-  connection.onerror = () => { status.value = "Falha na conexão"; };
+  connection.onopen = () => { status.value = "terminal.live"; fit.fit(); sendControl({ type: "resize", cols: instance.cols, rows: instance.rows }); };
+  connection.onclose = () => { status.value = "terminal.closed"; };
+  connection.onerror = () => { status.value = "terminal.connectionFailed"; };
   connection.onmessage = (event) => {
     const message = JSON.parse(event.data) as { type?: string; data?: string; message?: string };
     if (message.type === "output" && typeof message.data === "string") instance.write(message.data);
-    if (message.type === "error") instance.write(`\r\n\x1b[31m${message.message ?? "Erro no terminal."}\x1b[0m\r\n`);
+    if (message.type === "error") instance.write(`\r\n\x1b[31m${message.message ?? t("terminal.error")}\x1b[0m\r\n`);
   };
   instance.onData((data) => sendControl({ type: "input", data }));
   resizeObserver = new ResizeObserver(() => { fit.fit(); sendControl({ type: "resize", cols: instance.cols, rows: instance.rows }); });
@@ -58,12 +59,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="live-terminal" aria-label="Terminal ao vivo">
+  <section class="live-terminal" :aria-label="t('terminal.liveLabel')">
     <header>
       <span><i class="icon-[lucide--square-terminal]" /> {{ title }}</span>
-      <span class="live-terminal-status" :class="{ live: status === 'Ao vivo' }"><i class="icon-[lucide--circle]" /> {{ status }}</span>
-      <button type="button" class="icon-button" title="Abrir na página Terminal" aria-label="Abrir na página Terminal" @click="emit('openInTerminal')"><i class="icon-[lucide--external-link]" /></button>
-      <button type="button" class="icon-button" title="Ocultar (o terminal continua rodando)" aria-label="Ocultar terminal" @click="emit('dismiss')"><i class="icon-[lucide--x]" /></button>
+      <span class="live-terminal-status" :class="{ live: status === 'terminal.live' }"><i class="icon-[lucide--circle]" /> {{ t(status) }}</span>
+      <button type="button" class="icon-button" :title="t('terminal.openInPage')" :aria-label="t('terminal.openInPage')" @click="emit('openInTerminal')"><i class="icon-[lucide--external-link]" /></button>
+      <button type="button" class="icon-button" :title="t('terminal.hideHint')" :aria-label="t('terminal.hide')" @click="emit('dismiss')"><i class="icon-[lucide--x]" /></button>
     </header>
     <div ref="host" class="live-terminal-host" />
   </section>

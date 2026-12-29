@@ -119,6 +119,7 @@ export const eventSchema = z.object({
     "voice.level",
     "voice.panel",
     "voice.command",
+    "settings.updated",
     "ollama.pull.progress",
     "ollama.pull.completed",
     "ollama.pull.failed",
@@ -345,7 +346,9 @@ export const updateRoutineInputSchema = z.object({ enabled: z.boolean().optional
 
 export const uiThemeSchema = z.enum(["system", "light", "dark"]);
 export type UiTheme = z.infer<typeof uiThemeSchema>;
-export const uiPreferencesSchema = z.object({ defaultMode: z.enum(["auto", "private", "fast", "think"]), voiceReplies: z.boolean(), localControl: z.boolean().default(false), systemNotifications: z.boolean().default(false), theme: uiThemeSchema.default("system") });
+export const uiLanguageSchema = z.enum(["en", "pt-BR"]);
+export type UiLanguage = z.infer<typeof uiLanguageSchema>;
+export const uiPreferencesSchema = z.object({ defaultMode: z.enum(["auto", "private", "fast", "think"]), voiceReplies: z.boolean(), localControl: z.boolean().default(false), systemNotifications: z.boolean().default(false), theme: uiThemeSchema.default("system"), language: uiLanguageSchema.default("pt-BR") });
 export type UiPreferences = z.infer<typeof uiPreferencesSchema>;
 export const updateUiPreferencesInputSchema = uiPreferencesSchema;
 

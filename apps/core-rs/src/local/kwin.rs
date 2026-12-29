@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -83,9 +84,12 @@ async fn run_script(body: &str) -> Result<String, String> {
     let marker = format!("LUMARD:{nonce}:");
     let source = body.replace("__MARK__", &marker);
     let path = std::env::temp_dir().join(format!("lumard-kwin-{nonce}.js"));
-    tokio::fs::write(&path, source)
-        .await
-        .map_err(|error| format!("não consegui preparar o script: {error}"))?;
+    tokio::fs::write(&path, source).await.map_err(|error| {
+        trf!(
+            "não consegui preparar o script: {error}",
+            "could not prepare the script: {error}"
+        )
+    })?;
     let name = format!("lumard-{nonce}");
     let result = run_loaded_script(&path.to_string_lossy(), &name, &marker).await;
     let _ = tokio::fs::remove_file(&path).await;
@@ -114,12 +118,15 @@ async fn run_loaded_script(path: &str, name: &str, marker: &str) -> Result<Strin
         name,
     ])
     .await
-    .ok_or("O KWin não respondeu (isto exige KDE Plasma 6).")?;
+    .ok_or(tr(
+        "O KWin não respondeu (isto exige KDE Plasma 6).",
+        "KWin did not answer (this requires KDE Plasma 6).",
+    ))?;
     let id: i64 = loaded
         .split_whitespace()
         .nth(1)
         .and_then(|value| value.parse().ok())
-        .ok_or("O KWin recusou o script.")?;
+        .ok_or(tr("O KWin recusou o script.", "KWin refused the script."))?;
     busctl(&[
         "call",
         "org.kde.KWin",
@@ -128,7 +135,10 @@ async fn run_loaded_script(path: &str, name: &str, marker: &str) -> Result<Strin
         "run",
     ])
     .await
-    .ok_or("O KWin não executou o script.")?;
+    .ok_or(tr(
+        "O KWin não executou o script.",
+        "KWin did not run the script.",
+    ))?;
     for _ in 0..POLL_ATTEMPTS {
         tokio::time::sleep(POLL_STEP).await;
         let journal = Command::new("journalctl")
@@ -145,19 +155,33 @@ async fn run_loaded_script(path: &str, name: &str, marker: &str) -> Result<Strin
             .stdin(Stdio::null())
             .output()
             .await
-            .map_err(|error| format!("não consegui ler o retorno do KWin: {error}"))?;
+            .map_err(|error| {
+                trf!(
+                    "não consegui ler o retorno do KWin: {error}",
+                    "could not read the KWin reply: {error}"
+                )
+            })?;
         let text = String::from_utf8_lossy(&journal.stdout);
         if let Some(line) = text.lines().rev().find_map(|line| line.split_once(marker)) {
             return Ok(line.1.trim().to_string());
         }
     }
-    Err("O KWin não devolveu o resultado a tempo.".to_string())
+    Err(tr(
+        "O KWin não devolveu o resultado a tempo.",
+        "KWin did not return the result in time.",
+    )
+    .to_string())
 }
 
 pub async fn list_windows() -> Result<Vec<WindowInfo>, String> {
     let raw = run_script(LIST_SCRIPT).await?;
-    serde_json::from_str(&raw)
-        .map_err(|_| "O KWin devolveu uma lista de janelas ilegível.".to_string())
+    serde_json::from_str(&raw).map_err(|_| {
+        tr(
+            "O KWin devolveu uma lista de janelas ilegível.",
+            "KWin returned an unreadable window list.",
+        )
+        .to_string()
+    })
 }
 
 /// The window that has focus right now, if any.
@@ -170,11 +194,15 @@ pub async fn active_window() -> Option<WindowInfo> {
 
 pub async fn focus_window(id: &str) -> Result<(), String> {
     if !is_window_id(id) {
-        return Err("Identificador de janela inválido.".to_string());
+        return Err(tr(
+            "Identificador de janela inválido.",
+            "Invalid window identifier.",
+        )
+        .to_string());
     }
     match run_script(&focus_script(id)).await?.as_str() {
         "ok" => Ok(()),
-        _ => Err("A janela não existe mais.".to_string()),
+        _ => Err(tr("A janela não existe mais.", "The window no longer exists.").to_string()),
     }
 }
 
@@ -189,11 +217,17 @@ pub async fn set_workspace(number: u32) -> Result<(), String> {
         &number.to_string(),
     ])
     .await
-    .ok_or("O KWin não respondeu (isto exige KDE Plasma 6).")?;
+    .ok_or(tr(
+        "O KWin não respondeu (isto exige KDE Plasma 6).",
+        "KWin did not answer (this requires KDE Plasma 6).",
+    ))?;
     if reply.ends_with("true") || current_workspace().await == Some(number) {
         Ok(())
     } else {
-        Err(format!("O workspace {number} não existe."))
+        Err(trf!(
+            "O workspace {number} não existe.",
+            "Workspace {number} does not exist."
+        ))
     }
 }
 

@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { agentSessionsResponseSchema, agentUsageResponseSchema, type AgentSession, type AgentUsage, type TerminalDescriptor } from "@lumard/contracts";
 import { request, token } from "../lib/api.js";
@@ -24,7 +25,7 @@ async function refreshSessions(localControl: boolean) {
     error.value = "";
   } catch (cause) {
     sessions.value = [];
-    error.value = cause instanceof Error ? cause.message : "Não foi possível ler os agentes da máquina.";
+    error.value = cause instanceof Error ? cause.message : t("agents.missionFailed");
   }
   terminals.value = localControl ? await request<TerminalDescriptor[]>("/v1/terminals").catch(() => []) : [];
   now.value = Date.now();

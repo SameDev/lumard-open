@@ -13,6 +13,19 @@ pub enum CoreSignal {
     Alert(String),
     /// `mute`, `unmute` or `listen`, sent by the app through the Core.
     Command(String),
+    /// `en` or `pt-BR`, when the app connects or the user changes it.
+    Language(String),
+}
+
+fn language_from(raw: &str) -> Option<String> {
+    let event: Value = serde_json::from_str(raw).ok()?;
+    if event.get("type").and_then(Value::as_str) != Some("settings.updated") {
+        return None;
+    }
+    event
+        .pointer("/payload/language")?
+        .as_str()
+        .map(str::to_string)
 }
 
 fn command_from(raw: &str) -> Option<String> {
@@ -81,12 +94,17 @@ async fn listen(core: &CoreClient, alerts: &mpsc::Sender<CoreSignal>) -> Result<
         .await
         .map_err(|error| error.to_string())?;
     tracing::info!("ouvindo avisos proativos do Core");
+    if let Some(language) = core.language().await {
+        let _ = alerts.send(CoreSignal::Language(language)).await;
+    }
     while let Some(message) = socket.next().await {
         if let Message::Text(text) = message.map_err(|error| error.to_string())? {
             if let Some(alert) = alert_text(text.as_str()) {
                 let _ = alerts.send(CoreSignal::Alert(alert)).await;
             } else if let Some(command) = command_from(text.as_str()) {
                 let _ = alerts.send(CoreSignal::Command(command)).await;
+            } else if let Some(language) = language_from(text.as_str()) {
+                let _ = alerts.send(CoreSignal::Language(language)).await;
             }
         }
     }
@@ -96,6 +114,18 @@ async fn listen(core: &CoreClient, alerts: &mpsc::Sender<CoreSignal>) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_language_from_a_settings_change() {
+        assert_eq!(
+            language_from(r#"{"type":"settings.updated","payload":{"language":"en"}}"#).as_deref(),
+            Some("en")
+        );
+        assert_eq!(
+            language_from(r#"{"type":"voice.state","payload":{"language":"en"}}"#),
+            None
+        );
+    }
 
     #[test]
     fn reads_commands_sent_by_the_app() {

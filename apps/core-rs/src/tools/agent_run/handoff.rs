@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
@@ -41,13 +42,19 @@ pub async fn start_handoff(
     if !AGENTS.contains(&target) {
         return Err(error(
             "INVALID_AGENT",
-            "A CLI deve ser claude, codex, opencode ou agy.",
+            tr(
+                "A CLI deve ser claude, codex, opencode ou agy.",
+                "The CLI must be claude, codex, opencode or agy.",
+            ),
         ));
     }
     if !agent_installed(target) {
         return Err(error(
             "AGENT_NOT_INSTALLED",
-            "Essa CLI não está instalada neste computador.",
+            tr(
+                "Essa CLI não está instalada neste computador.",
+                "That CLI is not installed on this computer.",
+            ),
         ));
     }
     let mut previous = db
@@ -57,19 +64,28 @@ pub async fn start_handoff(
         .ok_or_else(|| {
             error(
                 "RUN_NOT_FOUND",
-                format!("Não achei a sessão de agente \"{id}\"."),
+                trf!(
+                    "Não achei a sessão de agente \"{id}\".",
+                    "I did not find the agent session \"{id}\"."
+                ),
             )
         })?;
     if target == previous.agent {
         return Err(error(
             "HANDOFF_SAME_AGENT",
-            "Escolha uma CLI diferente da que atingiu o limite.",
+            tr(
+                "Escolha uma CLI diferente da que atingiu o limite.",
+                "Pick a CLI other than the one that hit the limit.",
+            ),
         ));
     }
     if previous.review.is_some() || previous.handoff_to.is_some() {
         return Err(error(
             "HANDOFF_UNAVAILABLE",
-            "Esta sessão já foi revisada ou continuada.",
+            tr(
+                "Esta sessão já foi revisada ou continuada.",
+                "This session was already reviewed or continued.",
+            ),
         ));
     }
     let descriptor = terminals.descriptor(&previous.terminal_id);
@@ -82,7 +98,10 @@ pub async fn start_handoff(
     {
         return Err(error(
             "LIMIT_NOT_DETECTED",
-            "Só é possível continuar quando a tela mostra o limite de uso da CLI.",
+            tr(
+                "Só é possível continuar quando a tela mostra o limite de uso da CLI.",
+                "You can only continue when the screen shows the CLI's usage limit.",
+            ),
         ));
     }
 
@@ -96,7 +115,10 @@ pub async fn start_handoff(
     if competing {
         return Err(error(
             "WORKTREE_BUSY",
-            "Outra sessão ainda está ativa neste worktree.",
+            tr(
+                "Outra sessão ainda está ativa neste worktree.",
+                "Another session is still active in this worktree.",
+            ),
         ));
     }
 
@@ -127,7 +149,10 @@ pub async fn start_handoff(
     let mut diff = String::new();
     for path in paths.into_iter().take(40) {
         if diff.chars().count() >= 14_000 {
-            diff.push_str("\n[diff acumulado truncado]\n");
+            diff.push_str(tr(
+                "\n[diff acumulado truncado]\n",
+                "\n[accumulated diff truncated]\n",
+            ));
             break;
         }
         if let Ok(file) = agent_review::file_diff(&previous, &path).await {
@@ -135,7 +160,10 @@ pub async fn start_handoff(
             let text: String = file.diff.chars().take(remaining).collect();
             diff.push_str(&format!("\n--- {} ---\n{}\n", file.path, text));
             if file.truncated || text.chars().count() < file.diff.chars().count() {
-                diff.push_str("\n[diff acumulado truncado]\n");
+                diff.push_str(tr(
+                    "\n[diff acumulado truncado]\n",
+                    "\n[accumulated diff truncated]\n",
+                ));
                 break;
             }
         }
@@ -176,7 +204,7 @@ pub async fn start_handoff(
         .map_err(|reason| {
             error(
                 "HANDOFF_LAUNCH_FAILED",
-                format!("A sessão anterior foi encerrada, mas não consegui iniciar a nova CLI ({reason})."),
+                trf!("A sessão anterior foi encerrada, mas não consegui iniciar a nova CLI ({reason}).", "The previous session was closed, but I could not start the new CLI ({reason})."),
             )
         })?;
     let now = now();
@@ -202,14 +230,17 @@ pub async fn start_handoff(
         ..RunRecord::default()
     };
     {
-        let conn = db
-            .lock()
-            .map_err(|_| error("DB_UNAVAILABLE", "Banco indisponível."))?;
+        let conn = db.lock().map_err(|_| {
+            error(
+                "DB_UNAVAILABLE",
+                tr("Banco indisponível.", "Database unavailable."),
+            )
+        })?;
         agent_runs::upsert(&conn, &previous).map_err(|message| error("RUN_NOT_SAVED", message))?;
         agent_runs::upsert(&conn, &continued).map_err(|message| error("RUN_NOT_SAVED", message))?;
     }
     let warnings = if target == "agy" {
-        vec!["Antigravity inicia com --dangerously-skip-permissions; comandos destrutivos podem executar sem confirmação.".to_string()]
+        vec![tr("Antigravity inicia com --dangerously-skip-permissions; comandos destrutivos podem executar sem confirmação.", "Antigravity starts with --dangerously-skip-permissions; destructive commands may run without confirmation.").to_string()]
     } else {
         Vec::new()
     };
@@ -231,8 +262,9 @@ pub async fn handoff_tool(
     match start_handoff(db, terminals, id, target).await {
         Ok(data) => ToolOutcome::ok(
             data.clone(),
-            format!(
+            trf!(
                 "Continuação iniciada com {} no mesmo worktree",
+                "Continuation started with {} in the same worktree",
                 data.get("run")
                     .and_then(|run| run.get("agent"))
                     .and_then(Value::as_str)

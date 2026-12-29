@@ -1,6 +1,7 @@
 use axum::extract::State;
 use axum::Json;
 use chrono::{Duration, Utc};
+use lumard_language::tr;
 use rusqlite::params;
 use serde_json::{json, Value};
 
@@ -16,15 +17,15 @@ pub async fn activity(State(state): State<SharedState>) -> Result<Json<Value>, A
     for row in events.query_map([], |row| {
         let payload: Value = serde_json::from_str::<Value>(&row.get::<_, String>(2)?).unwrap_or_else(|_| json!({}));
         let title = match row.get::<_, String>(1)?.as_str() {
-            "assistant.message.completed" => "Resposta concluída",
-            "session.created" => "Conversa criada",
-            "terminal.opened" => "Terminal aberto",
-            "terminal.agent_finished" => "Agente terminou",
-            "terminal.agent_needs_input" => "Agente pede sua resposta",
-            "terminal.recovered" => "Agentes reanexados",
-            "project.changed" => "Projeto atualizado",
-            "project.file_changed" => "Mudanças não commitadas",
-            "project.commit_created" => "Novo commit",
+            "assistant.message.completed" => tr("Resposta concluída", "Answer finished"),
+            "session.created" => tr("Conversa criada", "Conversation created"),
+            "terminal.opened" => tr("Terminal aberto", "Terminal opened"),
+            "terminal.agent_finished" => tr("Agente terminou", "Agent finished"),
+            "terminal.agent_needs_input" => tr("Agente pede sua resposta", "Agent asks for your answer"),
+            "terminal.recovered" => tr("Agentes reanexados", "Agents reattached"),
+            "project.changed" => tr("Projeto atualizado", "Project updated"),
+            "project.file_changed" => tr("Mudanças não commitadas", "Uncommitted changes"),
+            "project.commit_created" => tr("Novo commit", "New commit"),
             "system.notification" => "Lumard",
             _ => "Atividade",
         };

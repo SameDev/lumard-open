@@ -1,3 +1,4 @@
+import { intlLocale, t, type MessageKey } from "../i18n/index.js";
 import { computed, ref } from "vue";
 import { containerProcessesResponseSchema, hostProcessesResponseSchema, infraSnapshotSchema, type ContainerProcess, type Confirmation, type HostProcess, type InfraContainer, type InfraContainerAction, type InfraSnapshot, type InfraSource } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -13,7 +14,7 @@ export interface InfraSample {
   txRate: number | null;
 }
 
-const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const decimal = computed(() => new Intl.NumberFormat(intlLocale.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${Math.round(bytes)} B`;
@@ -24,11 +25,11 @@ export function formatBytes(bytes: number): string {
     value /= 1024;
     unit += 1;
   }
-  return `${decimal.format(value)} ${units[unit]}`;
+  return `${decimal.value.format(value)} ${units[unit]}`;
 }
 
 export function formatPercent(value: number): string {
-  return `${decimal.format(value)}%`;
+  return `${decimal.value.format(value)}%`;
 }
 
 export function formatRate(bytesPerSecond: number | null): string {
@@ -50,10 +51,10 @@ export function nextSample(previous: { at: number; rx: number | null; tx: number
   return { at: now, cpu: host?.cpuPercent ?? null, rxRate: rate(rx, previous?.rx ?? null), txRate: rate(tx, previous?.tx ?? null) };
 }
 
-const verbs: Record<InfraContainerAction, string> = { start: "Iniciar", stop: "Parar", restart: "Reiniciar" };
+const actionKeys = { start: "wire.containerStart", stop: "wire.containerStop", restart: "wire.containerRestart" } as const satisfies Record<InfraContainerAction, MessageKey>;
 
 export function actionDescription(action: InfraContainerAction, container: string, sourceLabel: string): string {
-  return `${verbs[action]} o container ${container} (${sourceLabel})`;
+  return t(actionKeys[action], { name: container, source: sourceLabel });
 }
 
 export function actionsFor(container: InfraContainer): InfraContainerAction[] {
@@ -69,11 +70,11 @@ export function pendingFor(confirmations: Confirmation[], container: InfraContai
 }
 
 export function removeDescription(container: string, sourceLabel: string): string {
-  return `Excluir o container ${container} (${sourceLabel})`;
+  return t("wire.containerRemove", { name: container, source: sourceLabel });
 }
 
 export function killDescription(name: string, pid: number): string {
-  return `Encerrar o processo ${name} (PID ${pid})`;
+  return t("wire.processKill", { name, pid });
 }
 
 export function pendingRemoveFor(confirmations: Confirmation[], container: InfraContainer, sourceLabel: string): Confirmation | undefined {
@@ -122,7 +123,7 @@ export function useInfra(loadConfirmations: () => Promise<void>) {
       if (!next.sources.some((source) => source.id === activeSourceId.value)) activeSourceId.value = next.sources[0]?.id ?? "";
       error.value = "";
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "Não consegui ler a infraestrutura.";
+      error.value = failure instanceof Error ? failure.message : t("infra.loadFailed");
     } finally {
       loading.value = false;
     }
@@ -140,7 +141,7 @@ export function useInfra(loadConfirmations: () => Promise<void>) {
       await loadConfirmations();
       error.value = "";
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "Não consegui pedir a confirmação.";
+      error.value = failure instanceof Error ? failure.message : t("infra.requestFailed");
     }
   }
 
@@ -153,7 +154,7 @@ export function useInfra(loadConfirmations: () => Promise<void>) {
       await loadConfirmations();
       error.value = "";
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "Não consegui pedir a confirmação.";
+      error.value = failure instanceof Error ? failure.message : t("infra.requestFailed");
     }
   }
 
@@ -166,7 +167,7 @@ export function useInfra(loadConfirmations: () => Promise<void>) {
       await loadConfirmations();
       error.value = "";
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "Não consegui pedir a confirmação.";
+      error.value = failure instanceof Error ? failure.message : t("infra.requestFailed");
     }
   }
 

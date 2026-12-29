@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { computed, ref } from "vue";
 import type { Confirmation } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -35,7 +36,7 @@ export function useConfirmations(deps: UseConfirmationsDeps) {
       if (item) deps.onResolved?.(item.toolName);
       confirmationsOpen.value = false;
     } catch (error: unknown) {
-      pageError.value = error instanceof Error ? error.message : "Não foi possível confirmar a ação.";
+      pageError.value = error instanceof Error ? error.message : t("confirmations.confirmFailed");
     }
   }
 
@@ -46,14 +47,14 @@ export function useConfirmations(deps: UseConfirmationsDeps) {
       await loadConfirmations();
       confirmationsOpen.value = false;
     } catch (error: unknown) {
-      pageError.value = error instanceof Error ? error.message : "Não foi possível rejeitar a ação.";
+      pageError.value = error instanceof Error ? error.message : t("confirmations.rejectFailed");
     }
   }
 
   useCoreEvents().on((event) => {
     if (event.type === "system.notification" && event.payload.confirmation === true) {
       void loadConfirmations();
-      deps.notify("Lumard", String(event.payload.message ?? "Ação aguardando confirmação"));
+      deps.notify("Lumard", String(event.payload.message ?? t("confirmations.waiting")));
     }
   });
 

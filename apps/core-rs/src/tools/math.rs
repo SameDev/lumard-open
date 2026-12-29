@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::{tr, trf};
 use serde_json::{json, Value};
 
 use crate::tool_sdk::{ContentTrust, LumardTool, RiskLevel, ToolContext, ToolOutcome};
@@ -16,7 +17,7 @@ impl LumardTool for MathCalculateTool {
     }
 
     fn description(&self) -> &'static str {
-        "Calcula uma expressão localmente. Aceita +, -, *, /, %, potências, parênteses, pi, e, sqrt, sin, cos, tan, ln, log base 10, abs e exp. Trigonometria usa radianos. Decimais usam ponto."
+        tr("Calcula uma expressão localmente. Aceita +, -, *, /, %, potências, parênteses, pi, e, sqrt, sin, cos, tan, ln, log base 10, abs e exp. Trigonometria usa radianos. Decimais usam ponto.", "Calculates an expression locally. Accepts +, -, *, /, %, powers, parentheses, pi, e, sqrt, sin, cos, tan, ln, log base 10, abs and exp. Trigonometry uses radians. Decimals use a point.")
     }
 
     fn risk(&self) -> RiskLevel {
@@ -42,12 +43,18 @@ impl LumardTool for MathCalculateTool {
 
     async fn execute(&self, _ctx: &ToolContext, input: Value) -> ToolOutcome {
         let Some(expression) = input.get("expression").and_then(Value::as_str) else {
-            return invalid("Informe a expressão matemática.");
+            return invalid(tr(
+                "Informe a expressão matemática.",
+                "Give the math expression.",
+            ));
         };
         match evaluate(expression, None) {
             Ok(value) => ToolOutcome::ok(
                 json!({ "expression": expression, "value": value }),
-                format!("Expressão calculada: {value}"),
+                trf!(
+                    "Expressão calculada: {value}",
+                    "Expression calculated: {value}"
+                ),
             ),
             Err(error) => invalid(&error),
         }
@@ -61,7 +68,7 @@ impl LumardTool for MathPlotTool {
     }
 
     fn description(&self) -> &'static str {
-        "Amostra uma função f(x) em um intervalo para construir um gráfico. Aceita as operações e funções de math.calculate, mais a variável x. Pontos fora do domínio ficam como null."
+        tr("Amostra uma função f(x) em um intervalo para construir um gráfico. Aceita as operações e funções de math.calculate, mais a variável x. Pontos fora do domínio ficam como null.", "Samples a function f(x) over an interval to build a graph. Accepts the operations and functions of math.calculate, plus the variable x. Points outside the domain are null.")
     }
 
     fn risk(&self) -> RiskLevel {
@@ -92,13 +99,16 @@ impl LumardTool for MathPlotTool {
 
     async fn execute(&self, _ctx: &ToolContext, input: Value) -> ToolOutcome {
         let Some(expression) = input.get("expression").and_then(Value::as_str) else {
-            return invalid("Informe a expressão f(x).");
+            return invalid(tr("Informe a expressão f(x).", "Give the expression f(x)."));
         };
         let (Some(x_min), Some(x_max)) = (
             input.get("xMin").and_then(Value::as_f64),
             input.get("xMax").and_then(Value::as_f64),
         ) else {
-            return invalid("Informe os limites numéricos xMin e xMax.");
+            return invalid(tr(
+                "Informe os limites numéricos xMin e xMax.",
+                "Give the numeric limits xMin and xMax.",
+            ));
         };
         let point_count = input.get("points").and_then(Value::as_u64).unwrap_or(61) as usize;
         if !x_min.is_finite()
@@ -107,7 +117,10 @@ impl LumardTool for MathPlotTool {
             || !(x_max - x_min).is_finite()
             || !(3..=MAX_PLOT_POINTS).contains(&point_count)
         {
-            return invalid("O intervalo precisa ser finito e crescente, com 3 a 201 pontos.");
+            return invalid(tr(
+                "O intervalo precisa ser finito e crescente, com 3 a 201 pontos.",
+                "The interval must be finite and increasing, with 3 to 201 points.",
+            ));
         }
         let step = (x_max - x_min) / (point_count - 1) as f64;
         let points = (0..point_count)
@@ -118,7 +131,10 @@ impl LumardTool for MathPlotTool {
             })
             .collect::<Vec<_>>();
         if points.iter().all(|point| point["y"].is_null()) {
-            return invalid("A expressão não produziu valores válidos nesse intervalo.");
+            return invalid(tr(
+                "A expressão não produziu valores válidos nesse intervalo.",
+                "The expression produced no valid values in that interval.",
+            ));
         }
         ToolOutcome::ok(
             json!({
@@ -127,7 +143,10 @@ impl LumardTool for MathPlotTool {
                 "xMax": x_max,
                 "points": points,
             }),
-            format!("Amostrei {point_count} pontos de f(x) = {expression}"),
+            trf!(
+                "Amostrei {point_count} pontos de f(x) = {expression}",
+                "I sampled {point_count} points of f(x) = {expression}"
+            ),
         )
     }
 }
@@ -136,26 +155,38 @@ fn invalid(message: &str) -> ToolOutcome {
     ToolOutcome::err(
         "INVALID_MATH_INPUT",
         message,
-        "Não consegui calcular essa expressão",
+        tr(
+            "Não consegui calcular essa expressão",
+            "I could not calculate that expression",
+        ),
     )
 }
 
 fn evaluate(expression: &str, x: Option<f64>) -> Result<f64, String> {
     if expression.trim().is_empty() || expression.chars().count() > MAX_EXPRESSION_CHARS {
-        return Err(format!(
-            "A expressão deve ter entre 1 e {MAX_EXPRESSION_CHARS} caracteres."
+        return Err(trf!(
+            "A expressão deve ter entre 1 e {MAX_EXPRESSION_CHARS} caracteres.",
+            "The expression must have between 1 and {MAX_EXPRESSION_CHARS} characters."
         ));
     }
     let mut parser = Parser::new(expression, x);
     let value = parser.expression()?;
     parser.whitespace();
     if parser.peek().is_some() {
-        return Err("Há texto inesperado depois da expressão.".into());
+        return Err(tr(
+            "Há texto inesperado depois da expressão.",
+            "There is unexpected text after the expression.",
+        )
+        .into());
     }
     if value.is_finite() {
         Ok(value)
     } else {
-        Err("O resultado não é um número finito nesse domínio.".into())
+        Err(tr(
+            "O resultado não é um número finito nesse domínio.",
+            "The result is not a finite number in this domain.",
+        )
+        .into())
     }
 }
 
@@ -221,7 +252,11 @@ impl<'a> Parser<'a> {
                     self.next();
                     let divisor = self.unary()?;
                     if divisor == 0.0 {
-                        return Err("Divisão por zero não está definida.".into());
+                        return Err(tr(
+                            "Divisão por zero não está definida.",
+                            "Division by zero is undefined.",
+                        )
+                        .into());
                     }
                     value /= divisor;
                 }
@@ -229,7 +264,11 @@ impl<'a> Parser<'a> {
                     self.next();
                     let divisor = self.unary()?;
                     if divisor == 0.0 {
-                        return Err("Resto por zero não está definido.".into());
+                        return Err(tr(
+                            "Resto por zero não está definido.",
+                            "Remainder by zero is undefined.",
+                        )
+                        .into());
                     }
                     value %= divisor;
                 }
@@ -268,14 +307,26 @@ impl<'a> Parser<'a> {
                 self.next();
                 let value = self.expression()?;
                 if self.next() != Some(')') {
-                    return Err("Falta fechar um parêntese.".into());
+                    return Err(tr(
+                        "Falta fechar um parêntese.",
+                        "A closing parenthesis is missing.",
+                    )
+                    .into());
                 }
                 Ok(value)
             }
             Some(character) if character.is_ascii_digit() || character == '.' => self.number(),
             Some(character) if character.is_ascii_alphabetic() => self.identifier(),
-            Some(_) => Err("Use números, operadores e parênteses reconhecidos.".into()),
-            None => Err("A expressão terminou antes de produzir um valor.".into()),
+            Some(_) => Err(tr(
+                "Use números, operadores e parênteses reconhecidos.",
+                "Use recognized numbers, operators and parentheses.",
+            )
+            .into()),
+            None => Err(tr(
+                "A expressão terminou antes de produzir um valor.",
+                "The expression ended before producing a value.",
+            )
+            .into()),
         }
     }
 
@@ -290,7 +341,7 @@ impl<'a> Parser<'a> {
         }
         number
             .parse::<f64>()
-            .map_err(|_| "Número decimal inválido.".into())
+            .map_err(|_| tr("Número decimal inválido.", "Invalid decimal number.").into())
     }
 
     fn identifier(&mut self) -> Result<f64, String> {
@@ -308,9 +359,13 @@ impl<'a> Parser<'a> {
             );
         }
         if name == "x" {
-            return self
-                .x
-                .ok_or_else(|| "A variável x só é aceita ao desenhar uma função.".into());
+            return self.x.ok_or_else(|| {
+                tr(
+                    "A variável x só é aceita ao desenhar uma função.",
+                    "The variable x is only accepted when drawing a function.",
+                )
+                .into()
+            });
         }
         if name == "pi" {
             return Ok(std::f64::consts::PI);
@@ -319,24 +374,42 @@ impl<'a> Parser<'a> {
             return Ok(std::f64::consts::E);
         }
         if self.next() != Some('(') {
-            return Err(format!("Função desconhecida ou sem parênteses: {name}."));
+            return Err(trf!(
+                "Função desconhecida ou sem parênteses: {name}.",
+                "Unknown function or missing parentheses: {name}."
+            ));
         }
         let argument = self.expression()?;
         if self.next() != Some(')') {
-            return Err("Falta fechar os parênteses da função.".into());
+            return Err(tr(
+                "Falta fechar os parênteses da função.",
+                "The function's closing parenthesis is missing.",
+            )
+            .into());
         }
         match name.as_str() {
             "sqrt" if argument >= 0.0 => Ok(argument.sqrt()),
-            "sqrt" => Err("Raiz quadrada real exige argumento não negativo.".into()),
+            "sqrt" => Err(tr(
+                "Raiz quadrada real exige argumento não negativo.",
+                "A real square root requires a non-negative argument.",
+            )
+            .into()),
             "sin" => Ok(argument.sin()),
             "cos" => Ok(argument.cos()),
             "tan" => Ok(argument.tan()),
             "ln" if argument > 0.0 => Ok(argument.ln()),
             "log" if argument > 0.0 => Ok(argument.log10()),
-            "ln" | "log" => Err("Logaritmo real exige argumento positivo.".into()),
+            "ln" | "log" => Err(tr(
+                "Logaritmo real exige argumento positivo.",
+                "A real logarithm requires a positive argument.",
+            )
+            .into()),
             "abs" => Ok(argument.abs()),
             "exp" => Ok(argument.exp()),
-            _ => Err(format!("Função não suportada: {name}.")),
+            _ => Err(trf!(
+                "Função não suportada: {name}.",
+                "Unsupported function: {name}."
+            )),
         }
     }
 }

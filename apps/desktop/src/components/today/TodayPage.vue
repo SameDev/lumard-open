@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, ref } from "vue";
 import type { Confirmation, MediaAction, Project, Task, TodaySummary, VoiceState } from "@lumard/contracts";
 import DecisionBand from "../shell/DecisionBand.vue";
@@ -52,8 +53,8 @@ const emit = defineEmits<{
 }>();
 
 const voiceLabel = computed(() => {
-  if (!props.earOnline) return "Ouvido desligado";
-  return { idle: "Diga “Lumard” para falar", listening: "Ouvindo", thinking: "Pensando", speaking: "Falando", muted: "Microfone mudo" }[props.earState];
+  if (!props.earOnline) return t("voice.earOff");
+  return { idle: t("voice.sayLumard"), listening: t("voice.listening"), thinking: t("voice.thinking"), speaking: t("voice.speaking"), muted: t("voice.muted") }[props.earState];
 });
 
 const now = computed(() => new Date());
@@ -61,10 +62,10 @@ const now = computed(() => new Date());
 const entries = computed<LogEntry[]>(() => {
   const list: LogEntry[] = [];
   for (const alert of props.day?.alerts ?? []) {
-    list.push({ at: alert.at, kind: "aviso", text: alert.title ?? "Aviso", detail: alert.body ?? undefined, alertId: alert.id, alertFeedback: alert.feedback });
+    list.push({ at: alert.at, kind: "aviso", text: alert.title ?? t("today.alert"), detail: alert.body ?? undefined, alertId: alert.id, alertFeedback: alert.feedback });
   }
   for (const turn of props.day?.turns ?? []) {
-    list.push({ at: turn.at, kind: "fala", text: `“${turn.text}”`, detail: turn.channel === "voice" ? "por voz" : turn.channel === "telegram" ? "pelo Telegram" : undefined, code: turn.project ? missionCode(turn.project) : undefined, turnId: turn.id });
+    list.push({ at: turn.at, kind: "fala", text: `“${turn.text}”`, detail: turn.channel === "voice" ? t("today.byVoice") : turn.channel === "telegram" ? t("today.byTelegram") : undefined, code: turn.project ? missionCode(turn.project) : undefined, turnId: turn.id });
   }
   for (const reminder of props.day?.reminders ?? []) {
     list.push({ at: reminder.dueAt, kind: "lembrete", text: reminder.text, reminderId: reminder.id });
@@ -78,13 +79,13 @@ const entries = computed<LogEntry[]>(() => {
 const shownEvents = 6;
 const allEvents = ref(false);
 const visibleEntries = computed(() => (allEvents.value ? entries.value : entries.value.slice(0, shownEvents)));
-const feedbackChoices = [["useful", "Útil"], ["later", "Depois"], ["irrelevant", "Irrelevante"]] as const;
+const feedbackChoices = [["useful", "today.useful"], ["later", "today.later"], ["irrelevant", "today.irrelevant"]] as const;
 
 function entryLabel(entry: LogEntry): string {
-  if (entry.kind === "aviso") return "Aviso";
-  if (entry.kind === "fala") return "Você disse";
-  if (entry.kind === "lembrete") return "Lembrete";
-  return entry.outcome === "GO" ? "Aprovado por você" : "Recusado por você";
+  if (entry.kind === "aviso") return t("today.alert");
+  if (entry.kind === "fala") return t("today.youSaid");
+  if (entry.kind === "lembrete") return t("today.reminder");
+  return entry.outcome === "GO" ? t("decision.approved") : t("today.rejected");
 }
 </script>
 
@@ -94,31 +95,31 @@ function entryLabel(entry: LogEntry): string {
     <AgentTimeline :local-control="localControl" @open="emit('open-agents')" />
 
     <div class="page-columns">
-      <section class="ruled" aria-label="Prioridades">
-        <header><h2>Prioridades</h2><button type="button" class="action-link" @click="emit('open-tasks')">Ver todas</button></header>
+      <section class="ruled" :aria-label="t('today.priorities')">
+        <header><h2>{{ t("today.priorities") }}</h2><button type="button" class="action-link" @click="emit('open-tasks')">{{ t("today.seeAll") }}</button></header>
         <ul v-if="openTasks.length || completedToday.length" class="priorities">
           <li v-for="task in openTasks" :key="task.id" :class="{ high: task.priority === 'high' }">
-            <input type="checkbox" class="check" :checked="false" :aria-label="`Concluir ${task.title}`" @change="emit('toggle', task)" />
+            <input type="checkbox" class="check" :checked="false" :aria-label="t('today.completeNamed', { title: task.title })" @change="emit('toggle', task)" />
             <p :title="task.title">{{ task.title }}</p>
-            <span>{{ taskProjectName(task) }}<template v-if="task.priority === 'high'">, alta</template></span>
+            <span>{{ taskProjectName(task) }}<template v-if="task.priority === 'high'">{{ t("today.highSuffix") }}</template></span>
           </li>
           <li v-for="task in completedToday" :key="task.id" class="finished">
-            <input type="checkbox" class="check" checked :aria-label="`Reabrir ${task.title}`" @change="emit('toggle', task)" />
+            <input type="checkbox" class="check" checked :aria-label="t('today.reopenNamed', { title: task.title })" @change="emit('toggle', task)" />
             <p :title="task.title">{{ task.title }}</p>
             <time>{{ clockLabel(task.updatedAt) }}</time>
           </li>
         </ul>
-        <p v-else class="quiet">Nenhuma tarefa aberta. Escreva a primeira aqui embaixo.</p>
+        <p v-else class="quiet">{{ t("today.noTasks") }}</p>
         <form class="capture" @submit.prevent="emit('create')">
-          <select :value="quickCaptureKind" aria-label="Tipo de registro" @change="emit('update:quickCaptureKind', ($event.target as HTMLSelectElement).value === 'note' ? 'note' : 'task')"><option value="task">Tarefa</option><option value="note">Ideia</option></select>
-          <input :value="quickCaptureText" required maxlength="180" :placeholder="quickCaptureKind === 'task' ? 'Descreva a próxima tarefa' : 'Descreva a ideia'" :aria-label="quickCaptureKind === 'task' ? 'Nova tarefa' : 'Nova ideia'" @input="emit('update:quickCaptureText', ($event.target as HTMLInputElement).value)" />
-          <select v-if="quickCaptureKind === 'task'" v-model="taskForm.projectId" aria-label="Projeto da tarefa"><option value="">Pessoal</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select>
-          <button type="submit" class="action-primary">{{ quickCaptureKind === "task" ? "Criar tarefa" : "Guardar ideia" }}</button>
+          <select :value="quickCaptureKind" :aria-label="t('today.captureKind')" @change="emit('update:quickCaptureKind', ($event.target as HTMLSelectElement).value === 'note' ? 'note' : 'task')"><option value="task">{{ t("today.task") }}</option><option value="note">{{ t("today.idea") }}</option></select>
+          <input :value="quickCaptureText" required maxlength="180" :placeholder="quickCaptureKind === 'task' ? t('today.taskPlaceholder') : t('today.ideaPlaceholder')" :aria-label="quickCaptureKind === 'task' ? t('today.newTask') : t('today.newIdea')" @input="emit('update:quickCaptureText', ($event.target as HTMLInputElement).value)" />
+          <select v-if="quickCaptureKind === 'task'" v-model="taskForm.projectId" :aria-label="t('today.taskProject')"><option value="">{{ t("tasks.personal") }}</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select>
+          <button type="submit" class="action-primary">{{ quickCaptureKind === "task" ? t("today.createTask") : t("today.saveIdea") }}</button>
         </form>
       </section>
 
-      <section class="ruled" aria-label="Eventos de hoje">
-        <header><h2>Eventos</h2><button v-if="entries.length > shownEvents" type="button" class="action-link" :aria-expanded="allEvents" @click="allEvents = !allEvents">{{ allEvents ? "Mostrar menos" : `Ver os ${entries.length}` }}</button></header>
+      <section class="ruled" :aria-label="t('today.eventsLabel')">
+        <header><h2>{{ t("today.events") }}</h2><button v-if="entries.length > shownEvents" type="button" class="action-link" :aria-expanded="allEvents" @click="allEvents = !allEvents">{{ allEvents ? t("common.showLess") : t("today.seeAllCount", { count: entries.length }) }}</button></header>
         <ol v-if="entries.length" class="events">
           <li v-for="entry in visibleEntries" :key="`${entry.kind}-${entry.at}-${entry.text}`">
             <time>{{ clockLabel(entry.at) }}</time>
@@ -127,33 +128,33 @@ function entryLabel(entry: LogEntry): string {
               <p>{{ entry.text }}</p>
               <small v-if="entry.detail">{{ entry.detail }}</small>
               <span v-if="entry.alertId || entry.reminderId || entry.turnId" class="event-actions">
-                <template v-if="entry.alertId"><button v-for="choice in feedbackChoices" :key="choice[0]" type="button" class="action-link" :aria-pressed="entry.alertFeedback === choice[0]" @click="emit('rate-alert', entry.alertId!, choice[0])">{{ choice[1] }}</button></template>
-                <button v-if="entry.reminderId && Date.parse(entry.at) > now.getTime()" type="button" class="action-link" @click="emit('cancel-reminder', entry.reminderId)">Cancelar lembrete</button>
-                <button v-if="entry.turnId" type="button" class="action-link" :aria-label="`Apagar ${entry.text}`" @click="emit('delete-turn', entry.turnId)">Apagar</button>
+                <template v-if="entry.alertId"><button v-for="choice in feedbackChoices" :key="choice[0]" type="button" class="action-link" :aria-pressed="entry.alertFeedback === choice[0]" @click="emit('rate-alert', entry.alertId!, choice[0])">{{ t(choice[1]) }}</button></template>
+                <button v-if="entry.reminderId && Date.parse(entry.at) > now.getTime()" type="button" class="action-link" @click="emit('cancel-reminder', entry.reminderId)">{{ t("today.cancelReminder") }}</button>
+                <button v-if="entry.turnId" type="button" class="action-link" :aria-label="t('today.deleteNamed', { text: entry.text })" @click="emit('delete-turn', entry.turnId)">{{ t("common.erase") }}</button>
               </span>
             </div>
           </li>
         </ol>
-        <p v-else class="quiet">Nada registrado hoje ainda.</p>
+        <p v-else class="quiet">{{ t("today.noEvents") }}</p>
         <p v-if="dayError" class="page-error" role="status">{{ dayError }}</p>
       </section>
     </div>
 
     <div class="page-columns three">
       <SitrepWidget :refresh-key="day" @open-infra="emit('open-infra')" />
-      <section class="ruled" aria-label="Voz e música">
-        <header><h2>Voz e música</h2></header>
-        <div class="line"><p>{{ voiceLabel }}</p><button type="button" class="action-secondary" :disabled="!earOnline" @click="emit('talk')">{{ earState === "speaking" ? "Interromper" : "Falar" }}</button></div>
-        <div class="line links"><button type="button" class="action-link" :disabled="!earOnline" @click="emit('toggle-mute')">{{ earState === "muted" ? "Religar microfone" : "Desligar microfone" }}</button><button type="button" class="action-link" @click="emit('open-hud')">Abrir em tela cheia</button></div>
+      <section class="ruled" :aria-label="t('today.voiceAndMusic')">
+        <header><h2>{{ t("today.voiceAndMusic") }}</h2></header>
+        <div class="line"><p>{{ voiceLabel }}</p><button type="button" class="action-secondary" :disabled="!earOnline" @click="emit('talk')">{{ earState === "speaking" ? t("voice.interrupt") : t("voice.talk") }}</button></div>
+        <div class="line links"><button type="button" class="action-link" :disabled="!earOnline" @click="emit('toggle-mute')">{{ earState === "muted" ? t("voice.micOn") : t("voice.micOff") }}</button><button type="button" class="action-link" @click="emit('open-hud')">{{ t("voice.fullScreen") }}</button></div>
         <div v-if="day?.nowPlaying" class="line">
           <p class="track"><b>{{ day.nowPlaying.title }}</b><small>{{ day.nowPlaying.artist }}</small></p>
-          <div class="media" role="group" aria-label="Controles do Spotify">
-            <button type="button" class="icon-button" aria-label="Faixa anterior" @click="emit('media', 'previous')"><i class="icon-[lucide--skip-back]" /></button>
-            <button type="button" class="icon-button" :aria-label="day.nowPlaying.playing ? 'Pausar' : 'Tocar'" @click="emit('media', day.nowPlaying.playing ? 'pause' : 'resume')"><i :class="day.nowPlaying.playing ? 'icon-[lucide--pause]' : 'icon-[lucide--play]'" /></button>
-            <button type="button" class="icon-button" aria-label="Próxima faixa" @click="emit('media', 'next')"><i class="icon-[lucide--skip-forward]" /></button>
+          <div class="media" role="group" :aria-label="t('today.spotifyControls')">
+            <button type="button" class="icon-button" :aria-label="t('today.previousTrack')" @click="emit('media', 'previous')"><i class="icon-[lucide--skip-back]" /></button>
+            <button type="button" class="icon-button" :aria-label="day.nowPlaying.playing ? t('focus.pause') : t('today.play')" @click="emit('media', day.nowPlaying.playing ? 'pause' : 'resume')"><i :class="day.nowPlaying.playing ? 'icon-[lucide--pause]' : 'icon-[lucide--play]'" /></button>
+            <button type="button" class="icon-button" :aria-label="t('today.nextTrack')" @click="emit('media', 'next')"><i class="icon-[lucide--skip-forward]" /></button>
           </div>
         </div>
-        <p v-else class="line quiet">O Spotify está fechado.</p>
+        <p v-else class="line quiet">{{ t("today.spotifyClosed") }}</p>
       </section>
       <FileChangesWidget :refresh-key="day" :session-date="sessionDate" />
     </div>

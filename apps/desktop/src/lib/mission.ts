@@ -1,3 +1,5 @@
+import { intlLocale, t } from "../i18n/index.js";
+import { computed } from "vue";
 import type { AgentPermission, AgentRun, AgentSession, AgentTurnReport, AgentUsage, TerminalDescriptor } from "@lumard/contracts";
 import { isRunActive, needsAnswer } from "./agentReview.js";
 import { ciText } from "./pulls.js";
@@ -45,44 +47,44 @@ function runGroup(run: AgentRun, now: number): MissionGroup | null {
 
 function runDetail(run: AgentRun): string {
   const parts = [run.branch, ...(isRunActive(run) && !run.inputHint ? [] : [run.stateReason])];
-  if (run.checks?.length) parts.push(`${run.checks.filter((check) => check.exitCode === 0 && !check.timedOut).length}/${run.checks.length} verificações passaram`);
+  if (run.checks?.length) parts.push(t("wire.checksPassed", { passed: run.checks.filter((check) => check.exitCode === 0 && !check.timedOut).length, total: run.checks.length }));
   return parts.filter(Boolean).join(" · ");
 }
 
 export function changedFilesText(count: number | null): string {
   if (!count) return "";
-  return count === 1 ? "1 arquivo alterado" : `${count} arquivos alterados`;
+  return count === 1 ? t("mission.fileOne") : t("mission.fileMany", { count });
 }
 
 function questionText(question: string): string {
   const tool = /^Claude needs your permission to use (.+)$/.exec(question)?.[1];
-  return tool ? `quer permissão para usar ${tool}` : question;
+  return tool ? t("mission.wantsPermission", { tool }) : question;
 }
 
 function sessionText(session: AgentSession): string {
   if (session.state === "needs_you" && session.question) return questionText(session.question);
   if (session.task) return session.task;
-  if (session.state === "needs_you") return "esperando sua resposta";
-  if (session.state === "done") return "terminou, esperando a próxima instrução";
-  if (session.state === "unknown") return "aberto, sem detalhe do que está fazendo";
-  if (session.state === "open") return "aberto, esperando a primeira instrução";
-  return "trabalhando";
+  if (session.state === "needs_you") return t("mission.waitingAnswer");
+  if (session.state === "done") return t("mission.waitingNext");
+  if (session.state === "unknown") return t("mission.openUnknown");
+  if (session.state === "open") return t("mission.waitingFirst");
+  return t("ele.working");
 }
 
-const listNames = new Intl.ListFormat("pt-BR", { type: "conjunction" });
-const conflictNames = (agents: string[]) => listNames.format([...new Set(agents)].map((agent) => agentNames[agent] ?? agent));
+const listNames = computed(() => new Intl.ListFormat(intlLocale.value, { type: "conjunction" }));
+const conflictNames = (agents: string[]) => listNames.value.format([...new Set(agents)].map((agent) => agentNames[agent] ?? agent));
 
 const pullText = ({ pull }: AgentSession) => (pull ? [`PR #${pull.number}`, ciText(pull.ci)].filter(Boolean).join(", ") : "");
 
 function sharedFolderText({ conflict }: AgentSession): string {
-  return conflict && !conflict.files.length ? `mesma pasta que ${conflictNames(conflict.agents)}` : "";
+  return conflict && !conflict.files.length ? t("mission.sameFolder", { agents: conflictNames(conflict.agents) }) : "";
 }
 
 function clashText({ agent, conflict }: AgentSession): string {
   if (!conflict?.files.length) return "";
   const same = conflict.agents.every((other) => other === agent);
-  const who = same ? `outra sessão do ${conflictNames(conflict.agents)}` : conflictNames(conflict.agents);
-  return `${who} também mudou ${listNames.format(conflict.files)}`;
+  const who = same ? t("mission.otherSession", { agent: conflictNames(conflict.agents) }) : conflictNames(conflict.agents);
+  return t("mission.alsoChanged", { who, files: listNames.value.format(conflict.files) });
 }
 
 export const clashing = (mission: Record<MissionGroup, MissionItem[]>) => Object.values(mission).flat().filter((item) => item.clash);
@@ -97,7 +99,7 @@ export function buildMission(runs: AgentRun[], sessions: AgentSession[], termina
   const runTerminals = new Set(runs.map((run) => run.terminalId));
   for (const terminal of terminals) {
     if (terminal.kind === "shell" || !terminal.running || runTerminals.has(terminal.id)) continue;
-    items.push({ key: `terminal-${terminal.id}`, group: "open", agent: terminal.kind, project: terminal.cwd.split("/").filter(Boolean).at(-1) ?? terminal.title, text: "aberto no terminal do Lumard", detail: "", since: null, clash: "", source: { kind: "terminal", terminal } });
+    items.push({ key: `terminal-${terminal.id}`, group: "open", agent: terminal.kind, project: terminal.cwd.split("/").filter(Boolean).at(-1) ?? terminal.title, text: t("mission.inLumardTerminal"), detail: "", since: null, clash: "", source: { kind: "terminal", terminal } });
   }
   for (const session of sessions) {
     const detail = [session.branch, changedFilesText(session.changedFiles), pullText(session), sharedFolderText(session)].filter(Boolean).join(" · ");
@@ -110,10 +112,10 @@ export function buildMission(runs: AgentRun[], sessions: AgentSession[], termina
 
 export function missionSummary(mission: Record<MissionGroup, MissionItem[]>): string {
   const total = mission.needsYou.length + mission.working.length + mission.done.length + mission.open.length;
-  if (total === 0) return "nenhum agente na máquina";
-  const parts = [total === 1 ? "1 agente" : `${total} agentes`];
-  if (mission.needsYou.length) parts.push(mission.needsYou.length === 1 ? "1 precisa de você" : `${mission.needsYou.length} precisam de você`);
-  if (mission.working.length) parts.push(`${mission.working.length} rodando`);
+  if (total === 0) return t("mission.noneOnMachine");
+  const parts = [total === 1 ? t("mission.agentOne") : t("mission.agentMany", { count: total })];
+  if (mission.needsYou.length) parts.push(mission.needsYou.length === 1 ? t("mission.needsYouOne") : t("mission.needsYouMany", { count: mission.needsYou.length }));
+  if (mission.working.length) parts.push(t("mission.running", { count: mission.working.length }));
   return parts.join(" · ");
 }
 
@@ -122,12 +124,12 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 /** The one line of the floating pill: who needs the user, else what is going on. */
 export function pillHeadline(mission: Record<MissionGroup, MissionItem[]>): string {
   const { needsYou, working, done, open } = mission;
-  if (needsYou.length) return needsYou.length === 1 ? `${needsYou[0]?.project} precisa de você` : `${needsYou.length} precisam de você`;
+  if (needsYou.length) return needsYou.length === 1 ? t("mission.projectNeedsYou", { project: needsYou[0]?.project }) : t("mission.needsYouMany", { count: needsYou.length });
   const clash = clashing(mission)[0];
-  if (clash) return `conflito em ${clash.project}`;
-  const parts = [working.length ? `${working.length} rodando` : "", done.length ? plural(done.length, "pronto", "prontos") : ""].filter(Boolean);
+  if (clash) return t("mission.conflictIn", { project: clash.project });
+  const parts = [working.length ? t("mission.running", { count: working.length }) : "", done.length ? plural(done.length, t("mission.readyOne"), t("mission.readyMany")) : ""].filter(Boolean);
   if (parts.length) return parts.join(" · ");
-  return open.length ? plural(open.length, "agente aberto", "agentes abertos") : "nenhum agente";
+  return open.length ? plural(open.length, t("mission.openOne"), t("mission.openMany")) : t("mission.none");
 }
 
 /** How many agents the closed pill draws before it stops. */
@@ -160,9 +162,9 @@ export function tightestUsage(usage: AgentUsage[]): AgentUsage | null {
 }
 
 export function checkText(check: AgentTurnReport["checks"][number]): string {
-  if (check.passed === null) return "rodou, resultado não confirmado";
-  if (!check.passed) return "falhou";
-  return check.outdated ? "passou, mas há mudança depois" : "passou";
+  if (check.passed === null) return t("mission.checkUnconfirmed");
+  if (!check.passed) return t("runs.stateFailed");
+  return check.outdated ? t("mission.checkOutdated") : t("common.passed");
 }
 
 export const terminalOf = (item: MissionItem) => (item.source.kind === "run" ? item.source.run.terminalId : item.source.kind === "terminal" ? item.source.terminal.id : "");

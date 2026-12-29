@@ -1,5 +1,6 @@
 use axum::extract::{Path, State};
 use axum::Json;
+use lumard_language::tr;
 use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -20,9 +21,10 @@ pub async fn save(
     Json(input): Json<FeedbackInput>,
 ) -> Result<Json<Value>, ApiError> {
     if !matches!(input.verdict.as_str(), "useful" | "incorrect") {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "verdict deve ser useful ou incorrect",
-        ));
+            "verdict must be useful or incorrect",
+        )));
     }
     let updated_at = now();
     {
@@ -37,7 +39,7 @@ pub async fn save(
         if role.as_deref() != Some("assistant") {
             return Err(ApiError::not_found(
                 "MESSAGE_NOT_FOUND",
-                "Resposta não encontrada.",
+                tr("Resposta não encontrada.", "Answer not found."),
             ));
         }
         conn.execute(

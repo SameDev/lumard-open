@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, type MessageKey } from "../../i18n/index.js";
 import { computed, onUnmounted, ref } from "vue";
 import { useEleClock } from "../../composables/useEleClock.js";
 import { useTheme } from "../../composables/useTheme.js";
@@ -8,18 +9,18 @@ import type { EleMood } from "../../lib/voiceStage.js";
 
 const props = withDefaults(defineProps<{ mood: EleMood; size?: number; talk?: boolean }>(), { size: 56, talk: false });
 
-const moodNames: Record<ElePose, string> = { calm: "tranquilo", waiting: "esperando você", working: "trabalhando", thinking: "pensando", speaking: "falando", happy: "contente", error: "com problema", sleeping: "dormindo" };
-const lines: Record<ElePose, string> = {
-  calm: "Tudo em dia. Pode seguir.",
-  waiting: "Ei! Tem uma coisa esperando você.",
-  working: "Um agente está trabalhando. Estou de olho.",
-  thinking: "Hmm, deixa eu ver.",
-  speaking: "Estou falando com você.",
-  happy: "Deu certo!",
-  error: "Algo falhou. Vem ver comigo?",
-  sleeping: "O Core está desligado. Zzz."
+const moodNames: Record<ElePose, MessageKey> = { calm: "ele.calm", waiting: "ele.waiting", working: "ele.working", thinking: "ele.thinking", speaking: "ele.speaking", happy: "ele.happy", error: "ele.error", sleeping: "ele.sleeping" };
+const lines: Record<ElePose, MessageKey> = {
+  calm: "ele.calmLine",
+  waiting: "ele.waitingLine",
+  working: "ele.workingLine",
+  thinking: "ele.thinkingLine",
+  speaking: "ele.speakingLine",
+  happy: "ele.happyLine",
+  error: "ele.errorLine",
+  sleeping: "ele.sleepingLine"
 };
-const line = computed(() => (props.mood === "sleeping" ? "Tirando um cochilo. Zzz." : props.mood === "muted" ? "Microfone mudo. Zzz." : lines[pose.value]));
+const line = computed(() => (props.mood === "sleeping" ? t("ele.napLine") : props.mood === "muted" ? t("ele.mutedLine") : t(lines[pose.value])));
 const fills = { ink: "#161616", body: "#fff", tail: "#db582a" };
 
 const root = ref<HTMLElement | null>(null);
@@ -65,7 +66,7 @@ onUnmounted(hush);
 </script>
 
 <template>
-  <component :is="talk ? 'button' : 'span'" ref="root" class="ele" :type="talk ? 'button' : undefined" :aria-label="talk ? `Éle está ${moodNames[pose]}` : undefined" :aria-hidden="talk ? undefined : 'true'" @click="talk && say()">
+  <component :is="talk ? 'button' : 'span'" ref="root" class="ele" :type="talk ? 'button' : undefined" :aria-label="talk ? t('ele.stateLabel', { state: t(moodNames[pose]) }) : undefined" :aria-hidden="talk ? undefined : 'true'" @click="talk && say()">
     <svg :width="size ?? 56" :height="Math.round(((size ?? 56) * 24) / 28)" viewBox="-1 0 28 24" shape-rendering="crispEdges" aria-hidden="true">
       <path v-for="layer in layers" :key="layer.fill" :d="layer.path" :fill="fills[layer.fill]" />
     </svg>

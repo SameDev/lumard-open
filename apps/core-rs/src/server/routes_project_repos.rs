@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::path::{Path as FsPath, PathBuf};
 
 use axum::extract::{Path, State};
@@ -107,20 +108,28 @@ fn project_root(conn: &rusqlite::Connection, project_id: &str) -> Result<String,
         |row| row.get(0),
     )
     .optional()?
-    .ok_or_else(|| ApiError::not_found("PROJECT_NOT_FOUND", "Projeto não encontrado."))
+    .ok_or_else(|| {
+        ApiError::not_found(
+            "PROJECT_NOT_FOUND",
+            tr("Projeto não encontrado.", "Project not found."),
+        )
+    })
 }
 
 fn validate_repo_path(root: &str, input: &str) -> Result<String, ApiError> {
     let path = validate_project_path(input.trim()).map_err(|code| {
         ApiError::bad_request(
             if code == "PROJECT_PATH_NOT_OWNED" { "PROJECT_PATH_NOT_OWNED" } else { "PROJECT_PATH_NOT_ALLOWED" },
-            "O caminho precisa ser um diretório existente, específico e pertencente ao usuário atual.",
+            tr("O caminho precisa ser um diretório existente, específico e pertencente ao usuário atual.", "The path must be an existing, specific directory owned by the current user."),
         )
     })?;
     if !FsPath::new(&path).starts_with(root) {
         return Err(ApiError::bad_request(
             "REPO_OUTSIDE_PROJECT",
-            "O repositório precisa estar dentro do diretório do projeto.",
+            tr(
+                "O repositório precisa estar dentro do diretório do projeto.",
+                "The repository must be inside the project directory.",
+            ),
         ));
     }
     Ok(path)
@@ -132,20 +141,25 @@ fn validate_fields(
     preferred_agent: &Option<String>,
 ) -> Result<(), ApiError> {
     if name.is_empty() || name.chars().count() > 80 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "name deve ter entre 1 e 80 caracteres",
-        ));
+            "name must have between 1 and 80 characters",
+        )));
     }
     if let Some(agent) = preferred_agent {
         if agent != "claude" && agent != "codex" {
-            return Err(ApiError::invalid_request("preferredAgent inválido"));
+            return Err(ApiError::invalid_request(tr(
+                "preferredAgent inválido",
+                "invalid preferredAgent",
+            )));
         }
     }
     if let Some(url) = repository_url {
         if crate::github::parse_repo(url).is_none() {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "repositoryUrl não é uma URL do GitHub reconhecida",
-            ));
+                "repositoryUrl is not a recognized GitHub URL",
+            )));
         }
     }
     Ok(())
@@ -207,7 +221,10 @@ pub async fn create_repo(
         if clash.is_some() {
             return Err(ApiError::conflict(
                 "REPO_ALREADY_REGISTERED",
-                "Este repositório já está no projeto.",
+                tr(
+                    "Este repositório já está no projeto.",
+                    "This repository is already in the project.",
+                ),
             ));
         }
         repo.position = conn.query_row(
@@ -245,7 +262,12 @@ pub async fn update_repo(
             ProjectRepo::from_row,
         )
         .optional()?
-        .ok_or_else(|| ApiError::not_found("REPO_NOT_FOUND", "Repositório não encontrado."))?
+        .ok_or_else(|| {
+            ApiError::not_found(
+                "REPO_NOT_FOUND",
+                tr("Repositório não encontrado.", "Repository not found."),
+            )
+        })?
     };
 
     if let Some(name) = input.name {
@@ -296,7 +318,7 @@ pub async fn delete_repo(
     if removed == 0 {
         return Err(ApiError::not_found(
             "REPO_NOT_FOUND",
-            "Repositório não encontrado.",
+            tr("Repositório não encontrado.", "Repository not found."),
         ));
     }
     publish_event(

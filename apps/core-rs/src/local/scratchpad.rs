@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -19,7 +20,11 @@ pub async fn task_directory(data_dir: &Path, run_id: &str) -> Result<PathBuf, St
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
     {
-        return Err("Identificador da tarefa inválido.".to_string());
+        return Err(tr(
+            "Identificador da tarefa inválido.",
+            "Invalid task identifier.",
+        )
+        .to_string());
     }
     let root = directory(data_dir)?;
     let path = root.join("tasks").join(run_id);

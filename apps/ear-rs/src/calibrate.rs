@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use tokio::sync::mpsc;
 
 use crate::audio::{Mic, FRAME_SAMPLES, SAMPLE_RATE};
@@ -60,10 +61,13 @@ fn reset_all(detectors: &mut [WakeDetector]) {
 }
 
 async fn next_frame(frames: &mut mpsc::Receiver<Vec<i16>>) -> Result<Vec<i16>, String> {
-    frames
-        .recv()
-        .await
-        .ok_or_else(|| "o microfone parou de enviar áudio".to_string())
+    frames.recv().await.ok_or_else(|| {
+        tr(
+            "o microfone parou de enviar áudio",
+            "the microphone stopped sending audio",
+        )
+        .to_string()
+    })
 }
 
 fn frames_in(seconds: usize) -> usize {
@@ -79,7 +83,7 @@ fn service_is_running() -> bool {
 
 pub async fn run(config: &EarConfig, trials: usize, ambient_seconds: usize) -> Result<(), String> {
     if service_is_running() {
-        return Err("o lumard-ear está rodando e responderia ao teste. Pare com: systemctl --user stop lumard-ear (e religue depois).".to_string());
+        return Err(tr("o lumard-ear está rodando e responderia ao teste. Pare com: systemctl --user stop lumard-ear (e religue depois).", "lumard-ear is running and would answer the test. Stop it with: systemctl --user stop lumard-ear (and turn it back on afterwards).").to_string());
     }
     let mut detectors = detectors(config)?;
     let (frames_tx, mut frames) = mpsc::channel::<Vec<i16>>(512);
@@ -87,10 +91,16 @@ pub async fn run(config: &EarConfig, trials: usize, ambient_seconds: usize) -> R
     let mut tally = Tally::new(trials);
 
     println!(
-        "Parte 1: diga \"Lumard\" quando aparecer cada linha, no tom do dia a dia. {trials} vezes."
-    );
+        "{}", trf!("Parte 1: diga \"Lumard\" quando aparecer cada linha, no tom do dia a dia. {trials} vezes.", "Part 1: say \"Lumard\" when each line shows up, in your everyday tone. {trials} times."
+    ));
     for trial in 1..=trials {
-        println!("[{trial}/{trials}] Diga \"Lumard\"…");
+        println!(
+            "{}",
+            trf!(
+                "[{trial}/{trials}] Diga \"Lumard\"…",
+                "[{trial}/{trials}] Say \"Lumard\"…"
+            )
+        );
         while frames.try_recv().is_ok() {}
         reset_all(&mut detectors);
         let mut heard = vec![false; THRESHOLDS.len()];
@@ -112,7 +122,7 @@ pub async fn run(config: &EarConfig, trials: usize, ambient_seconds: usize) -> R
         }
     }
 
-    println!("\nParte 2: NÃO fale \"Lumard\". Fique {ambient_seconds}s com o ambiente de sempre (conversa, TV, música, teclado). Escutando…");
+    println!("{}", trf!("\nParte 2: NÃO fale \"Lumard\". Fique {ambient_seconds}s com o ambiente de sempre (conversa, TV, música, teclado). Escutando…", "\nPart 2: do NOT say \"Lumard\". Stay {ambient_seconds}s with the usual surroundings (conversation, TV, music, keyboard). Listening…"));
     while frames.try_recv().is_ok() {}
     reset_all(&mut detectors);
     for _ in 0..frames_in(ambient_seconds) {
@@ -130,7 +140,13 @@ pub async fn run(config: &EarConfig, trials: usize, ambient_seconds: usize) -> R
 }
 
 fn print_report(tally: &Tally, ambient_seconds: usize, current: f32) {
-    println!("\nlimiar  acertos         falsos alarmes (em {ambient_seconds}s)");
+    println!(
+        "{}",
+        trf!(
+            "\nlimiar  acertos         falsos alarmes (em {ambient_seconds}s)",
+            "\nthreshold  hits         false alarms (in {ambient_seconds}s)"
+        )
+    );
     for (index, threshold) in THRESHOLDS.iter().enumerate() {
         let marker = if (*threshold - current).abs() < 0.001 {
             "  <- atual"
@@ -147,13 +163,13 @@ fn print_report(tally: &Tally, ambient_seconds: usize, current: f32) {
     }
     match tally.suggestion() {
         Some(threshold) => println!(
-            "\nSugestão: EAR_WAKE_THRESHOLD={threshold:.2} (nenhum falso alarme e pelo menos {:.0}% de acertos)",
+            "{}", trf!("\nSugestão: EAR_WAKE_THRESHOLD={threshold:.2} (nenhum falso alarme e pelo menos {:.0}% de acertos)", "\nSuggestion: EAR_WAKE_THRESHOLD={threshold:.2} (no false alarm and at least {:.0}% hits)",
             MIN_HIT_RATE * 100.0
-        ),
+        )),
         None => println!(
-            "\nNenhum limiar tirou os falsos alarmes mantendo {:.0}% de acertos. Grave mais amostras em situações parecidas com o ambiente (`lumard-ear train add`) ou aumente EAR_WAKE_MIN_SCORES.",
+            "{}", trf!("\nNenhum limiar tirou os falsos alarmes mantendo {:.0}% de acertos. Grave mais amostras em situações parecidas com o ambiente (`lumard-ear train add`) ou aumente EAR_WAKE_MIN_SCORES.", "\nNo threshold removed the false alarms while keeping {:.0}% hits. Record more samples in situations close to your surroundings (`lumard-ear train add`) or raise EAR_WAKE_MIN_SCORES.",
             MIN_HIT_RATE * 100.0
-        ),
+        )),
     }
 }
 

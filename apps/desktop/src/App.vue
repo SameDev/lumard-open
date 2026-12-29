@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { intlLocale, speechLocale, t, useLanguage, type MessageKey } from "./i18n/index.js";
 import { modelPurpose, modelSelectable } from "./lib/modelPurpose.js";
 import { confirmDialog } from "./lib/confirm.js";
 import Ele from "./components/mascot/Ele.vue";
@@ -34,6 +35,8 @@ import DecisionBand from "./components/shell/DecisionBand.vue";
 import ConversationHistory from "./components/chat/ConversationHistory.vue";
 import BrandMark from "./components/BrandMark.vue";
 import { useEle } from "./composables/useEle.js";
+import { chatTitle, untitledChat } from "./lib/chatTitle.js";
+import type { NavKey } from "./lib/nav.js";
 import { confirmationReactions, reactionForEvent } from "./lib/ele.js";
 import type { ChatCubeMode } from "./lib/wire.js";
 import AsciiSpinner from "./components/AsciiSpinner.vue";
@@ -96,7 +99,7 @@ const commandQuery = ref("");
 const commandPaletteRef = ref<InstanceType<typeof CommandPalette> | null>(null);
 const selectedProviderId = ref("");
 const selectedModel = ref("");
-const activeNav = ref("Hoje");
+const activeNav = ref<NavKey>("today");
 type QuickCaptureKind = "task" | "note";
 const quickCaptureKind = ref<QuickCaptureKind>("task");
 const quickCaptureText = ref("");
@@ -146,6 +149,7 @@ const {
   thinking,
   activeAgent,
   thinkingLabel,
+  thinkingStep,
   sessionTerminals,
   dismissAgentTerminal,
   sessionFinishedAgents,
@@ -200,7 +204,7 @@ const {
   internetSearchConfigured, envFileError, uiPreferences, llmProviders, voiceReplies, localControl, systemNotifications,
   ollamaPullName, ollamaPulls, ollamaDeleting, activityEntries, activityStats, selectedProvider, modelOptions,
   loadLlmProviders, saveLlmPreference, loadActivity, loadActivityStats, loadSettings, refreshConnections,
-  pullOllamaModel, deleteOllamaModel, saveSettings, onDefaultModeChange, chooseTheme, onThemeChange,
+  pullOllamaModel, deleteOllamaModel, saveSettings, onDefaultModeChange, chooseTheme, onLanguageChange, onThemeChange,
   toggleVoiceReplies, toggleLocalControl, toggleSystemNotifications, notify
 } = useSettings({
   mode,
@@ -276,7 +280,7 @@ const activeProjectHealth = computed(() => {
   const open = activeProjectTasks.value.filter((task) => task.status === "open");
   const high = open.filter((task) => task.priority === "high").length;
   const completed = activeProjectTasks.value.filter((task) => task.status === "completed").length;
-  return { open, high, completed, total: activeProjectTasks.value.length, tone: high ? "attention" : open.length ? "active" : "quiet", label: high ? "Atenção necessária" : open.length ? "Em andamento" : "Sem pendências" };
+  return { open, high, completed, total: activeProjectTasks.value.length, tone: high ? "attention" : open.length ? "active" : "quiet", label: high ? t("projects.toneAttention") : open.length ? t("projects.toneActive") : t("projects.toneQuiet") };
 });
 const isListening = ref(false);
 const speechStatus = ref("");
@@ -286,10 +290,10 @@ const mainWindowFocused = ref(true);
 const activeTerminalId = ref("");
 const piperSpeaking = ref(false);
 const speakingMessageId = ref<string | null>(null);
-const widgetChips = [
-  { label: "Como está meu dia?", text: "Como está meu dia? Me dê o briefing." },
-  { label: "O que está sujo?", text: "Quais repositórios dos meus projetos têm alterações não commitadas?" },
-  { label: "Pendências", text: "O que está pendente para mim agora?" }
+const widgetChips: Array<{ label: MessageKey; text: MessageKey }> = [
+  { label: "chat.chipDay", text: "wire.chipDay" },
+  { label: "chat.chipDirty", text: "wire.chipDirty" },
+  { label: "chat.chipPending", text: "wire.chipPending" }
 ];
 function sendQuick(text: string) {
   draft.value = text;
@@ -297,10 +301,10 @@ function sendQuick(text: string) {
 }
 
 const welcomeMessages = [
-  { heading: "Olá. Bora fazer um negócio voar?", body: "Escolha uma conversa ou me conta o que vamos construir hoje." },
-  { heading: "Bom te ver por aqui.", body: "O que você precisa resolver hoje?" },
-  { heading: "E aí, o que a gente vai fazer acontecer?", body: "Estou pronto para continuar de onde paramos ou começar algo novo." },
-  { heading: "Manda a próxima ideia.", body: "A gente organiza, decide e coloca para rodar juntos." }
+  { heading: "chat.welcome1Heading", body: "chat.welcome1Body" },
+  { heading: "chat.welcome2Heading", body: "chat.welcome2Body" },
+  { heading: "chat.welcome3Heading", body: "chat.welcome3Body" },
+  { heading: "chat.welcome4Heading", body: "chat.welcome4Body" }
 ] as const;
 const welcomeMessage = ref(welcomeMessages[Math.floor(Math.random() * welcomeMessages.length)] ?? welcomeMessages[0]);
 const welcomeSpeechStorageKey = "lumard:welcome-spoken:v1";
@@ -310,33 +314,33 @@ let openWhisprTranscriptTimeout: number | undefined;
 let openWhisprAutoSendTimeout: number | undefined;
 let currentSpeechAudio: HTMLAudioElement | undefined;
 const navItems = computed<NavItem[]>(() => [
-  { key: "Hoje", icon: "icon-[lucide--sun]", count: pendingConfirmations.value.length, urgent: true },
-  { key: "Agentes", icon: "icon-[lucide--activity]" },
-  { key: "Conversas", icon: "icon-[lucide--message-square]" },
-  { key: "Tarefas", icon: "icon-[lucide--list-checks]", count: todayStats.value.open },
-  { key: "Projetos", icon: "icon-[lucide--folder]" },
-  { key: "Foco", icon: "icon-[lucide--target]" },
-  { key: "Rotinas", icon: "icon-[lucide--repeat]" },
-  { key: "Revisão", icon: "icon-[lucide--clipboard-check]" },
-  { key: "Infra", icon: "icon-[lucide--server]" },
-  { key: "Terminal", icon: "icon-[lucide--square-terminal]" }
+  { key: "today", icon: "icon-[lucide--sun]", count: pendingConfirmations.value.length, urgent: true },
+  { key: "agents", icon: "icon-[lucide--activity]" },
+  { key: "chats", icon: "icon-[lucide--message-square]" },
+  { key: "tasks", icon: "icon-[lucide--list-checks]", count: todayStats.value.open },
+  { key: "projects", icon: "icon-[lucide--folder]" },
+  { key: "focus", icon: "icon-[lucide--target]" },
+  { key: "routines", icon: "icon-[lucide--repeat]" },
+  { key: "review", icon: "icon-[lucide--clipboard-check]" },
+  { key: "infra", icon: "icon-[lucide--server]" },
+  { key: "terminal", icon: "icon-[lucide--square-terminal]" }
 ]);
 const pageTitle = computed(() => {
-  if (activeNav.value === "Hoje") {
-    const label = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date()).replace("-feira", "");
+  if (activeNav.value === "today") {
+    const label = new Intl.DateTimeFormat(intlLocale.value, { weekday: "long", day: "numeric", month: "long" }).format(new Date()).replace("-feira", "");
     return label.charAt(0).toUpperCase() + label.slice(1);
   }
-  if (activeNav.value === "Conversas") return session.value?.title ?? "Nova conversa";
-  if (activeNav.value === "Projetos") return activeProject.value?.name ?? "Projetos";
-  return activeNav.value;
+  if (activeNav.value === "chats") return chatTitle(session.value?.title ?? untitledChat);
+  if (activeNav.value === "projects") return activeProject.value?.name ?? t("nav.projects");
+  return t(`nav.${activeNav.value}`);
 });
-const settingsTabs: Array<{ key: string; label: string; icon: string }> = [
-  { key: "preferencias", label: "Preferências", icon: "icon-[lucide--sliders-horizontal]" },
-  { key: "memoria", label: "Memória", icon: "icon-[lucide--brain]" },
-  { key: "auditoria", label: "Auditoria", icon: "icon-[lucide--clipboard-list]" },
-  { key: "conexoes", label: "Conexões", icon: "icon-[lucide--plug]" },
-  { key: "uso", label: "Uso", icon: "icon-[lucide--gauge]" },
-  { key: "capacidades", label: "Capacidades", icon: "icon-[lucide--wand-sparkles]" }
+const settingsTabs: Array<{ key: string; label: MessageKey; icon: string }> = [
+  { key: "preferencias", label: "settings.preferences", icon: "icon-[lucide--sliders-horizontal]" },
+  { key: "memoria", label: "settings.memory", icon: "icon-[lucide--brain]" },
+  { key: "auditoria", label: "settings.audit", icon: "icon-[lucide--clipboard-list]" },
+  { key: "conexoes", label: "settings.connections", icon: "icon-[lucide--plug]" },
+  { key: "uso", label: "settings.usage", icon: "icon-[lucide--gauge]" },
+  { key: "capacidades", label: "settings.capabilities", icon: "icon-[lucide--wand-sparkles]" }
 ];
 const { connect: connectEvents, disconnect: disconnectEvents, connected, on: onCoreEvent } = useCoreEvents();
 const { summary: todaySummary, error: todayError, load: loadToday, media: todayMedia, rateAlert: rateTodayAlert, start: startToday, stop: stopToday } = useToday();
@@ -350,14 +354,14 @@ async function confirmFromToday(confirmation: Confirmation) {
 
 async function cancelReminder(id: string) {
   try { await request(`/v1/reminders/${id}`, { method: "DELETE" }); }
-  catch (error: unknown) { pageError.value = error instanceof Error ? error.message : "Não consegui cancelar o lembrete."; }
+  catch (error: unknown) { pageError.value = error instanceof Error ? error.message : t("today.cancelReminderFailed"); }
   await loadToday();
 }
 
 async function deleteTurn(id: string) {
-  if (!(await confirmDialog({ title: "Excluir mensagem", message: "Excluir essa mensagem do histórico? Essa ação não pode ser desfeita.", confirmLabel: "Excluir", danger: true }))) return;
+  if (!(await confirmDialog({ title: t("chat.deleteMessageTitle"), message: t("chat.deleteMessageText"), confirmLabel: t("common.delete"), danger: true }))) return;
   try { await request(`/v1/messages/${id}`, { method: "DELETE" }); }
-  catch (error: unknown) { pageError.value = error instanceof Error ? error.message : "Não consegui excluir a mensagem."; }
+  catch (error: unknown) { pageError.value = error instanceof Error ? error.message : t("chat.deleteMessageFailed"); }
   await loadToday();
 }
 
@@ -367,7 +371,7 @@ async function rateMessage(message: Message, verdict: "useful" | "incorrect") {
     message.feedback = verdict;
     if (settingsTab.value === "auditoria") await loadActivityStats();
   } catch (error: unknown) {
-    pageError.value = error instanceof Error ? error.message : "Não consegui avaliar a resposta.";
+    pageError.value = error instanceof Error ? error.message : t("chat.rateFailed");
   }
 }
 
@@ -379,18 +383,22 @@ async function rejectFromToday(id: string) {
 const hudOpen = ref(false);
 const { items: hudTerminals, dismiss: dismissHudTerminal } = useTerminalHud(() => localControl.value && !isLauncher.value);
 const floatingHudTerminals = computed(() => {
-  if (activeNav.value !== "Conversas") return hudTerminals.value;
+  if (activeNav.value !== "chats") return hudTerminals.value;
   const inline = new Set(sessionTerminals.value.map((item) => item.id));
   return hudTerminals.value.filter((item) => !inline.has(item.id));
 });
 const { earState, followUp: earFollowUp, levels: earLevels, panel: earPanel, caption: earCaption, lastSeen: earLastSeen, clock: earClock, connect: connectEarState, disconnect: disconnectEarState } = useEarState();
 const launcherExpanded = computed(() => Boolean(earCaption.value));
 const launcherSize = computed(() => (launcherExpanded.value ? "wide" : "compact"));
+const { language } = useLanguage();
+watch([nativeWindowLabel, language], ([label, next]) => {
+  if (label === "main") void invoke("set_language", { language: next }).catch(() => undefined);
+});
 watch(launcherSize, (size, previous) => {
   if (!isLauncher.value || size === previous) return;
   void invoke("set_launcher_size", { mode: size }).catch(() => undefined);
 });
-const earStateLabel = computed(() => earFollowUp.value && earState.value === "listening" ? "Pode continuar sem dizer Lumard" : ({ idle: "Diga “Lumard” para falar", listening: "Ouvindo…", thinking: "Pensando…", speaking: "Falando…", muted: "Microfone mudo" })[earState.value]);
+const earStateLabel = computed(() => earFollowUp.value && earState.value === "listening" ? t("voice.followUp") : ({ idle: t("voice.sayLumard"), listening: t("voice.listeningEllipsis"), thinking: t("chat.thinking"), speaking: t("sitrep.speaking"), muted: t("voice.muted") })[earState.value]);
 let unlistenClose: (() => void) | undefined;
 let unlistenWidgetFocus: (() => void) | undefined;
 let unlistenMainFocus: (() => void) | undefined;
@@ -410,7 +418,7 @@ let launcherDragged = false;
 const generatingMedia = ref(false);
 const chatCubeMode = computed<ChatCubeMode>(() => {
   if (streaming.value) return "streaming";
-  if (thinking.value) return thinkingLabel.value === "Pensando…" ? "thinking" : "tool";
+  if (thinking.value) return thinkingStep.value === "chat.thinking" ? "thinking" : "tool";
   return draft.value.trim() ? "typing" : "idle";
 });
 const sidebarMood = computed<EleMood>(() => (pendingConfirmations.value.length ? "alert" : chatEleBase.value));
@@ -432,20 +440,20 @@ const voiceStage = computed<VoiceStageName>(() => {
   return earState.value === "listening" ? "listening" : "idle";
 });
 const voiceStageLabel = computed(() => ({
-  offline: "Ouvido offline",
-  muted: "Microfone mudo",
-  idle: "Diga “Lumard”",
-  listening: "Ouvindo você…",
-  thinking: "Pensando…",
-  responding: "Respondendo…",
-  speaking: "Falando…"
+  offline: t("voice.earOffline"),
+  muted: t("voice.muted"),
+  idle: t("voice.sayLumardShort"),
+  listening: t("voice.hearingYou"),
+  thinking: t("chat.thinking"),
+  responding: t("voice.responding"),
+  speaking: t("sitrep.speaking")
 }[voiceStage.value]));
 const voiceCaption = computed(() => streaming.value || earCaption.value);
 const voiceStageHint = computed(() => {
-  if (!earOnline.value) return "O lumard-ear não está respondendo · systemctl --user status lumard-ear";
-  if (earState.value === "muted") return "Toque no microfone para voltar a ouvir";
-  if (earFollowUp.value && earState.value === "listening") return "Pode continuar falando sem dizer Lumard";
-  return "Clique no Éle para falar ou interromper. Esc para sair.";
+  if (!earOnline.value) return t("voice.earDownHint");
+  if (earState.value === "muted") return t("voice.mutedHint");
+  if (earFollowUp.value && earState.value === "listening") return t("voice.followUpHint");
+  return t("voice.stageHint");
 });
 const voiceStageOpen = computed(() => hudOpen.value || voiceOverlayOpen.value);
 function closeVoiceStage() {
@@ -472,7 +480,7 @@ const commandResultsEmpty = computed(() => {
   const results = commandResults.value;
   return !results.sessions.length && !results.projects.length && !results.tasks.length && !results.memories.length;
 });
-const todayLabel = computed(() => new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date()));
+const todayLabel = computed(() => new Intl.DateTimeFormat(intlLocale.value, { weekday: "long", day: "numeric", month: "long" }).format(new Date()));
 const todayPriorityRank: Record<Task["priority"], number> = { high: 0, normal: 1, low: 2 };
 function isSameLocalDay(value: string, reference = new Date()): boolean {
   const date = new Date(value);
@@ -504,7 +512,7 @@ function isInCurrentWeek(value: string): boolean {
 }
 const reviewWeekLabel = computed(() => {
   const range = currentWeekRange();
-  return `${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(range.start).replace(".", "")} a ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(range.end).replace(".", "")}`;
+  return t("common.dateRange", { start: new Intl.DateTimeFormat(intlLocale.value, { day: "2-digit", month: "short" }).format(range.start).replace(".", ""), end: new Intl.DateTimeFormat(intlLocale.value, { day: "2-digit", month: "short" }).format(range.end).replace(".", "") });
 });
 const reviewCompletedTasks = computed(() => tasks.value.filter((task) => task.status === "completed" && isInCurrentWeek(task.updatedAt)).sort((left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime()).slice(0, 8));
 const reviewAttentionTasks = computed(() => tasks.value.filter((task) => task.status === "open").sort((left, right) => todayPriorityRank[left.priority] - todayPriorityRank[right.priority] || new Date(left.updatedAt).getTime() - new Date(right.updatedAt).getTime()).slice(0, 8));
@@ -531,7 +539,7 @@ watch(draft, (value) => {
   if (!awaitingOpenWhisprTranscript.value || value === openWhisprDraftBefore) return;
   if (openWhisprTranscriptTimeout !== undefined) window.clearTimeout(openWhisprTranscriptTimeout);
   if (openWhisprAutoSendTimeout !== undefined) window.clearTimeout(openWhisprAutoSendTimeout);
-  speechStatus.value = voiceReplies.value ? "Transcrição recebida; enviando após a colagem…" : "Transcrição recebida do OpenWhispr.";
+  speechStatus.value = voiceReplies.value ? t("dictation.receivedSending") : t("dictation.received");
   openWhisprAutoSendTimeout = window.setTimeout(() => {
     awaitingOpenWhisprTranscript.value = false;
     openWhisprAutoSendTimeout = undefined;
@@ -653,7 +661,7 @@ async function loadLocalAuthToken() {
 }
 
 function compactDate(value: string): string {
-  return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" }).format(new Date(value));
+  return new Intl.DateTimeFormat(intlLocale.value, { day: "2-digit", month: "2-digit" }).format(new Date(value));
 }
 
 function goStamp(message: Message): Confirmation | null {
@@ -661,11 +669,11 @@ function goStamp(message: Message): Confirmation | null {
 }
 
 function sessionDate(value: string): string {
-  return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(new Date(value));
+  return new Intl.DateTimeFormat(intlLocale.value, { day: "2-digit", month: "short" }).format(new Date(value));
 }
 async function sendEarCommand(command: "mute" | "unmute" | "listen") {
   try { await request("/v1/voice/command", { method: "POST", body: JSON.stringify({ command }) }); }
-  catch (error: unknown) { speechStatus.value = error instanceof Error ? error.message : "Não consegui falar com o ouvido."; }
+  catch (error: unknown) { speechStatus.value = error instanceof Error ? error.message : t("voice.earFailed"); }
 }
 
 function toggleEarMute() {
@@ -673,7 +681,7 @@ function toggleEarMute() {
 }
 
 async function toggleDictation() {
-  if (voiceReplies.value) { speechStatus.value = "Desative o modo voz para usar o ditado."; return; }
+  if (voiceReplies.value) { speechStatus.value = t("dictation.voiceModeBlocks"); return; }
   if (nativeWindowLabel.value && !isListening.value) {
     try {
       openWhisprAvailable.value = await invoke<boolean>("openwhispr_dictation_available");
@@ -688,58 +696,58 @@ async function toggleDictation() {
       if (isListening.value) {
         openWhisprDraftBefore = draft.value;
         awaitingOpenWhisprTranscript.value = false;
-        speechStatus.value = "OpenWhispr ouvindo. Clique novamente para encerrar.";
+        speechStatus.value = t("dictation.openWhisprListening");
       } else {
         awaitingOpenWhisprTranscript.value = true;
-        speechStatus.value = "OpenWhispr transcrevendo; o texto será inserido aqui.";
+        speechStatus.value = t("dictation.openWhisprTranscribing");
         openWhisprTranscriptTimeout = window.setTimeout(() => {
           awaitingOpenWhisprTranscript.value = false;
           openWhisprTranscriptTimeout = undefined;
-          if (speechStatus.value.startsWith("OpenWhispr transcrevendo")) speechStatus.value = "A transcrição não chegou ao campo. Confira o auto-paste do OpenWhispr.";
+          if (speechStatus.value === t("dictation.openWhisprTranscribing")) speechStatus.value = t("dictation.neverArrived");
         }, 45_000);
       }
     } catch (error: unknown) {
       if (!wasListening) isListening.value = false;
-      speechStatus.value = error instanceof Error ? error.message : "Não consegui acionar o OpenWhispr.";
+      speechStatus.value = error instanceof Error ? error.message : t("dictation.openWhisprFailed");
     }
     return;
   }
   if (isListening.value) { speechRecognition?.stop(); return; }
   const speechWindow = window as Window & { SpeechRecognition?: SpeechRecognitionConstructor; webkitSpeechRecognition?: SpeechRecognitionConstructor };
   const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
-  if (!Recognition) { speechStatus.value = nativeWindowLabel.value ? "OpenWhispr não foi detectado no KDE e esta webview não oferece ditado nativo." : "Ditado não é suportado neste navegador."; return; }
+  if (!Recognition) { speechStatus.value = nativeWindowLabel.value ? t("dictation.openWhisprMissing") : t("dictation.unsupported"); return; }
   try {
     const recognition = new Recognition();
-    recognition.lang = "pt-BR";
+    recognition.lang = speechLocale.value;
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.onresult = (resultEvent) => {
       const transcript = resultEvent.results[resultEvent.results.length - 1]?.[0]?.transcript?.trim();
       if (transcript) {
         draft.value = `${draft.value.trim()}${draft.value.trim() ? " " : ""}${transcript}`;
-        if (voiceReplies.value) { speechStatus.value = "Transcrição pronta; enviando."; window.setTimeout(() => { void send(); }, 0); }
-        else speechStatus.value = "Transcrição inserida. Revise e envie quando quiser.";
+        if (voiceReplies.value) { speechStatus.value = t("dictation.readySending"); window.setTimeout(() => { void send(); }, 0); }
+        else speechStatus.value = t("dictation.inserted");
       }
     };
-    recognition.onerror = (errorEvent) => { speechStatus.value = errorEvent.error === "not-allowed" ? "Permissão de microfone negada." : `Ditado indisponível (${errorEvent.error}).`; };
+    recognition.onerror = (errorEvent) => { speechStatus.value = errorEvent.error === "not-allowed" ? t("dictation.permissionDenied") : t("dictation.unavailable", { error: errorEvent.error }); };
     recognition.onend = () => { isListening.value = false; speechRecognition = undefined; };
     speechRecognition = recognition;
-    speechStatus.value = "O ditado usa o serviço de fala do navegador/sistema.";
+    speechStatus.value = t("dictation.usesSystem");
     isListening.value = true;
     recognition.start();
-  } catch { speechStatus.value = "Não foi possível iniciar o microfone nesta janela."; isListening.value = false; }
+  } catch { speechStatus.value = t("dictation.startFailed"); isListening.value = false; }
 }
 
 function speakWithBrowserVoice(content: string, quiet = false) {
-  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") { if (!quiet) speechStatus.value = "Voz de saída não está disponível nesta webview."; return; }
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") { if (!quiet) speechStatus.value = t("voice.outputUnavailable"); return; }
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(content);
-  utterance.lang = "pt-BR";
-  const portugueseVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("pt"));
-  if (portugueseVoice) utterance.voice = portugueseVoice;
+  utterance.lang = speechLocale.value;
+  const nativeVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith(speechLocale.value.slice(0, 2).toLowerCase()));
+  if (nativeVoice) utterance.voice = nativeVoice;
   piperSpeaking.value = true;
   const finish = () => { piperSpeaking.value = false; };
-  utterance.onerror = () => { if (!quiet) speechStatus.value = "A voz do sistema não conseguiu reproduzir a resposta."; finish(); };
+  utterance.onerror = () => { if (!quiet) speechStatus.value = t("voice.systemFailed"); finish(); };
   utterance.onend = finish;
   window.speechSynthesis.speak(utterance);
 }
@@ -797,10 +805,10 @@ async function speakResponse(content: string, options: { quiet?: boolean } = {})
     piperSpeaking.value = true;
     const finish = () => { if (currentSpeechAudio === audio) currentSpeechAudio = undefined; piperSpeaking.value = false; URL.revokeObjectURL(url); };
     audio.onended = finish;
-    audio.onerror = () => { finish(); if (!quiet) speechStatus.value = "Voz local (Piper) indisponível; usando a voz do sistema."; speakWithBrowserVoice(spoken, quiet); };
+    audio.onerror = () => { finish(); if (!quiet) speechStatus.value = t("voice.localFallback"); speakWithBrowserVoice(spoken, quiet); };
     await audio.play();
   } catch {
-    if (!quiet) speechStatus.value = "Voz local (Piper) indisponível; usando a voz do sistema.";
+    if (!quiet) speechStatus.value = t("voice.localFallback");
     speakWithBrowserVoice(spoken, quiet);
   }
 }
@@ -821,7 +829,7 @@ function speakWelcomeOnFirstOpen() {
   welcomeSpeechTimer = window.setTimeout(() => {
     welcomeSpeechTimer = undefined;
     markWelcomeAsSpoken();
-    void speakResponse(welcomeMessage.value.heading, { quiet: true });
+    void speakResponse(t(welcomeMessage.value.heading), { quiet: true });
   }, 450);
 }
 
@@ -838,7 +846,7 @@ const topbarNotice = computed(() => (ele.bubble.value === confirmationReactions.
 const isHeadline = (message: Message) => message.role === "user" && message.content.length <= 140 && !message.content.includes("\n");
 watch(() => pendingConfirmations.value.length, (count, previous) => {
   if (count > previous) ele.react(confirmationReactions.pending(count));
-  else if (count < previous) ele.react(confirmationReactions.resolved);
+  else if (count < previous) ele.react(confirmationReactions.resolved());
 });
 
 // Confirmations and Sessions subscribe to their own slice of this stream.
@@ -854,7 +862,7 @@ onCoreEvent((event) => {
   if (event.type === "focus.updated" && activeProjectId.value) void loadProjectResume(activeProjectId.value);
   if (event.type === "terminal.opened") {
     activeTerminalId.value = String(event.payload.terminalId ?? "");
-    activeNav.value = "Terminal";
+    activeNav.value = "terminal";
     return;
   }
   if (event.type === "ollama.pull.progress") {
@@ -875,7 +883,7 @@ onCoreEvent((event) => {
   }
   if (event.type === "ollama.pull.failed") {
     const model = String(event.payload.model ?? "");
-    pageError.value = String(event.payload.message ?? `Falha ao baixar ${model}.`);
+    pageError.value = String(event.payload.message ?? t("settings.pullFailedFor", { model }));
     const { [model]: _removed, ...rest } = ollamaPulls.value;
     ollamaPulls.value = rest;
     return;
@@ -912,13 +920,13 @@ async function initializeCore() {
     if (!isWidget.value) startToday();
     coreReady.value = true;
     speakWelcomeOnFirstOpen();
-    if (coreWasUnavailable) activity.value.push("Core reconectado; conversa pronta.");
+    if (coreWasUnavailable) activity.value.push(t("sidebar.reconnected"));
     coreWasUnavailable = false;
   } catch (error: unknown) {
     decisionsRead.value = true;
     connected.value = false;
     disconnectEvents();
-    if (!coreWasUnavailable) activity.value.push(error instanceof Error ? error.message : "Core indisponível");
+    if (!coreWasUnavailable) activity.value.push(error instanceof Error ? error.message : t("sidebar.unavailable"));
     coreWasUnavailable = true;
   } finally {
     coreBootstrapRunning = false;
@@ -936,20 +944,20 @@ async function retryCoreConnection() {
   disconnectEvents();
   if (coreRetryTimer !== undefined) window.clearTimeout(coreRetryTimer);
   coreRetryTimer = undefined;
-  activity.value.push("Tentando reconectar ao Core…");
+  activity.value.push(t("sidebar.tryingReconnect"));
   try { await initializeCore(); }
   finally { retryingCore.value = false; }
 }
 
-function selectNav(item: string) {
+function selectNav(item: NavKey) {
   activeNav.value = item;
   pageError.value = "";
-  if (item === "Hoje") { void loadTasks(); void loadMemories(); }
-  if (item === "Conversas") void loadGeneralSessions();
-  if (item === "Tarefas") void loadTasks();
-  if (item === "Revisão") void loadTasks();
-  if (item === "Foco") { void loadFocus(); void loadRoutineAlerts(); }
-  if (item === "Rotinas") void loadRoutines();
+  if (item === "today") { void loadTasks(); void loadMemories(); }
+  if (item === "chats") void loadGeneralSessions();
+  if (item === "tasks") void loadTasks();
+  if (item === "review") void loadTasks();
+  if (item === "focus") { void loadFocus(); void loadRoutineAlerts(); }
+  if (item === "routines") void loadRoutines();
 }
 
 function resumeProjectConversation() {
@@ -980,7 +988,7 @@ async function createQuickCapture() {
 
 function formatResponseDuration(durationMs: number): string {
   if (durationMs < 1000) return `${Math.round(durationMs)} ms`;
-  return `${(durationMs / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`;
+  return `${(durationMs / 1000).toLocaleString(intlLocale.value, { maximumFractionDigits: 1 })} s`;
 }
 
 function toggleSidebar() { sidebarCollapsed.value = !sidebarCollapsed.value; }
@@ -998,7 +1006,7 @@ function goToTaskResult(item: Task) {
   taskFilter.value = "all";
   taskSearch.value = "";
   focusedTaskId.value = item.id;
-  selectNav("Tarefas");
+  selectNav("tasks");
   void nextTick(() => document.querySelector<HTMLElement>(`[data-task-id="${item.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
   window.setTimeout(() => { if (focusedTaskId.value === item.id) focusedTaskId.value = null; }, 1800);
 }
@@ -1055,7 +1063,7 @@ onMounted(async () => {
       });
     } catch { /* browser preview */ }
   } else {
-    try { unlistenOpenAgents = await listen("open-agents", () => { settingsOpen.value = false; selectNav("Agentes"); }); }
+    try { unlistenOpenAgents = await listen("open-agents", () => { settingsOpen.value = false; selectNav("agents"); }); }
     catch { /* browser preview */ }
     try { unlistenMainFocus = await getCurrentWindow().onFocusChanged(({ payload: focused }) => { mainWindowFocused.value = focused; }); }
     catch { /* browser preview */ }
@@ -1098,47 +1106,47 @@ onUnmounted(() => {
 <template>
   <main v-if="isLauncher" class="launcher-shell" :class="{ 'launcher-captioned': launcherExpanded }">
     <p v-if="earCaption" class="launcher-caption" aria-live="polite">{{ earCaption }}</p>
-    <button class="launcher-button" :class="`launcher-${earState}`" type="button" :aria-label="`Abrir mini chat do Lumard · ${earStateLabel}`" :title="`${earStateLabel} · clique para abrir · arraste para mover`" @pointerdown="launcherPointerDown" @pointermove="launcherPointerMove" @pointerup="launcherPointerUp" @pointercancel="launcherPointerUp" @click="launcherClick"><EleCompanion :base="earState" :size="32" :reactive="false" /></button>
+    <button class="launcher-button" :class="`launcher-${earState}`" type="button" :aria-label="t('widget.openMiniChat', { state: earStateLabel })" :title="t('widget.launcherHint', { state: earStateLabel })" @pointerdown="launcherPointerDown" @pointermove="launcherPointerMove" @pointerup="launcherPointerUp" @pointercancel="launcherPointerUp" @click="launcherClick"><EleCompanion :base="earState" :size="32" :reactive="false" /></button>
   </main>
 
   <main v-else-if="isWidget" class="widget-shell" :class="{ 'widget-opening': widgetOpening, 'widget-origin-left': widgetExpandOrigin === 'left', 'widget-origin-right': widgetExpandOrigin === 'right' }">
-    <header class="widget-header" title="Arraste para mover" @pointerdown="startWidgetDrag">
-      <div class="widget-brand"><BrandMark class="widget-mark" /><div><strong>Lumard</strong><small class="widget-voice" :class="`voice-${voiceStage}`"><i class="widget-voice-dot" aria-hidden="true" />{{ connected ? voiceStageLabel : 'Conversa local' }}</small></div></div>
-      <div class="widget-header-actions"><button type="button" @click="openMainWindow">Abrir Lumard</button><button class="icon-button" type="button" aria-label="Fechar mini chat" @click="hideWidget"><i class="icon-[lucide--x]" /></button></div>
+    <header class="widget-header" :title="t('widget.dragHint')" @pointerdown="startWidgetDrag">
+      <div class="widget-brand"><BrandMark class="widget-mark" /><div><strong>Lumard</strong><small class="widget-voice" :class="`voice-${voiceStage}`"><i class="widget-voice-dot" aria-hidden="true" />{{ connected ? voiceStageLabel : t("widget.localChat") }}</small></div></div>
+      <div class="widget-header-actions"><button type="button" @click="openMainWindow">{{ t("widget.openLumard") }}</button><button class="icon-button" type="button" :aria-label="t('widget.closeMiniChat')" @click="hideWidget"><i class="icon-[lucide--x]" /></button></div>
     </header>
     <WidgetDock :pending="pendingConfirmations" :agents="hudTerminals" @confirm="confirmPendingAction($event)" @reject="rejectPendingAction($event)" @open-app="openMainWindow" />
     <div class="widget-messages">
       <template v-if="!messages.length && !streaming">
-        <p class="widget-empty">{{ welcomeMessage.heading }}</p>
+        <p class="widget-empty">{{ t(welcomeMessage.heading) }}</p>
         <div class="widget-chips">
-          <button v-for="chip in widgetChips" :key="chip.label" type="button" :disabled="!coreReady" @click="sendQuick(chip.text)">{{ chip.label }}</button>
+          <button v-for="chip in widgetChips" :key="chip.label" type="button" :disabled="!coreReady" @click="sendQuick(t(chip.text))">{{ t(chip.label) }}</button>
         </div>
       </template>
       <p v-if="earCaption" class="widget-caption" aria-live="polite">{{ earCaption }}</p>
-      <article v-for="message in messages.slice(-5)" :key="message.id" class="widget-message"><span :class="['role', { 'role-prisma': message.agent === 'prisma' }]" :aria-label="message.agent === 'prisma' ? 'Prisma, tutora de matemática' : undefined"><svg v-if="message.agent === 'prisma'" class="prisma-glyph" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1 19 18H1L10 1Zm0 4.2L4.6 15h10.8L10 5.2Zm0 0V15" /></svg>{{ message.agent === 'prisma' ? 'Prisma' : (message.role === 'user' ? 'Você' : 'Lumard') }}</span><MarkdownContent :content="visibleText(message)" /></article>
+      <article v-for="message in messages.slice(-5)" :key="message.id" class="widget-message"><span :class="['role', { 'role-prisma': message.agent === 'prisma' }]" :aria-label="message.agent === 'prisma' ? t('chat.prismaRole') : undefined"><svg v-if="message.agent === 'prisma'" class="prisma-glyph" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1 19 18H1L10 1Zm0 4.2L4.6 15h10.8L10 5.2Zm0 0V15" /></svg>{{ message.agent === 'prisma' ? 'Prisma' : (message.role === 'user' ? t("chat.you") : 'Lumard') }}</span><MarkdownContent :content="visibleText(message)" /></article>
       <article v-if="streaming" class="widget-message"><span class="role">Lumard</span><MarkdownContent :content="splitQuestions(streaming).text" streaming /></article>
       <article v-if="thinking" class="widget-message thinking-message"><span class="role">Lumard</span><p class="thinking-indicator"><AsciiSpinner />{{ thinkingLabel }}</p></article>
     </div>
-    <form class="widget-composer" @submit.prevent="send"><textarea v-model="draft" placeholder="Fale com o Lumard…" @keydown.enter.exact.prevent="send" /><button type="submit" aria-label="Enviar mensagem" :disabled="!draft.trim() || !coreReady"><i class="icon-[lucide--arrow-up]" /></button></form>
+    <form class="widget-composer" @submit.prevent="send"><textarea v-model="draft" :placeholder="t('widget.placeholder')" @keydown.enter.exact.prevent="send" /><button type="submit" :aria-label="t('widget.send')" :disabled="!draft.trim() || !coreReady"><i class="icon-[lucide--arrow-up]" /></button></form>
   </main>
 
   <main v-else class="app-shell">
-    <AppSidebar :items="navItems" :active="activeNav" :collapsed="sidebarCollapsed" :local-control="localControl" :connected="connected" :retrying="retryingCore" :mood="sidebarMood" :mascot="!(activeNav === 'Hoje' && pendingConfirmations.length)" @select="selectNav" @toggle="toggleSidebar" @retry="retryCoreConnection" />
+    <AppSidebar :items="navItems" :active="activeNav" :collapsed="sidebarCollapsed" :local-control="localControl" :connected="connected" :retrying="retryingCore" :mood="sidebarMood" :mascot="!(activeNav === 'today' && pendingConfirmations.length)" @select="selectNav" @toggle="toggleSidebar" @retry="retryCoreConnection" />
 
     <section class="main-area">
       <ConfigAlert :message="envFileError" />
       <header class="topbar">
-        <button v-if="activeNav === 'Conversas'" type="button" class="tool history-toggle" aria-label="Abrir histórico de conversas" :aria-expanded="historyOpen" @click="historyOpen = !historyOpen"><i class="icon-[lucide--panel-left-open]" aria-hidden="true" /></button>
+        <button v-if="activeNav === 'chats'" type="button" class="tool history-toggle" :aria-label="t('chat.openHistory')" :aria-expanded="historyOpen" @click="historyOpen = !historyOpen"><i class="icon-[lucide--panel-left-open]" aria-hidden="true" /></button>
         <h1 :title="pageTitle">{{ pageTitle }}</h1>
         <p v-if="topbarNotice" class="topbar-notice" :class="{ always: sidebarCollapsed }" :title="topbarNotice" aria-hidden="true">{{ topbarNotice }}</p>
-        <button type="button" class="tool" aria-label="Buscar em projetos, conversas e memória" @click="openCommandPalette"><i class="icon-[lucide--search]" aria-hidden="true" /><span>Buscar</span><kbd>Ctrl K</kbd></button>
-        <button v-if="pendingConfirmations.length" type="button" class="tool pending" @click="confirmationsOpen = true"><i class="icon-[lucide--bell]" aria-hidden="true" />{{ pendingConfirmations.length }}<span>{{ pendingConfirmations.length === 1 ? "decisão" : "decisões" }}</span></button>
-        <button type="button" class="tool" :aria-label="resolvedTheme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" @click="chooseTheme(resolvedTheme === 'dark' ? 'light' : 'dark')"><i :class="resolvedTheme === 'dark' ? 'icon-[lucide--sun]' : 'icon-[lucide--moon]'" aria-hidden="true" /></button>
-        <button type="button" class="tool" aria-label="Configurações" @click="openSettings('preferencias')"><i class="icon-[lucide--settings]" aria-hidden="true" /></button>
+        <button type="button" class="tool" :aria-label="t('topbar.searchLabel')" @click="openCommandPalette"><i class="icon-[lucide--search]" aria-hidden="true" /><span>{{ t("topbar.search") }}</span><kbd>Ctrl K</kbd></button>
+        <button v-if="pendingConfirmations.length" type="button" class="tool pending" @click="confirmationsOpen = true"><i class="icon-[lucide--bell]" aria-hidden="true" />{{ pendingConfirmations.length }}<span>{{ pendingConfirmations.length === 1 ? t("topbar.decisionOne") : t("topbar.decisionMany") }}</span></button>
+        <button type="button" class="tool" :aria-label="resolvedTheme === 'dark' ? t('topbar.useLight') : t('topbar.useDark')" @click="chooseTheme(resolvedTheme === 'dark' ? 'light' : 'dark')"><i :class="resolvedTheme === 'dark' ? 'icon-[lucide--sun]' : 'icon-[lucide--moon]'" aria-hidden="true" /></button>
+        <button type="button" class="tool" :aria-label="t('settings.title')" @click="openSettings('preferencias')"><i class="icon-[lucide--settings]" aria-hidden="true" /></button>
       </header>
 
 
-      <div v-if="activeNav === 'Hoje'" class="section-view">
+      <div v-if="activeNav === 'today'" class="section-view">
         <TodayPage v-if="decisionsRead"
           :open-tasks="todayOpenTasks"
           :completed-today="todayCompletedTasks"
@@ -1168,15 +1176,15 @@ onUnmounted(() => {
           @update:quick-capture-details="quickCaptureDetails = $event"
           @create="createQuickCapture"
           @toggle="toggleTask"
-          @open-tasks="selectNav('Tarefas')"
-          @open-infra="selectNav('Infra')"
+          @open-tasks="selectNav('tasks')"
+          @open-infra="selectNav('infra')"
           @open-hud="hudOpen = true"
-          @open-agents="selectNav('Agentes')"
+          @open-agents="selectNav('agents')"
           @see-decisions="confirmationsOpen = true"
         />
       </div>
 
-      <div v-else-if="activeNav === 'Revisão'" class="section-view page-view review-view">
+      <div v-else-if="activeNav === 'review'" class="section-view page-view review-view">
         <WeeklyReviewPage
           :week-label="reviewWeekLabel"
           :review-stats="reviewStats"
@@ -1184,11 +1192,11 @@ onUnmounted(() => {
           :attention-tasks="reviewAttentionTasks"
           :task-project-name="taskProjectName"
           :session-date="sessionDate"
-          @open-tasks="selectNav('Tarefas')"
+          @open-tasks="selectNav('tasks')"
         />
       </div>
 
-      <div v-else-if="activeNav === 'Foco'" class="section-view page-view focus-view">
+      <div v-else-if="activeNav === 'focus'" class="section-view page-view focus-view">
         <FocusPage
           :projects="projects"
           :current="focusCurrent"
@@ -1213,13 +1221,13 @@ onUnmounted(() => {
         />
       </div>
 
-      <div v-else-if="activeNav === 'Projetos'" class="split-page">
-        <aside class="project-index" aria-label="Lista de projetos">
-          <header><h2>Projetos</h2><button type="button" class="action-primary" @click="openNewProject()">Novo</button></header>
+      <div v-else-if="activeNav === 'projects'" class="split-page">
+        <aside class="project-index" :aria-label="t('projects.listLabel')">
+          <header><h2>{{ t("nav.projects") }}</h2><button type="button" class="action-primary" @click="openNewProject()">{{ t("projects.new") }}</button></header>
           <div class="mission-list">
             <MissionTree :groups="missionTree.groups" :projects="missionTree.projects" :active-project-id="activeProjectId" :collapsed-paths="collapsedGroups" :depth="0" @select="selectProject" @toggle="toggleGroup" @move="moveMission" @rename-project="renameProject" @rename-group="renameGroup" />
             <MissionContextMenu :projects="projects" :collapsed-paths="collapsedGroups" @open="selectProject" @conversation="startProjectConversation" @edit="openEditProject" @delete="deleteProject" @ungroup-project="ungroupProject" @new-in-group="openNewProject" @toggle-group="toggleGroup" @ungroup-folder="ungroupFolder" />
-            <p v-if="!projects.length" class="quiet">Nenhum projeto ainda.</p>
+            <p v-if="!projects.length" class="quiet">{{ t("projects.none") }}</p>
           </div>
         </aside>
         <div class="section-view page-view">
@@ -1240,11 +1248,11 @@ onUnmounted(() => {
                 @open-session="openSession"
                 @toggle-task="toggleTask"
               />
-        <div v-else class="page-empty"><Ele mood="curious" :size="56" /><strong>{{ projects.length ? "Escolha um projeto" : "Cadastre o primeiro projeto" }}</strong><span>{{ projects.length ? "O resumo, as tarefas e o Git dele aparecem aqui." : "O Lumard lê o Git e o contexto da pasta que você indicar." }}</span></div>
+        <div v-else class="page-empty"><Ele mood="curious" :size="56" /><strong>{{ projects.length ? t("projects.pick") : t("projects.registerFirst") }}</strong><span>{{ projects.length ? t("projects.pickHint") : t("projects.registerHint") }}</span></div>
         </div>
       </div>
 
-      <div v-else-if="activeNav === 'Tarefas'" class="section-view page-view tasks-view">
+      <div v-else-if="activeNav === 'tasks'" class="section-view page-view tasks-view">
         <TasksPage
           :projects="projects"
           :task-form="taskForm"
@@ -1274,35 +1282,35 @@ onUnmounted(() => {
         />
       </div>
 
-      <div v-else-if="activeNav === 'Rotinas'" class="section-view page-view">
+      <div v-else-if="activeNav === 'routines'" class="section-view page-view">
         <RoutinesPage :routines="routines" :routine-form="routineForm" @save="saveRoutine" @use="useRoutine" @delete="deleteRoutine" @toggle-enabled="toggleRoutineEnabled" @set-schedule="setRoutineSchedule" @set-event-trigger="setRoutineEventTrigger" />
       </div>
 
-      <div v-else-if="activeNav === 'Agentes'" class="section-view">
-        <AgentsPage :local-control="localControl" @open="activeTerminalId = $event; activeNav = 'Terminal'" />
+      <div v-else-if="activeNav === 'agents'" class="section-view">
+        <AgentsPage :local-control="localControl" @open="activeTerminalId = $event; activeNav = 'terminal'" />
       </div>
 
-      <div v-else-if="activeNav === 'Infra'" class="section-view page-view infra-view">
+      <div v-else-if="activeNav === 'infra'" class="section-view page-view infra-view">
         <InfraPage :pending-confirmations="pendingConfirmations" :load-confirmations="loadConfirmations" @confirm="confirmPendingAction($event)" @reject="rejectPendingAction" @review="confirmationsOpen = true" />
       </div>
 
-      <div v-else-if="activeNav === 'Terminal'" class="section-view page-view terminal-page">
+      <div v-else-if="activeNav === 'terminal'" class="section-view page-view terminal-page">
         <TerminalPanel :core-url="coreUrl" :token="token" :enabled="localControl" :projects="projects" :project-id="activeProjectId" :focus-terminal-id="activeTerminalId" />
       </div>
 
-      <div v-else-if="activeNav === 'Conversas'" class="split-page">
+      <div v-else-if="activeNav === 'chats'" class="split-page">
         <ConversationHistory :sessions="sessions" :active-id="session?.id ?? ''" :selecting="selectingSessions" :selected-ids="selectedSessionIds" :open="historyOpen" @select="openSession($event); historyOpen = false" @check="toggleSessionChecked" @create="newConversation(); historyOpen = false" @delete="deleteSession" @toggle-selecting="toggleSessionSelection" @toggle-all="toggleSelectAllSessions" @delete-selected="deleteSelectedSessions" @close="historyOpen = false" />
         <div class="conversation" :class="{ busy: thinking || Boolean(streaming) }">
           <div class="messages">
-            <div v-if="!messages.length && !streaming" class="welcome"><Ele mood="curious" :size="84" talk /><h2>{{ welcomeMessage.heading }}</h2><p>{{ welcomeMessage.body }}</p></div>
+            <div v-if="!messages.length && !streaming" class="welcome"><Ele mood="curious" :size="84" talk /><h2>{{ t(welcomeMessage.heading) }}</h2><p>{{ t(welcomeMessage.body) }}</p></div>
             <article v-for="message in messages" :key="message.id" :class="['message', message.role, { headline: isHeadline(message) }]">
               <div class="message-head">
-                <span :class="{ prisma: message.agent === 'prisma' }">{{ message.agent === 'prisma' ? 'Prisma, tutora de matemática' : message.role === 'user' ? 'Você' : 'Lumard' }}</span><time>{{ clockLabel(message.createdAt) }}</time>
+                <span :class="{ prisma: message.agent === 'prisma' }">{{ message.agent === 'prisma' ? t("chat.prismaRole") : message.role === 'user' ? t("chat.you") : 'Lumard' }}</span><time>{{ clockLabel(message.createdAt) }}</time>
                 <span class="message-tools">
-                  <button type="button" class="icon-button" :aria-label="speakingMessageId === message.id ? 'Parar leitura' : 'Ler em voz alta'" :title="speakingMessageId === message.id ? 'Parar leitura' : 'Ler em voz alta'" @click="toggleSpeakMessage(message)"><i :class="speakingMessageId === message.id ? 'icon-[lucide--square]' : 'icon-[lucide--volume-2]'" /></button>
+                  <button type="button" class="icon-button" :aria-label="speakingMessageId === message.id ? t('chat.stopReading') : t('chat.readAloud')" :title="speakingMessageId === message.id ? t('chat.stopReading') : t('chat.readAloud')" @click="toggleSpeakMessage(message)"><i :class="speakingMessageId === message.id ? 'icon-[lucide--square]' : 'icon-[lucide--volume-2]'" /></button>
                   <template v-if="message.role === 'assistant'">
-                    <button type="button" class="icon-button" :aria-pressed="message.feedback === 'useful'" aria-label="Resposta útil" title="Resposta útil" @click="rateMessage(message, 'useful')"><i class="icon-[lucide--thumbs-up]" /></button>
-                    <button type="button" class="icon-button" :aria-pressed="message.feedback === 'incorrect'" aria-label="Resposta incorreta" title="Resposta incorreta" @click="rateMessage(message, 'incorrect')"><i class="icon-[lucide--thumbs-down]" /></button>
+                    <button type="button" class="icon-button" :aria-pressed="message.feedback === 'useful'" :aria-label="t('chat.usefulAnswer')" :title="t('chat.usefulAnswer')" @click="rateMessage(message, 'useful')"><i class="icon-[lucide--thumbs-up]" /></button>
+                    <button type="button" class="icon-button" :aria-pressed="message.feedback === 'incorrect'" :aria-label="t('chat.incorrectAnswer')" :title="t('chat.incorrectAnswer')" @click="rateMessage(message, 'incorrect')"><i class="icon-[lucide--thumbs-down]" /></button>
                   </template>
                 </span>
               </div>
@@ -1310,41 +1318,41 @@ onUnmounted(() => {
               <MarkdownContent :content="visibleText(message)" />
               <template v-if="message.role === 'assistant' && goStamp(message)">
                 <DecisionBand v-if="goStamp(message)?.status === 'pending'" compact :pending="[goStamp(message)!]" @confirm="confirmFromToday($event)" @reject="rejectFromToday($event)" />
-                <p v-else :class="['message-decision', goStamp(message)?.status]"><code>{{ goStamp(message)?.toolName }}</code><b>{{ goStamp(message)?.status === 'confirmed' ? `Aprovado por você às ${clockLabel(goStamp(message)?.confirmedAt)}` : goStamp(message)?.status === 'rejected' ? `Recusado por você às ${clockLabel(goStamp(message)?.rejectedAt)}` : 'O prazo acabou, nada foi executado' }}</b></p>
+                <p v-else :class="['message-decision', goStamp(message)?.status]"><code>{{ goStamp(message)?.toolName }}</code><b>{{ goStamp(message)?.status === 'confirmed' ? t("decision.approvedAt", { time: clockLabel(goStamp(message)?.confirmedAt) }) : goStamp(message)?.status === 'rejected' ? t("decision.rejectedAt", { time: clockLabel(goStamp(message)?.rejectedAt) }) : t("decision.expiredNothing") }}</b></p>
               </template>
               <div :id="`generated-media-slot-${message.id}`" class="generated-media-slot" />
-              <small v-if="message.provider" class="message-source">{{ message.provider }}, {{ message.model }}<template v-if="message.modelDurationMs != null && message.turnDurationMs != null">. Pensou {{ formatResponseDuration(message.modelDurationMs) }}, respondeu em {{ formatResponseDuration(message.turnDurationMs) }}</template><template v-else-if="message.turnDurationMs != null">. Respondeu em {{ formatResponseDuration(message.turnDurationMs) }}</template></small>
+              <small v-if="message.provider" class="message-source">{{ message.provider }}, {{ message.model }}<template v-if="message.modelDurationMs != null && message.turnDurationMs != null">{{ t("chat.thoughtAndAnswered", { thinking: formatResponseDuration(message.modelDurationMs), total: formatResponseDuration(message.turnDurationMs) }) }}</template><template v-else-if="message.turnDurationMs != null">{{ t("chat.answeredIn", { total: formatResponseDuration(message.turnDurationMs) }) }}</template></small>
             </article>
             <GeneratedMediaPanel v-if="session" :session-id="session.id" :messages="messages" @generating-change="generatingMedia = $event" />
             <article v-if="streaming" class="message assistant"><div class="message-head"><span>{{ activeAgent === 'prisma' ? 'Prisma' : 'Lumard' }}</span></div><MarkdownContent :content="splitQuestions(streaming).text" streaming /></article>
             <div v-if="thinking" class="thinking" role="status"><EleCompanion :base="chatEleBase" :size="56" side="right" /><p>{{ thinkingLabel }}</p></div>
-            <div v-for="item in sessionFinishedAgents" :key="`done-${item.terminalId}`" class="agent-finished"><span><i class="icon-[lucide--flag]" /> {{ item.title }} {{ item.reason === 'exited' ? 'encerrou' : 'parou de produzir saída' }}. Quer que eu resuma?</span><button type="button" class="panel-action primary-action" @click="summarizeFinishedAgent(item)">Resumir</button><button type="button" class="panel-action" @click="dismissFinishedAgent(item.terminalId)">Dispensar</button></div>
-            <LiveTerminal v-for="item in sessionTerminals" :key="item.id" :core-url="coreUrl" :token="token" :terminal-id="item.id" :title="item.title" @dismiss="dismissAgentTerminal(item.id)" @open-in-terminal="activeTerminalId = item.id; activeNav = 'Terminal'" />
+            <div v-for="item in sessionFinishedAgents" :key="`done-${item.terminalId}`" class="agent-finished"><span><i class="icon-[lucide--flag]" /> {{ t("chat.agentFinishedOffer", { title: item.title, outcome: item.reason === 'exited' ? t("chat.agentExited") : t("chat.agentIdle") }) }}</span><button type="button" class="panel-action primary-action" @click="summarizeFinishedAgent(item)">{{ t("chat.summarize") }}</button><button type="button" class="panel-action" @click="dismissFinishedAgent(item.terminalId)">{{ t("common.dismiss") }}</button></div>
+            <LiveTerminal v-for="item in sessionTerminals" :key="item.id" :core-url="coreUrl" :token="token" :terminal-id="item.id" :title="item.title" @dismiss="dismissAgentTerminal(item.id)" @open-in-terminal="activeTerminalId = item.id; activeNav = 'terminal'" />
           </div>
-          <div v-if="pendingImageAttachments.length" class="chat-image-preview-list"><div v-for="attachment in pendingImageAttachments" :key="attachment.id" class="chat-image-preview"><button type="button" class="chat-image-expand" :aria-label="`Ampliar ${attachment.name}`" @click="expandedImageUrl = attachment.previewUrl"><img :src="attachment.previewUrl" :alt="attachment.name" /></button><span><strong>{{ attachment.name }}</strong><small>{{ formatBytes(attachment.sizeBytes) }}</small></span><button type="button" :aria-label="`Remover ${attachment.name}`" title="Remover imagem" @click="removeChatImageAttachment(attachment.id); expandedImageUrl = null"><i class="icon-[lucide--x]" /></button></div></div>
-          <div v-if="expandedImageUrl" class="chat-capture-overlay" role="dialog" aria-modal="true" aria-label="Prévia da captura" @click.self="expandedImageUrl = null"><div class="chat-capture-dialog"><button type="button" aria-label="Fechar prévia" @click="expandedImageUrl = null"><i class="icon-[lucide--x]" /></button><img :src="expandedImageUrl" alt="Prévia ampliada da captura antes do envio" /></div></div>
+          <div v-if="pendingImageAttachments.length" class="chat-image-preview-list"><div v-for="attachment in pendingImageAttachments" :key="attachment.id" class="chat-image-preview"><button type="button" class="chat-image-expand" :aria-label="t('chat.enlargeNamed', { name: attachment.name })" @click="expandedImageUrl = attachment.previewUrl"><img :src="attachment.previewUrl" :alt="attachment.name" /></button><span><strong>{{ attachment.name }}</strong><small>{{ formatBytes(attachment.sizeBytes) }}</small></span><button type="button" :aria-label="t('common.removeNamed', { name: attachment.name })" :title="t('chat.removeImage')" @click="removeChatImageAttachment(attachment.id); expandedImageUrl = null"><i class="icon-[lucide--x]" /></button></div></div>
+          <div v-if="expandedImageUrl" class="chat-capture-overlay" role="dialog" aria-modal="true" :aria-label="t('chat.capturePreview')" @click.self="expandedImageUrl = null"><div class="chat-capture-dialog"><button type="button" :aria-label="t('chat.closePreview')" @click="expandedImageUrl = null"><i class="icon-[lucide--x]" /></button><img :src="expandedImageUrl" :alt="t('chat.capturePreviewAlt')" /></div></div>
           <QuestionDock v-if="pendingQuestions" :key="pendingQuestions.id" :questions="pendingQuestions.questions" @submit="answerQuestions" @dismiss="dismissedQuestionsId = pendingQuestions.id" />
-          <div v-if="pendingSkill" class="attachment-chips"><span><i class="icon-[lucide--wand-sparkles]" />{{ pendingSkill.name }}<button type="button" :aria-label="`Remover habilidade ${pendingSkill.name}`" @click="clearSkill"><i class="icon-[lucide--x]" /></button></span></div>
-          <div v-if="pendingAttachments.length" class="attachment-chips"><span v-for="attachment in pendingAttachments" :key="attachment.id"><i class="icon-[lucide--file-text]" />{{ attachment.name }}<small v-if="attachment.truncated">trecho</small><button type="button" :aria-label="`Remover ${attachment.name}`" @click="removeAttachment(attachment.id)"><i class="icon-[lucide--x]" /></button></span></div>
+          <div v-if="pendingSkill" class="attachment-chips"><span><i class="icon-[lucide--wand-sparkles]" />{{ pendingSkill.name }}<button type="button" :aria-label="t('chat.removeSkill', { name: pendingSkill.name })" @click="clearSkill"><i class="icon-[lucide--x]" /></button></span></div>
+          <div v-if="pendingAttachments.length" class="attachment-chips"><span v-for="attachment in pendingAttachments" :key="attachment.id"><i class="icon-[lucide--file-text]" />{{ attachment.name }}<small v-if="attachment.truncated">{{ t("chat.excerpt") }}</small><button type="button" :aria-label="t('common.removeNamed', { name: attachment.name })" @click="removeAttachment(attachment.id)"><i class="icon-[lucide--x]" /></button></span></div>
           <form class="composer" :class="{ busy: thinking || Boolean(streaming) }" @submit.prevent="send" @dragover.prevent @drop.prevent="handleChatDrop">
             <div class="composer-row">
-              <textarea v-model="draft" rows="1" aria-label="Mensagem" placeholder="Pergunte ou peça uma ação" @paste="handleChatPaste" @keydown.enter.exact.prevent="send" />
-              <button v-if="streaming || thinking" type="button" class="action-secondary" @click="cancel">Interromper</button>
-              <button type="submit" class="action-primary" :disabled="(!draft.trim() && !pendingAttachments.length && !pendingImageAttachments.length) || !coreReady || readingAttachments">Enviar</button>
+              <textarea v-model="draft" rows="1" :aria-label="t('routineAlerts.message')" :placeholder="t('chat.placeholder')" @paste="handleChatPaste" @keydown.enter.exact.prevent="send" />
+              <button v-if="streaming || thinking" type="button" class="action-secondary" @click="cancel">{{ t("voice.interrupt") }}</button>
+              <button type="submit" class="action-primary" :disabled="(!draft.trim() && !pendingAttachments.length && !pendingImageAttachments.length) || !coreReady || readingAttachments">{{ t("common.send") }}</button>
             </div>
             <div class="composer-options">
-              <label>Projeto<select :value="session?.projectId ?? selectedProjectId" @change="selectedProjectId = ($event.target as HTMLSelectElement).value; void changeProjectContext()"><option value="">Sem projeto</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select></label>
-              <span class="model-option">Modelo<ModelSelect aria-label="Modelo" v-model="selectedModelOption" :options="modelOptions" :disabled="!modelOptions.length" placeholder="Nenhum conectado" /></span>
-              <label>Modo<select v-model="mode"><option value="auto">Auto</option><option value="private">Privado</option><option value="fast">Rápido</option><option value="think">Pensar</option></select></label>
-              <span class="composer-status" role="status">{{ speechStatus || (readingAttachments ? "Lendo anexos…" : "") }}</span>
-              <div class="attachment-menu-wrap"><button class="option" type="button" :aria-expanded="showPlusMenu" @click="toggleAttachmentMenu"><i class="icon-[lucide--paperclip]" aria-hidden="true" />Anexar</button><div v-if="showPlusMenu" class="attachment-menu"><button type="button" @click="attachmentsInput?.click(); showPlusMenu = false"><i class="icon-[lucide--paperclip]" /> Anexar arquivo</button><button type="button" @click="captureChatScreenRegion"><i class="icon-[lucide--crop]" /> Capturar região da tela</button><button v-if="!skillsMenuOpen" type="button" @click="openSkillsMenu"><i class="icon-[lucide--wand-sparkles]" /> Habilidades <small><i class="icon-[lucide--chevron-right]" /></small></button><template v-else><input v-model="skillQuery" class="skill-search" type="search" placeholder="Buscar habilidade…" aria-label="Buscar habilidade" @input="onSkillQueryInput"><div class="skill-list"><button v-for="skill in skillOptions" :key="skill.name" type="button" :title="skill.description" @click="chooseSkill(skill)"><span>{{ skill.name }}</span><small v-if="!skill.trusted">externa</small></button><p v-if="!skillOptions.length" class="skill-empty">Nenhuma habilidade encontrada.</p></div></template></div><input ref="attachmentsInput" class="visually-hidden" type="file" multiple accept="image/*,.txt,.md,.markdown,.json,.csv,.yaml,.yml,.toml,.xml,.html,.css,.js,.jsx,.ts,.tsx,.vue,.py,.rs,.go,.sql,.sh,.log,text/*" @change="onChatFilesSelected" /></div>
-              <button class="option" :class="{ listening: isListening }" type="button" :disabled="voiceReplies" :title="voiceReplies ? 'Desative o modo voz para usar o ditado' : undefined" @click="toggleDictation"><i :class="isListening ? 'icon-[lucide--square]' : 'icon-[lucide--mic]'" aria-hidden="true" />{{ isListening ? "Parar ditado" : "Ditar" }}</button>
-              <button class="option" type="button" :aria-pressed="voiceReplies" title="Acompanhar o ouvido do Lumard e falar as respostas" @click="toggleVoiceReplies"><i class="icon-[lucide--headset]" aria-hidden="true" />Voz</button>
-              <button class="option" type="button" :aria-pressed="showActivity" @click="showActivity = !showActivity"><i class="icon-[lucide--activity]" aria-hidden="true" />Atividade</button>
+              <label>{{ t("common.project") }}<select :value="session?.projectId ?? selectedProjectId" @change="selectedProjectId = ($event.target as HTMLSelectElement).value; void changeProjectContext()"><option value="">{{ t("common.noProject") }}</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select></label>
+              <span class="model-option">{{ t("common.model") }}<ModelSelect :aria-label="t('common.model')" v-model="selectedModelOption" :options="modelOptions" :disabled="!modelOptions.length" :placeholder="t('models.noneConnected')" /></span>
+              <label>{{ t("chat.mode") }}<select v-model="mode"><option value="auto">Auto</option><option value="private">{{ t("modes.private") }}</option><option value="fast">{{ t("modes.fast") }}</option><option value="think">{{ t("modes.think") }}</option></select></label>
+              <span class="composer-status" role="status">{{ speechStatus || (readingAttachments ? t("chat.readingAttachments") : "") }}</span>
+              <div class="attachment-menu-wrap"><button class="option" type="button" :aria-expanded="showPlusMenu" @click="toggleAttachmentMenu"><i class="icon-[lucide--paperclip]" aria-hidden="true" />{{ t("chat.attach") }}</button><div v-if="showPlusMenu" class="attachment-menu"><button type="button" @click="attachmentsInput?.click(); showPlusMenu = false"><i class="icon-[lucide--paperclip]" /> {{ t("chat.attachFile") }}</button><button type="button" @click="captureChatScreenRegion"><i class="icon-[lucide--crop]" /> {{ t("chat.captureRegion") }}</button><button v-if="!skillsMenuOpen" type="button" @click="openSkillsMenu"><i class="icon-[lucide--wand-sparkles]" /> {{ t("chat.skills") }} <small><i class="icon-[lucide--chevron-right]" /></small></button><template v-else><input v-model="skillQuery" class="skill-search" type="search" :placeholder="t('chat.searchSkillPlaceholder')" :aria-label="t('chat.searchSkill')" @input="onSkillQueryInput"><div class="skill-list"><button v-for="skill in skillOptions" :key="skill.name" type="button" :title="skill.description" @click="chooseSkill(skill)"><span>{{ skill.name }}</span><small v-if="!skill.trusted">{{ t("chat.externalSkill") }}</small></button><p v-if="!skillOptions.length" class="skill-empty">{{ t("chat.noSkills") }}</p></div></template></div><input ref="attachmentsInput" class="visually-hidden" type="file" multiple accept="image/*,.txt,.md,.markdown,.json,.csv,.yaml,.yml,.toml,.xml,.html,.css,.js,.jsx,.ts,.tsx,.vue,.py,.rs,.go,.sql,.sh,.log,text/*" @change="onChatFilesSelected" /></div>
+              <button class="option" :class="{ listening: isListening }" type="button" :disabled="voiceReplies" :title="voiceReplies ? t('dictation.voiceModeBlocksHint') : undefined" @click="toggleDictation"><i :class="isListening ? 'icon-[lucide--square]' : 'icon-[lucide--mic]'" aria-hidden="true" />{{ isListening ? t("dictation.stop") : t("dictation.start") }}</button>
+              <button class="option" type="button" :aria-pressed="voiceReplies" :title="t('chat.voiceHint')" @click="toggleVoiceReplies"><i class="icon-[lucide--headset]" aria-hidden="true" />{{ t("chat.voice") }}</button>
+              <button class="option" type="button" :aria-pressed="showActivity" @click="showActivity = !showActivity"><i class="icon-[lucide--activity]" aria-hidden="true" />{{ t("chat.activity") }}</button>
             </div>
           </form>
         </div>
-        <aside v-if="showActivity" class="activity ruled" aria-label="Atividade ao vivo"><header><h2>Atividade</h2><button type="button" class="icon-button" aria-label="Fechar atividade" @click="showActivity = false"><i class="icon-[lucide--x]" /></button></header><p v-if="!activity.length" class="quiet">As ações do Core aparecem aqui.</p><p v-for="(item, index) in activity" :key="index">{{ item }}</p></aside>
+        <aside v-if="showActivity" class="activity ruled" :aria-label="t('chat.liveActivity')"><header><h2>{{ t("chat.activity") }}</h2><button type="button" class="icon-button" :aria-label="t('chat.closeActivity')" @click="showActivity = false"><i class="icon-[lucide--x]" /></button></header><p v-if="!activity.length" class="quiet">{{ t("chat.noActivity") }}</p><p v-for="(item, index) in activity" :key="index">{{ item }}</p></aside>
       </div>
     </section>
 
@@ -1364,24 +1372,25 @@ onUnmounted(() => {
     <div v-if="settingsOpen" class="modal-backdrop" @click.self="closeSettings">
       <div class="settings-modal">
         <aside class="settings-sidebar">
-          <div class="settings-sidebar-top"><button class="icon-button" type="button" aria-label="Fechar" @click="closeSettings"><i class="icon-[lucide--x]" /></button><h2>Configurações</h2></div>
+          <div class="settings-sidebar-top"><button class="icon-button" type="button" :aria-label="t('common.close')" @click="closeSettings"><i class="icon-[lucide--x]" /></button><h2>{{ t("settings.title") }}</h2></div>
           <nav class="settings-nav">
-            <button v-for="tab in settingsTabs" :key="tab.key" type="button" :class="['settings-nav-item', { active: settingsTab === tab.key }]" @click="openSettings(tab.key)"><i :class="tab.icon" />{{ tab.label }}</button>
+            <button v-for="tab in settingsTabs" :key="tab.key" type="button" :class="['settings-nav-item', { active: settingsTab === tab.key }]" @click="openSettings(tab.key)"><i :class="tab.icon" />{{ t(tab.label) }}</button>
           </nav>
         </aside>
         <div class="settings-modal-body">
           <p v-if="pageError" class="page-error">{{ pageError }}</p>
 
           <template v-if="settingsTab === 'preferencias'">
-            <div class="section-heading"><h1>Preferências</h1><p>Preferências locais da conversa e privacidade.</p></div>
-            <section class="settings-section"><div><h2>Tema</h2><p>Automático segue o tema do sistema.</p></div><select :value="uiPreferences.theme" aria-label="Tema" @change="onThemeChange"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></section>
-            <section class="settings-section"><div><h2>Modo padrão</h2><p>O modo selecionado será usado em novas mensagens. Pode ser alterado no chat.</p></div><select class="select select-bordered" :value="uiPreferences.defaultMode" @change="onDefaultModeChange"><option value="auto">Auto</option><option value="private">Privado</option><option value="fast">Rápido</option><option value="think">Pensar</option></select></section>
-            <section class="settings-section"><div><h2>Modo voz</h2><p>Mostra o ouvido do Lumard (lumard-ear) em tela cheia, com o que ele ouviu e respondeu, e fala as respostas do chat. A escuta em si é sempre do lumard-ear: diga “Lumard” ou use o atalho “Lumard: falar”.</p></div><button type="button" :class="['toggle-control', { on: voiceReplies }]" :aria-pressed="voiceReplies" @click="toggleVoiceReplies"><span /></button></section>
-            <section class="settings-section"><div><h2>Ditado OpenWhispr</h2><p>O microfone aciona o atalho Dictation do OpenWhispr pelo KDE e mantém o campo de conversa pronto para receber o texto.</p></div><span class="provider-status" :class="{ configured: openWhisprAvailable }">{{ openWhisprAvailable ? 'Conectado' : nativeWindowLabel ? 'Não detectado' : 'Navegador' }}</span></section>
-            <section class="settings-section"><div><h2>Controle local</h2><p>Permite abrir aplicativos, iniciar Claude Code/Codex/OpenCode em projetos cadastrados e usar shells interativos neste computador. Desativar encerra os terminais abertos.</p></div><button type="button" :class="['toggle-control', { on: localControl }]" :aria-pressed="localControl" @click="toggleLocalControl"><span /></button></section>
-            <section class="settings-section"><div><h2>Notificações do sistema</h2><p>Avisa quando o Lumard responde com a janela fora de foco, ou quando uma ação fica aguardando confirmação.</p></div><button type="button" :class="['toggle-control', { on: systemNotifications }]" :aria-pressed="systemNotifications" @click="toggleSystemNotifications"><span /></button></section>
-            <section class="settings-section"><div><h2>Pesquisa na internet</h2><p>{{ internetSearchConfigured ? 'O Lumard pesquisa usando um Chromium local. A pesquisa continua desligada no modo Privado.' : 'Instale o Chromium (ou defina CHROMIUM_PATH no .env) e reinicie o Core para habilitar.' }}</p></div><span class="provider-status" :class="{ configured: internetSearchConfigured }">{{ internetSearchConfigured ? 'Configurada' : 'Desligada' }}</span></section>
-            <div class="note-panel"><i class="icon-[lucide--mic]" /><p>No KDE com OpenWhispr ativo, clique para começar e clique novamente para encerrar. Com o modo voz ligado, o texto ditado é enviado automaticamente e a resposta é falada.</p></div>
+            <div class="section-heading"><h1>{{ t("settings.preferences") }}</h1><p>{{ t("settings.preferencesIntro") }}</p></div>
+            <section class="settings-section"><div><h2>{{ t("settings.theme") }}</h2><p>{{ t("settings.themeHint") }}</p></div><select :value="uiPreferences.theme" :aria-label="t('settings.theme')" @change="onThemeChange"><option value="system">{{ t("settings.themeSystem") }}</option><option value="light">{{ t("settings.themeLight") }}</option><option value="dark">{{ t("settings.themeDark") }}</option></select></section>
+            <section class="settings-section"><div><h2>{{ t("settings.language") }}</h2><p>{{ t("settings.languageHint") }}</p></div><select :value="uiPreferences.language" :aria-label="t('settings.language')" @change="onLanguageChange"><option value="en">English</option><option value="pt-BR">Português</option></select></section>
+            <section class="settings-section"><div><h2>{{ t("settings.defaultMode") }}</h2><p>{{ t("settings.defaultModeHint") }}</p></div><select class="select select-bordered" :value="uiPreferences.defaultMode" @change="onDefaultModeChange"><option value="auto">Auto</option><option value="private">{{ t("modes.private") }}</option><option value="fast">{{ t("modes.fast") }}</option><option value="think">{{ t("modes.think") }}</option></select></section>
+            <section class="settings-section"><div><h2>{{ t("settings.voiceMode") }}</h2><p>{{ t("settings.voiceModeHint") }}</p></div><button type="button" :class="['toggle-control', { on: voiceReplies }]" :aria-pressed="voiceReplies" @click="toggleVoiceReplies"><span /></button></section>
+            <section class="settings-section"><div><h2>{{ t("settings.openWhispr") }}</h2><p>{{ t("settings.openWhisprHint") }}</p></div><span class="provider-status" :class="{ configured: openWhisprAvailable }">{{ openWhisprAvailable ? t("terminal.connected") : nativeWindowLabel ? t("settings.notDetected") : t("settings.browser") }}</span></section>
+            <section class="settings-section"><div><h2>{{ t("settings.localControl") }}</h2><p>{{ t("settings.localControlHint") }}</p></div><button type="button" :class="['toggle-control', { on: localControl }]" :aria-pressed="localControl" @click="toggleLocalControl"><span /></button></section>
+            <section class="settings-section"><div><h2>{{ t("settings.notifications") }}</h2><p>{{ t("settings.notificationsHint") }}</p></div><button type="button" :class="['toggle-control', { on: systemNotifications }]" :aria-pressed="systemNotifications" @click="toggleSystemNotifications"><span /></button></section>
+            <section class="settings-section"><div><h2>{{ t("settings.webSearch") }}</h2><p>{{ internetSearchConfigured ? t("settings.webSearchOn") : t("settings.webSearchOff") }}</p></div><span class="provider-status" :class="{ configured: internetSearchConfigured }">{{ internetSearchConfigured ? t("integrations.configured") : t("settings.webSearchDisabled") }}</span></section>
+            <div class="note-panel"><i class="icon-[lucide--mic]" /><p>{{ t("settings.dictationNote") }}</p></div>
           </template>
 
           <template v-else-if="settingsTab === 'memoria'">
@@ -1389,58 +1398,58 @@ onUnmounted(() => {
           </template>
 
           <template v-else-if="settingsTab === 'auditoria'">
-            <div class="section-heading page-heading"><div><h1>Auditoria</h1><p>Histórico recente de respostas e consultas do Core.</p></div><button class="panel-action" type="button" @click="loadActivity(); loadActivityStats()"><i class="icon-[lucide--refresh-cw]" /> Atualizar</button></div>
+            <div class="section-heading page-heading"><div><h1>{{ t("settings.audit") }}</h1><p>{{ t("audit.intro") }}</p></div><button class="panel-action" type="button" @click="loadActivity(); loadActivityStats()"><i class="icon-[lucide--refresh-cw]" /> {{ t("common.refresh") }}</button></div>
             <div v-if="activityStats" class="activity-stats-grid">
-              <article class="activity-stat-tile"><span class="activity-stat-value">{{ formatCount(activityStats.totalCalls) }}</span><span class="activity-stat-label">chamadas em {{ activityStats.rangeDays }} dias</span></article>
-              <article class="activity-stat-tile"><span class="activity-stat-value">{{ formatCount(activityStats.completed) }}</span><span class="activity-stat-label">concluídas</span></article>
-              <article class="activity-stat-tile" :class="{ 'activity-stat-warning': activityStats.failed > 0 }"><span class="activity-stat-value">{{ formatCount(activityStats.failed) }}</span><span class="activity-stat-label">falharam</span></article>
-              <article class="activity-stat-tile" :class="{ 'activity-stat-warning': activityStats.pendingConfirmations > 0 }"><span class="activity-stat-value">{{ formatCount(activityStats.pendingConfirmations) }}</span><span class="activity-stat-label">confirmações pendentes</span></article>
+              <article class="activity-stat-tile"><span class="activity-stat-value">{{ formatCount(activityStats.totalCalls) }}</span><span class="activity-stat-label">{{ t("audit.callsIn", { days: activityStats.rangeDays }) }}</span></article>
+              <article class="activity-stat-tile"><span class="activity-stat-value">{{ formatCount(activityStats.completed) }}</span><span class="activity-stat-label">{{ t("projects.completed") }}</span></article>
+              <article class="activity-stat-tile" :class="{ 'activity-stat-warning': activityStats.failed > 0 }"><span class="activity-stat-value">{{ formatCount(activityStats.failed) }}</span><span class="activity-stat-label">{{ t("audit.failedCount") }}</span></article>
+              <article class="activity-stat-tile" :class="{ 'activity-stat-warning': activityStats.pendingConfirmations > 0 }"><span class="activity-stat-value">{{ formatCount(activityStats.pendingConfirmations) }}</span><span class="activity-stat-label">{{ t("audit.pendingConfirmations") }}</span></article>
             </div>
-            <div v-if="activityStats && activityStats.byTool.length" class="activity-breakdown"><h3>Ferramentas mais usadas (7 dias)</h3><ul><li v-for="tool in activityStats.byTool" :key="tool.toolName"><strong>{{ tool.toolName }}</strong><span>{{ tool.count }}{{ tool.failed ? ` · ${tool.failed} falha(s)` : '' }}</span></li></ul></div>
+            <div v-if="activityStats && activityStats.byTool.length" class="activity-breakdown"><h3>{{ t("audit.topTools") }}</h3><ul><li v-for="tool in activityStats.byTool" :key="tool.toolName"><strong>{{ tool.toolName }}</strong><span>{{ tool.count }}{{ tool.failed ? t("audit.failures", { count: tool.failed }) : '' }}</span></li></ul></div>
             <ModelComparisons v-if="activityStats" :rows="activityStats.byRequestType" />
-            <div v-if="activityStats?.recentTraces.length" class="activity-breakdown activity-traces"><h3>Etapas recentes por turno</h3><article v-for="trace in activityStats.recentTraces" :key="trace.turnId"><div><strong>{{ trace.requestType ?? 'resposta' }} · {{ trace.channel ?? 'canal desconhecido' }}</strong><span>{{ trace.provider ?? 'provedor desconhecido' }} · {{ trace.model ?? 'modelo desconhecido' }} · {{ trace.turnDurationMs === null ? 'duração indisponível' : `${(trace.turnDurationMs / 1000).toFixed(1)} s` }}</span></div><small>{{ activityDate(trace.startedAt) }} · {{ trace.requestedMode ?? 'modo indisponível' }} → {{ trace.resolvedMode ?? 'modo indisponível' }}<template v-if="trace.feedback"> · voto: {{ trace.feedback }}</template></small><ul v-if="trace.tools.length"><li v-for="(tool, index) in trace.tools" :key="`${trace.turnId}:${index}`"><strong>{{ tool.name }}</strong><span>{{ tool.status }}<template v-if="tool.durationMs !== null"> · {{ tool.durationMs }} ms</template></span></li></ul><small v-else>Sem chamadas de ferramenta</small></article></div>
-            <div v-if="activityStats && activityStats.byModel.length" class="activity-breakdown"><h3>Respostas por modelo (7 dias)</h3><ul><li v-for="model in activityStats.byModel" :key="`${model.provider}:${model.model}`"><strong>{{ model.provider }} · {{ model.model }}</strong><span>{{ model.replies }} respostas · {{ model.useful }} úteis · {{ model.incorrect }} incorretas · {{ Math.round(model.durationMs / Math.max(model.llmCalls, 1)) }} ms/chamada</span></li></ul></div>
-            <div v-if="activityStats && activityStats.recentFailures.length" class="activity-breakdown"><h3>Falhas recentes</h3><ul><li v-for="failure in activityStats.recentFailures" :key="failure.id"><strong>{{ failure.toolName }}</strong><span>{{ failure.summary ?? 'sem detalhe' }}</span><small>{{ activityDate(failure.startedAt) }}</small></li></ul></div>
+            <div v-if="activityStats?.recentTraces.length" class="activity-breakdown activity-traces"><h3>{{ t("audit.recentTurns") }}</h3><article v-for="trace in activityStats.recentTraces" :key="trace.turnId"><div><strong>{{ trace.requestType ?? t("audit.answer") }} · {{ trace.channel ?? t("audit.unknownChannel") }}</strong><span>{{ trace.provider ?? t("audit.unknownProvider") }} · {{ trace.model ?? t("audit.unknownModel") }} · {{ trace.turnDurationMs === null ? t("audit.noDuration") : `${(trace.turnDurationMs / 1000).toFixed(1)} s` }}</span></div><small>{{ activityDate(trace.startedAt) }} · {{ trace.requestedMode ?? t("audit.noMode") }} → {{ trace.resolvedMode ?? t("audit.noMode") }}<template v-if="trace.feedback">{{ t("audit.vote", { feedback: trace.feedback }) }}</template></small><ul v-if="trace.tools.length"><li v-for="(tool, index) in trace.tools" :key="`${trace.turnId}:${index}`"><strong>{{ tool.name }}</strong><span>{{ tool.status }}<template v-if="tool.durationMs !== null"> · {{ tool.durationMs }} ms</template></span></li></ul><small v-else>{{ t("audit.noToolCalls") }}</small></article></div>
+            <div v-if="activityStats && activityStats.byModel.length" class="activity-breakdown"><h3>{{ t("audit.byModel") }}</h3><ul><li v-for="model in activityStats.byModel" :key="`${model.provider}:${model.model}`"><strong>{{ model.provider }} · {{ model.model }}</strong><span>{{ t("audit.modelLine", { replies: model.replies, useful: model.useful, incorrect: model.incorrect, ms: Math.round(model.durationMs / Math.max(model.llmCalls, 1)) }) }}</span></li></ul></div>
+            <div v-if="activityStats && activityStats.recentFailures.length" class="activity-breakdown"><h3>{{ t("audit.recentFailures") }}</h3><ul><li v-for="failure in activityStats.recentFailures" :key="failure.id"><strong>{{ failure.toolName }}</strong><span>{{ failure.summary ?? t("audit.noDetail") }}</span><small>{{ activityDate(failure.startedAt) }}</small></li></ul></div>
             <div v-if="activityEntries.length" class="activity-timeline"><article v-for="entry in activityEntries" :key="entry.id"><span class="activity-record-icon"><i :class="[entry.kind === 'tool' ? 'icon-[lucide--wrench]' : 'icon-[lucide--zap]']" /></span><div class="activity-record-copy"><div><strong>{{ entry.title }}</strong><span class="activity-state" :class="entry.status">{{ entry.status }}</span></div><p v-if="entry.detail">{{ entry.detail }}</p><small>{{ activityDate(entry.createdAt) }}</small></div></article></div>
-            <div v-else class="empty-panel page-empty"><Ele mood="curious" :size="56" /><strong>Sem atividade registrada</strong><span>As execuções e respostas aparecerão aqui.</span></div>
+            <div v-else class="empty-panel page-empty"><Ele mood="curious" :size="56" /><strong>{{ t("audit.empty") }}</strong><span>{{ t("audit.emptyHint") }}</span></div>
           </template>
 
           <template v-else-if="settingsTab === 'conexoes'">
-            <div class="section-heading page-heading"><div><h1>Conexões</h1><p>Provedores e modelos disponíveis para o Lumard.</p></div><button class="panel-action" type="button" @click="refreshConnections"><i class="icon-[lucide--refresh-cw]" /> Descobrir modelos</button></div>
+            <div class="section-heading page-heading"><div><h1>{{ t("settings.connections") }}</h1><p>{{ t("connections.intro") }}</p></div><button class="panel-action" type="button" @click="refreshConnections"><i class="icon-[lucide--refresh-cw]" /> {{ t("connections.discover") }}</button></div>
             <IntegrationsPanel />
-            <div class="connection-selection"><label>Modelo ativo<ModelSelect v-model="selectedModelOption" :options="modelOptions" :disabled="!modelOptions.length" placeholder="Nenhum modelo disponível" /></label><span v-if="selectedProvider" class="connection-current"><i class="icon-[lucide--circle-check]" /> {{ selectedProvider.label }} · {{ selectedModel }}</span></div>
+            <div class="connection-selection"><label>{{ t("connections.activeModel") }}<ModelSelect v-model="selectedModelOption" :options="modelOptions" :disabled="!modelOptions.length" :placeholder="t('connections.noModels')" /></label><span v-if="selectedProvider" class="connection-current"><i class="icon-[lucide--circle-check]" /> {{ selectedProvider.label }} · {{ selectedModel }}</span></div>
             <div class="connection-list">
               <article v-for="provider in llmProviders" :key="provider.id" class="connection-card">
-                <div class="connection-card-heading"><span class="connection-symbol"><i :class="provider.kind === 'ollama' ? 'icon-[lucide--monitor]' : 'icon-[lucide--cloud]'" /></span><div><h2>{{ provider.label }}</h2><small>{{ provider.kind === 'ollama' ? 'Modelo local' : 'Provedor remoto' }}</small><small class="environment-name">{{ providerEnvironmentName(provider.id) }}</small></div><span class="provider-status" :class="{ configured: provider.configured }">{{ provider.configured ? 'Conectado' : 'Não configurado' }}</span></div>
+                <div class="connection-card-heading"><span class="connection-symbol"><i :class="provider.kind === 'ollama' ? 'icon-[lucide--monitor]' : 'icon-[lucide--cloud]'" /></span><div><h2>{{ provider.label }}</h2><small>{{ provider.kind === 'ollama' ? t("connections.localModel") : t("connections.remoteProvider") }}</small><small class="environment-name">{{ providerEnvironmentName(provider.id) }}</small></div><span class="provider-status" :class="{ configured: provider.configured }">{{ provider.configured ? t("terminal.connected") : t("connections.notConfigured") }}</span></div>
                 <div v-if="provider.models.length" class="model-list">
                   <span v-for="modelName in provider.models" :key="modelName" :class="['model-pill', { selected: selectedProviderId === provider.id && selectedModel === modelName }]">
                     <button type="button" class="model-pill-select" :disabled="!modelSelectable(modelName)" @click="selectedModelOption = `${provider.id}:${modelName}`"><i class="icon-[lucide--cpu]" />{{ modelName }}<small class="model-purpose" :title="modelPurpose(modelName).detail">{{ modelPurpose(modelName).label }}</small></button>
-                    <button v-if="provider.kind === 'ollama'" type="button" class="model-pill-remove" title="Excluir modelo" :disabled="ollamaDeleting[modelName]" @click.stop="deleteOllamaModel(modelName)"><i :class="ollamaDeleting[modelName] ? 'icon-[lucide--loader-circle] spin' : 'icon-[lucide--trash-2]'" /></button>
+                    <button v-if="provider.kind === 'ollama'" type="button" class="model-pill-remove" :title="t('settings.deleteModelTitle')" :disabled="ollamaDeleting[modelName]" @click.stop="deleteOllamaModel(modelName)"><i :class="ollamaDeleting[modelName] ? 'icon-[lucide--loader-circle] spin' : 'icon-[lucide--trash-2]'" /></button>
                   </span>
                 </div>
-                <p v-else class="empty-hint">{{ provider.configured ? 'Nenhum modelo encontrado; atualize a lista.' : 'Configure as variáveis acima no .env local e reinicie o Core.' }}</p>
+                <p v-else class="empty-hint">{{ provider.configured ? t("connections.noModelsFound") : t("connections.configureHint") }}</p>
                 <div v-if="provider.kind === 'ollama'" class="ollama-manage">
-                  <div v-for="(pull, name) in ollamaPulls" :key="name" class="ollama-pull-progress"><span>Baixando {{ name }}… {{ pull.status }}</span><div class="usage-bar-track"><div class="usage-bar-fill" :style="{ width: pull.percent + '%' }" /></div></div>
-                  <form class="ollama-pull-form" @submit.prevent="pullOllamaModel"><input v-model="ollamaPullName" type="text" placeholder="ex: qwen2.5:7b" /><button type="submit" :disabled="!ollamaPullName.trim()"><i class="icon-[lucide--download]" /> Baixar modelo</button></form>
+                  <div v-for="(pull, name) in ollamaPulls" :key="name" class="ollama-pull-progress"><span>{{ t("connections.downloading", { name, status: pull.status }) }}</span><div class="usage-bar-track"><div class="usage-bar-fill" :style="{ width: pull.percent + '%' }" /></div></div>
+                  <form class="ollama-pull-form" @submit.prevent="pullOllamaModel"><input v-model="ollamaPullName" type="text" :placeholder="t('connections.pullPlaceholder')" /><button type="submit" :disabled="!ollamaPullName.trim()"><i class="icon-[lucide--download]" /> {{ t("connections.download") }}</button></form>
                 </div>
               </article>
             </div>
-            <article class="connection-card search-connection"><div class="connection-card-heading"><span class="connection-symbol"><i class="icon-[lucide--search]" /></span><div><h2>Busca na web (Chromium)</h2><small>Chromium headless local; somente a consulta é enviada ao DuckDuckGo.</small><small class="environment-name">CHROMIUM_PATH</small></div><span class="provider-status" :class="{ configured: internetSearchConfigured }">{{ internetSearchConfigured ? 'Conectado' : 'Não configurado' }}</span></div><p class="empty-hint">{{ internetSearchConfigured ? 'A ferramenta fica desligada no modo Privado.' : 'Instale o Chromium ou defina a variável no .env local e reinicie o Core.' }}</p></article>
-            <div class="note-panel"><i class="icon-[lucide--lock]" /><p>As credenciais são lidas do ambiente local e nunca exibidas nesta tela. Não cole chaves aqui nem em uma conversa.</p></div>
+            <article class="connection-card search-connection"><div class="connection-card-heading"><span class="connection-symbol"><i class="icon-[lucide--search]" /></span><div><h2>{{ t("connections.webSearch") }}</h2><small>{{ t("connections.webSearchHint") }}</small><small class="environment-name">CHROMIUM_PATH</small></div><span class="provider-status" :class="{ configured: internetSearchConfigured }">{{ internetSearchConfigured ? t("terminal.connected") : t("connections.notConfigured") }}</span></div><p class="empty-hint">{{ internetSearchConfigured ? t("connections.webSearchPrivate") : t("connections.webSearchInstall") }}</p></article>
+            <div class="note-panel"><i class="icon-[lucide--lock]" /><p>{{ t("connections.credentialsNote") }}</p></div>
           </template>
 
           <template v-else-if="settingsTab === 'uso'">
-            <div class="section-heading page-heading"><div><h1>Uso</h1><p>Limite de requisições e tokens por provedor. OpenAI e Anthropic expõem isso nos cabeçalhos da própria resposta. O número atualiza a cada mensagem real, não é uma consulta ao vivo. Gemini e Ollama não expõem esse dado.</p></div><button class="panel-action" type="button" @click="refreshConnections"><i class="icon-[lucide--refresh-cw]" /> Atualizar</button></div>
+            <div class="section-heading page-heading"><div><h1>{{ t("settings.usage") }}</h1><p>{{ t("usage.intro") }}</p></div><button class="panel-action" type="button" @click="refreshConnections"><i class="icon-[lucide--refresh-cw]" /> {{ t("common.refresh") }}</button></div>
             <div class="usage-list">
               <article v-for="provider in llmProviders" :key="provider.id" class="usage-card">
-                <div class="usage-card-heading"><span class="connection-symbol"><i :class="provider.kind === 'ollama' ? 'icon-[lucide--monitor]' : 'icon-[lucide--cloud]'" /></span><div><h2>{{ provider.label }}</h2><small v-if="provider.usage">Última consulta: {{ activityDate(provider.usage.capturedAt) }}</small></div></div>
-                <p v-if="provider.kind === 'ollama'" class="empty-hint">Local, sem limite de uso.</p>
-                <p v-else-if="!provider.configured" class="empty-hint">Não configurado.</p>
-                <p v-else-if="!provider.usage" class="empty-hint">Ainda sem dados. Envie uma mensagem por este provedor para capturar o limite.</p>
+                <div class="usage-card-heading"><span class="connection-symbol"><i :class="provider.kind === 'ollama' ? 'icon-[lucide--monitor]' : 'icon-[lucide--cloud]'" /></span><div><h2>{{ provider.label }}</h2><small v-if="provider.usage">{{ t("usage.lastCheck", { date: activityDate(provider.usage.capturedAt) }) }}</small></div></div>
+                <p v-if="provider.kind === 'ollama'" class="empty-hint">{{ t("usage.local") }}</p>
+                <p v-else-if="!provider.configured" class="empty-hint">{{ t("usage.notConfigured") }}</p>
+                <p v-else-if="!provider.usage" class="empty-hint">{{ t("usage.noData") }}</p>
                 <div v-else class="usage-bars">
-                  <div v-if="provider.usage.requestsLimit !== undefined" class="usage-bar"><div class="usage-bar-label"><span>Requisições</span><span>{{ formatCount(provider.usage.requestsRemaining) }} / {{ formatCount(provider.usage.requestsLimit) }}</span></div><div class="usage-bar-track"><div class="usage-bar-fill" :style="{ width: usagePercent(provider.usage.requestsRemaining, provider.usage.requestsLimit) + '%' }" /></div></div>
+                  <div v-if="provider.usage.requestsLimit !== undefined" class="usage-bar"><div class="usage-bar-label"><span>{{ t("usage.requests") }}</span><span>{{ formatCount(provider.usage.requestsRemaining) }} / {{ formatCount(provider.usage.requestsLimit) }}</span></div><div class="usage-bar-track"><div class="usage-bar-fill" :style="{ width: usagePercent(provider.usage.requestsRemaining, provider.usage.requestsLimit) + '%' }" /></div></div>
                   <div v-if="provider.usage.tokensLimit !== undefined" class="usage-bar"><div class="usage-bar-label"><span>Tokens</span><span>{{ formatCount(provider.usage.tokensRemaining) }} / {{ formatCount(provider.usage.tokensLimit) }}</span></div><div class="usage-bar-track"><div class="usage-bar-fill" :style="{ width: usagePercent(provider.usage.tokensRemaining, provider.usage.tokensLimit) + '%' }" /></div></div>
-                  <p v-if="provider.usage.requestsLimit === undefined && provider.usage.tokensLimit === undefined" class="empty-hint">A última resposta não trouxe cabeçalhos de limite.</p>
+                  <p v-if="provider.usage.requestsLimit === undefined && provider.usage.tokensLimit === undefined" class="empty-hint">{{ t("usage.noHeaders") }}</p>
                 </div>
               </article>
             </div>
@@ -1469,8 +1478,8 @@ onUnmounted(() => {
 
     <ConfirmationsModal :open="confirmationsOpen" :pending-confirmations="pendingConfirmations" @close="confirmationsOpen = false" @confirm="confirmPendingAction" @reject="rejectPendingAction" />
 
-    <aside v-if="floatingHudTerminals.length && activeNav !== 'Terminal' && !isWidget && !isLauncher" class="agent-hud-stack" aria-label="Agentes em execução">
-      <AgentHud v-for="item in floatingHudTerminals" :key="item.id" :core-url="coreUrl" :token="token" :item="item" @open="activeTerminalId = item.id; activeNav = 'Terminal'; closeVoiceStage()" @dismiss="dismissHudTerminal(item.id)" />
+    <aside v-if="floatingHudTerminals.length && activeNav !== 'terminal' && !isWidget && !isLauncher" class="agent-hud-stack" :aria-label="t('hud.runningAgents')">
+      <AgentHud v-for="item in floatingHudTerminals" :key="item.id" :core-url="coreUrl" :token="token" :item="item" @open="activeTerminalId = item.id; activeNav = 'terminal'; closeVoiceStage()" @dismiss="dismissHudTerminal(item.id)" />
     </aside>
     <VoiceStage v-if="voiceStageOpen" :stage="voiceStage" :label="voiceStageLabel" :caption="voiceCaption" :hint="voiceStageHint" :levels="earLevels" :panel="earPanel" :ear-online="earOnline" :can-mute="voiceOverlayOpen" @close="closeVoiceStage" @mute="toggleEarMute" @interrupt="interruptVoice" />
 

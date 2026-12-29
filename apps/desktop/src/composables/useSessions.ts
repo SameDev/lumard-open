@@ -1,3 +1,6 @@
+import { t, type MessageKey } from "../i18n/index.js";
+import { chatTitle, untitledChat } from "../lib/chatTitle.js";
+import type { NavKey } from "../lib/nav.js";
 import { computed, ref, type Ref } from "vue";
 import type { Message, Session } from "@lumard/contracts";
 import { modelPurpose } from "../lib/modelPurpose.js";
@@ -29,7 +32,7 @@ export interface UseSessionsDeps {
   speakResponse: (content: string) => void | Promise<void>;
   stopSpeaking: () => void;
   stopSpeechRecognition: () => void;
-  setActiveNav: (nav: string) => void;
+  setActiveNav: (nav: NavKey) => void;
   projectName: (projectId: string) => string | undefined;
   activeProjectId: () => string;
   beforeSend?: () => void;
@@ -54,7 +57,8 @@ export function useSessions(deps: UseSessionsDeps) {
   const streaming = ref("");
   const thinking = ref(false);
   const activeAgent = ref<string | null>(null);
-  const thinkingLabel = ref("Pensando…");
+  const thinkingStep = ref<MessageKey>("chat.thinking");
+  const thinkingLabel = computed(() => t(thinkingStep.value));
   const agentTerminals = ref<Record<string, Array<{ id: string; title: string }>>>({});
   const sessionTerminals = computed(() => (session.value ? agentTerminals.value[session.value.id] ?? [] : []));
 
@@ -69,7 +73,7 @@ export function useSessions(deps: UseSessionsDeps) {
 
   function summarizeFinishedAgent(item: { terminalId: string; title: string }) {
     dismissFinishedAgent(item.terminalId);
-    draft.value = `Leia a saída do terminal ${item.terminalId} (${item.title}) e resuma o que o agente fez e concluiu.`;
+    draft.value = t("wire.readTerminal", { id: item.terminalId, title: item.title });
     void send();
   }
 
@@ -130,8 +134,8 @@ export function useSessions(deps: UseSessionsDeps) {
     deps.clearChatImageAttachments();
     deps.showPlusMenu.value = false;
     selectedProjectId.value = projectId ?? "";
-    deps.setActiveNav("Conversas");
-    activity.value = [projectId ? `Rascunho pronto em ${deps.projectName(projectId) ?? "projeto"}` : "Rascunho pronto; a conversa será salva ao enviar a primeira mensagem."];
+    deps.setActiveNav("chats");
+    activity.value = [projectId ? t("chat.draftInProject", { project: deps.projectName(projectId) ?? t("projects.projectLower") }) : t("chat.draftReady")];
   }
 
   async function createSession(projectId?: string) {
@@ -142,7 +146,7 @@ export function useSessions(deps: UseSessionsDeps) {
     streaming.value = "";
     thinking.value = false;
     activeAgent.value = null;
-    const created = await request<Session>("/v1/sessions", { method: "POST", body: JSON.stringify({ title: "Nova conversa", channel: "desktop", ...(projectId ? { projectId } : {}) }) });
+    const created = await request<Session>("/v1/sessions", { method: "POST", body: JSON.stringify({ title: untitledChat, channel: "desktop", ...(projectId ? { projectId } : {}) }) });
     session.value = created;
     selectedProjectId.value = projectId ?? "";
     connectEvents();
@@ -155,41 +159,41 @@ export function useSessions(deps: UseSessionsDeps) {
     streaming.value = "";
     thinking.value = false;
     activeAgent.value = null;
-    activity.value = [`Continuando: ${item.title}`];
+    activity.value = [t("chat.continuing", { title: chatTitle(item.title) })];
     try {
       await Promise.all([loadMessages(item.id), loadActions(item.id)]);
       connectEvents();
-      deps.setActiveNav("Conversas");
+      deps.setActiveNav("chats");
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível carregar a conversa.");
+      activity.value.push(error instanceof Error ? error.message : t("chat.loadFailed"));
     }
   }
 
   async function deleteSession(item: Session) {
-    if (!(await confirmDialog({ title: "Excluir conversa", message: `Excluir a conversa "${item.title}"? Essa ação não pode ser desfeita.`, confirmLabel: "Excluir", danger: true }))) return;
+    if (!(await confirmDialog({ title: t("chat.deleteChat"), message: t("chat.deleteMessage", { title: chatTitle(item.title) }), confirmLabel: t("common.delete"), danger: true }))) return;
     try {
       await request<void>(`/v1/sessions/${item.id}`, { method: "DELETE" });
       if (session.value?.id === item.id) newConversation();
       await refreshSessionLists();
-      activity.value.push("Conversa removida");
+      activity.value.push(t("chat.deleted"));
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível remover a conversa.");
+      activity.value.push(error instanceof Error ? error.message : t("chat.deleteFailed"));
     }
   }
 
   async function deleteSelectedSessions() {
     const ids = [...selectedSessionIds.value];
     if (!ids.length) return;
-    if (!(await confirmDialog({ title: "Excluir conversas", message: `Excluir ${ids.length} conversa${ids.length > 1 ? "s" : ""}? Essa ação não pode ser desfeita.`, confirmLabel: "Excluir", danger: true }))) return;
+    if (!(await confirmDialog({ title: t("chat.deleteManyTitle"), message: ids.length === 1 ? t("chat.deleteOne") : t("chat.deleteMany", { count: ids.length }), confirmLabel: t("common.delete"), danger: true }))) return;
     try {
       for (const id of ids) await request<void>(`/v1/sessions/${id}`, { method: "DELETE" });
       if (session.value && ids.includes(session.value.id)) newConversation();
       selectedSessionIds.value = new Set();
       selectingSessions.value = false;
       await loadGeneralSessions();
-      activity.value.push(`${ids.length} conversa${ids.length > 1 ? "s removidas" : " removida"}`);
+      activity.value.push(ids.length === 1 ? t("chat.deletedOne") : t("chat.deletedMany", { count: ids.length }));
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível remover as conversas.");
+      activity.value.push(error instanceof Error ? error.message : t("chat.deleteManyFailed"));
     }
   }
 
@@ -198,27 +202,27 @@ export function useSessions(deps: UseSessionsDeps) {
     deps.beforeSend?.();
     const draftBeforeSend = draft.value.trim();
     const content = deps.buildMessageContent();
-    if (content.length > 20_000) { activity.value.push("Mensagem e anexos ultrapassam o limite de 20 mil caracteres."); return; }
+    if (content.length > 20_000) { activity.value.push(t("chat.tooLong")); return; }
     let images: Array<{ mimeType: string; fileName: string; data: string }> = [];
     try {
       images = await Promise.all(deps.pendingImageAttachments.value.map(async (attachment) => ({ mimeType: attachment.mimeType, fileName: attachment.name, data: await fileToDataUrl(attachment.file) })));
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível preparar a imagem.");
+      activity.value.push(error instanceof Error ? error.message : t("chat.imageFailed"));
       return;
     }
     draft.value = "";
     activeAgent.value = null;
     const attachmentCount = deps.pendingAttachments.value.length + images.length;
-    activity.value.push(attachmentCount ? `Solicitação enviada com ${attachmentCount} anexo(s)` : "Solicitação enviada ao Lumard");
+    activity.value.push(attachmentCount ? t("chat.sentWithFiles", { count: attachmentCount }) : t("chat.sent"));
     try {
       if (!session.value) await createSession(selectedProjectId.value || undefined);
       const currentSession = session.value;
-      if (!currentSession) throw new Error("Não foi possível preparar a conversa.");
+      if (!currentSession) throw new Error(t("chat.prepareFailed"));
       thinking.value = !(["openai", "gemini"].includes(deps.selectedProviderId.value)
-        && ["Imagem", "Vídeo", "Voz"].includes(modelPurpose(deps.selectedModel.value).label));
-      thinkingLabel.value = "Pensando…";
+        && ["image", "video", "voice"].includes(modelPurpose(deps.selectedModel.value).kind));
+      thinkingStep.value = "chat.thinking";
       await request(`/v1/conversations/${currentSession.id}/messages`, { method: "POST", body: JSON.stringify({ content, mode: mode.value, voice: deps.isVoiceReplies(), ...(deps.selectedProviderId.value ? { providerId: deps.selectedProviderId.value } : {}), ...(deps.selectedModel.value ? { model: deps.selectedModel.value } : {}), ...(images.length ? { images } : {}) }) });
-      await loadMessages(currentSession.id).catch(() => { activity.value.push("Pedido recebido; atualize a conversa para carregar o histórico."); });
+      await loadMessages(currentSession.id).catch(() => { activity.value.push(t("chat.receivedReload")); });
       if (!currentSession.summary) session.value = { ...currentSession, summary: content.slice(0, 160) };
       deps.pendingAttachments.value = [];
       deps.clearChatImageAttachments();
@@ -227,17 +231,17 @@ export function useSessions(deps: UseSessionsDeps) {
     } catch (error: unknown) {
       thinking.value = false;
       if (!draft.value) draft.value = draftBeforeSend;
-      activity.value.push(error instanceof Error ? error.message : "Falha ao enviar a solicitação");
+      activity.value.push(error instanceof Error ? error.message : t("chat.sendFailed"));
       return;
     }
     try { await refreshSessionLists(); }
-    catch (error: unknown) { activity.value.push(error instanceof Error ? error.message : "Mensagem enviada, mas o histórico não pôde ser atualizado."); }
+    catch (error: unknown) { activity.value.push(error instanceof Error ? error.message : t("chat.sentHistoryFailed")); }
   }
 
   async function cancel() {
     if (!session.value) return;
     try { await request(`/v1/conversations/${session.value.id}/cancel`, { method: "POST" }); } catch { /* a geração pode já ter terminado */ }
-    activity.value.push("Geração interrompida");
+    activity.value.push(t("chat.stopped"));
     streaming.value = "";
     thinking.value = false;
     deps.stopSpeechRecognition();
@@ -272,55 +276,55 @@ export function useSessions(deps: UseSessionsDeps) {
     if (event.type === "tool.started") {
       const toolName = String(event.payload.tool ?? "tool");
       thinking.value = toolName !== "media.generate";
-      thinkingLabel.value = toolName === "web.search" ? "Pesquisando na internet…" : toolName.startsWith("git.") ? "Consultando o projeto…" : "Consultando informações…";
-      activity.value.push(`Iniciando ${toolName}`);
+      thinkingStep.value = toolName === "web.search" ? "chat.searchingWeb" : toolName.startsWith("git.") ? "chat.checkingProject" : "chat.checkingInfo";
+      activity.value.push(t("chat.toolStarting", { tool: toolName }));
       void loadActions(event.sessionId!).catch(() => {});
     }
     if (event.type === "terminal.agent_finished" && session.value) {
       const terminalId = String(event.payload.terminalId ?? "");
-      const title = String(event.payload.title ?? "Agente");
+      const title = String(event.payload.title ?? t("common.agent"));
       const reason = String(event.payload.reason ?? "idle");
       const current = (finishedAgents.value[session.value.id] ?? []).filter((item) => item.terminalId !== terminalId);
       finishedAgents.value = { ...finishedAgents.value, [session.value.id]: [...current, { terminalId, title, reason }] };
-      if (!deps.isMainWindowFocused()) deps.notify("Agente terminou", `${title} ${reason === "exited" ? "encerrou" : "parou de produzir saída"}`);
+      if (!deps.isMainWindowFocused()) deps.notify(t("chat.agentFinished"), `${title} ${reason === "exited" ? t("chat.agentExited") : t("chat.agentIdle")}`);
     }
     if (event.type === "tool.completed" && (event.payload.tool === "agent.open_project" || event.payload.tool === "agent.delegate")) {
       const data = event.payload.data as { terminalId?: unknown; agent?: unknown; projectName?: unknown; project?: unknown } | undefined;
       if (typeof data?.terminalId === "string" && session.value) {
-        const title = `${String(data.agent ?? "agente")} · ${String(data.projectName ?? data.project ?? "projeto")}`;
+        const title = `${String(data.agent ?? t("chat.agentLower"))} · ${String(data.projectName ?? data.project ?? t("projects.projectLower"))}`;
         agentTerminals.value = { ...agentTerminals.value, [session.value.id]: [...(agentTerminals.value[session.value.id] ?? []), { id: data.terminalId, title }] };
       }
     }
     if (["tool.completed", "tool.failed"].includes(event.type) && event.payload.tool === "media.generate") thinking.value = false;
     if (event.type === "tool.completed") {
-      thinkingLabel.value = "Pensando…";
-      activity.value.push(`${String(event.payload.tool ?? "Tool")} concluída: ${String(event.payload.summary ?? "ok")}`);
+      thinkingStep.value = "chat.thinking";
+      activity.value.push(t("chat.toolDone", { tool: String(event.payload.tool ?? "Tool"), summary: String(event.payload.summary ?? "ok") }));
       void loadActions(event.sessionId!).catch(() => {});
     }
     if (event.type === "tool.failed") {
-      activity.value.push(`${String(event.payload.tool ?? "Tool")} falhou: ${String(event.payload.summary ?? event.payload.code ?? "erro")}`);
+      activity.value.push(t("chat.toolFailed", { tool: String(event.payload.tool ?? "Tool"), summary: String(event.payload.summary ?? event.payload.code ?? t("chat.error")) }));
       void loadActions(event.sessionId!).catch(() => {});
     }
     if (event.type === "assistant.token") { thinking.value = false; streaming.value += String(event.payload.token ?? ""); }
     if (event.type === "assistant.message.completed" && session.value) {
       const answer = String(event.payload.content ?? streaming.value);
-      void loadMessages(session.value.id).catch(() => { activity.value.push("Resposta recebida; atualize a conversa para carregar o histórico."); });
+      void loadMessages(session.value.id).catch(() => { activity.value.push(t("chat.answeredReload")); });
       streaming.value = "";
       thinking.value = false;
       activeAgent.value = null;
-      activity.value.push(`Resposta recebida via ${String(event.payload.provider ?? "LLM")}`);
+      activity.value.push(t("chat.answeredVia", { provider: String(event.payload.provider ?? "LLM") }));
       if (deps.isVoiceReplies()) void deps.speakResponse(answer);
-      if (!deps.isMainWindowFocused()) deps.notify("Lumard respondeu", answer.slice(0, 160));
+      if (!deps.isMainWindowFocused()) deps.notify(t("chat.answered"), answer.slice(0, 160));
       void refreshSessionLists();
     }
     if (event.type === "assistant.message.failed") {
-      const errorMsg = String(event.payload.message ?? "Provider indisponível");
+      const errorMsg = String(event.payload.message ?? t("chat.providerUnavailable"));
       if (session.value) {
         messages.value.push({
           id: crypto.randomUUID(),
           sessionId: session.value.id,
           role: "assistant",
-          content: `⚠️ Não foi possível obter resposta: ${errorMsg}`,
+          content: t("chat.answerFailed", { error: errorMsg }),
           provider: null,
           model: null,
           createdAt: event.timestamp
@@ -347,6 +351,7 @@ export function useSessions(deps: UseSessionsDeps) {
     thinking,
     activeAgent,
     thinkingLabel,
+    thinkingStep,
     sessionTerminals,
     dismissAgentTerminal,
     sessionFinishedAgents,

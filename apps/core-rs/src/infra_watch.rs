@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
@@ -114,14 +115,16 @@ fn hours_until_full(samples: &VecDeque<(DateTime<Utc>, u64)>, total: u64) -> Opt
 
 fn trend_message(hours: f64, percent: f64) -> String {
     if hours < 24.0 {
-        format!(
+        trf!(
             "No ritmo atual o disco enche em cerca de {:.0} horas; está em {:.0} por cento.",
+            "At this pace the disk fills up in about {:.0} hours; it is at {:.0} percent.",
             hours.max(1.0),
             percent
         )
     } else {
-        format!(
+        trf!(
             "No ritmo atual o disco enche em cerca de {:.0} dias; está em {:.0} por cento.",
+            "At this pace the disk fills up in about {:.0} days; it is at {:.0} percent.",
             hours / 24.0,
             percent
         )
@@ -175,9 +178,10 @@ impl InfraWatch {
                 if source.id == "casaos" && *offline == OFFLINE_ALERT_TICKS {
                     alerts.push(InfraAlert {
                         key: format!("source-offline:{}:{day}", source.id),
-                        title: "Alerta de infraestrutura",
-                        message: format!(
+                        title: tr("Alerta de infraestrutura", "Infrastructure alert"),
+                        message: trf!(
                             "O {} não está respondendo há alguns minutos.",
+                            "{} has not been answering for a few minutes.",
                             source.label
                         ),
                         digest: false,
@@ -214,9 +218,8 @@ impl InfraWatch {
                         if self.looping.insert(key.clone()) {
                             alerts.push(InfraAlert {
                                 key: format!("container-loop:{key}:{day}"),
-                                title: "Alerta Docker",
-                                message: format!(
-                                    "O container {} está reiniciando em loop. Vale conferir os logs dele.",
+                                title: tr("Alerta Docker", "Docker alert"),
+                                message: trf!("O container {} está reiniciando em loop. Vale conferir os logs dele.", "The container {} is restarting in a loop. It is worth checking its logs.",
                                     container.name
                                 ),
                                 digest: false,
@@ -235,9 +238,10 @@ impl InfraWatch {
                     {
                         alerts.push(InfraAlert {
                             key: format!("container-down:{key}:{hour}"),
-                            title: "Alerta Docker",
-                            message: format!(
+                            title: tr("Alerta Docker", "Docker alert"),
+                            message: trf!(
                                 "O container {} parou ou foi finalizado.",
+                                "The container {} stopped or was ended.",
                                 container.name
                             ),
                             digest: true,
@@ -252,7 +256,7 @@ impl InfraWatch {
                     if seen_disks.insert(total) {
                         alerts.push(InfraAlert {
                             key: format!("disk-trend:{total}:{day}"),
-                            title: "Alerta de infraestrutura",
+                            title: tr("Alerta de infraestrutura", "Infrastructure alert"),
                             message,
                             digest: false,
                         });
@@ -261,9 +265,10 @@ impl InfraWatch {
                 if percent >= DISK_ALERT_PERCENT && seen_disks.insert(total) {
                     alerts.push(InfraAlert {
                         key: format!("disk:{total}:{day}"),
-                        title: "Alerta de infraestrutura",
-                        message: format!(
+                        title: tr("Alerta de infraestrutura", "Infrastructure alert"),
+                        message: trf!(
                             "O disco está em {:.0} por cento: restam {:.0} gigabytes.",
+                            "The disk is at {:.0} percent: {:.0} gigabytes left.",
                             percent,
                             gigabytes(total.saturating_sub(used))
                         ),
@@ -275,10 +280,12 @@ impl InfraWatch {
                 if temperature >= TEMPERATURE_ALERT_CELSIUS {
                     alerts.push(InfraAlert {
                         key: format!("temperature:{}:{hour}", source.id),
-                        title: "Alerta de infraestrutura",
-                        message: format!(
+                        title: tr("Alerta de infraestrutura", "Infrastructure alert"),
+                        message: trf!(
                             "A temperatura do {} chegou a {:.0} graus.",
-                            source.label, temperature
+                            "The temperature of {} reached {:.0} degrees.",
+                            source.label,
+                            temperature
                         ),
                         digest: false,
                     });
@@ -291,9 +298,10 @@ impl InfraWatch {
                     if *ticks == CPU_ALERT_TICKS {
                         alerts.push(InfraAlert {
                             key: format!("cpu:{}:{hour}", source.id),
-                            title: "Alerta de infraestrutura",
-                            message: format!(
+                            title: tr("Alerta de infraestrutura", "Infrastructure alert"),
+                            message: trf!(
                                 "A CPU do {} está no limite há vários minutos.",
+                                "The CPU of {} has been at its limit for several minutes.",
                                 source.label
                             ),
                             digest: false,

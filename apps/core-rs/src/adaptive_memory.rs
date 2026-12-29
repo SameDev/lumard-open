@@ -25,19 +25,19 @@ const PROMOTION_PROJECTS: i64 = 2;
 
 static PREFERENCE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?:^|\s)(?:prefiro|gosto de|gosto que|nao gosto de|nao gosto que|odeio|detesto|costumo|sempre (?:me )?(?:use|usa|responda|responde|explique|explica|escreva|escreve|mostre|mostra|faca|faz)|nunca (?:me )?(?:use|usa|responda|responde|explique|explica|escreva|escreve|mostre|mostra|faca|faz))\b",
+        r"(?:^|\s)(?:prefiro|gosto de|gosto que|nao gosto de|nao gosto que|odeio|detesto|costumo|sempre (?:me )?(?:use|usa|responda|responde|explique|explica|escreva|escreve|mostre|mostra|faca|faz)|nunca (?:me )?(?:use|usa|responda|responde|explique|explica|escreva|escreve|mostre|mostra|faca|faz)|i prefer|i like|i love|i (?:don t|do not) like|i hate|i usually|i tend to|(?:always|never) (?:use|answer|reply|explain|write|show|make))\b",
     )
     .unwrap()
 });
 static CONTEXT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?:^|\s)(?:uso|trabalho com|programo em|desenvolvo em|meu stack e|minha stack e)\s+\S+",
+        r"(?:^|\s)(?:uso|trabalho com|programo em|desenvolvo em|meu stack e|minha stack e|i use|i work with|i program in|i code in|i develop in|my stack is)\s+\S+",
     )
     .unwrap()
 });
 static CROSS_PROJECT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"todos os projetos|qualquer projeto|todo projeto|todas as conversas|em qualquer conversa",
+        r"todos os projetos|qualquer projeto|todo projeto|todas as conversas|em qualquer conversa|all projects|all my projects|any project|every project|all conversations|any conversation",
     )
     .unwrap()
 });
@@ -88,6 +88,38 @@ const SENSITIVE_TOPICS: &[&str] = &[
     "process",
     "etnia",
     "raca",
+    "health",
+    "illness",
+    "sick",
+    "disease",
+    "medicine",
+    "therap",
+    "anxi",
+    "psycholog",
+    "church",
+    "god",
+    "elect",
+    "party",
+    "lesbian",
+    "salary",
+    "debt",
+    "loan",
+    "bank",
+    "card",
+    "password",
+    "address",
+    "phone",
+    "daughter",
+    "son",
+    "wife",
+    "husband",
+    "boyfriend",
+    "girlfriend",
+    "pregnan",
+    "lawyer",
+    "lawsuit",
+    "ethnic",
+    "race",
 ];
 
 #[derive(Debug, PartialEq, Eq)]

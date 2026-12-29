@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Confirmation, InfraContainer, InfraSource } from "@lumard/contracts";
 import { actionDescription, actionsFor, formatBytes, formatPercent, formatRate, nextSample, pendingFor, usagePercent, killDescription, removeDescription, elapsedLabel } from "./useInfra.js";
+import { useLanguage } from "../i18n/index.js";
+
+vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => undefined });
 
 const container = (overrides: Partial<InfraContainer>): InfraContainer => ({
   id: "abc",
@@ -69,6 +72,14 @@ describe("useInfra helpers", () => {
 });
 
 describe("process and removal helpers", () => {
+  afterEach(() => useLanguage().setLanguage("pt-BR"));
+
+  it("asks for the action in the language of the app", () => {
+    useLanguage().setLanguage("en");
+    expect(actionDescription("restart", "db", "Docker local")).toBe("Restart the container db (Docker local)");
+    expect(killDescription("node", 4242)).toBe("End the process node (PID 4242)");
+  });
+
   it("describes the dangerous actions the way the pending cards are matched", () => {
     expect(removeDescription("redis", "Docker local")).toBe("Excluir o container redis (Docker local)");
     expect(killDescription("node", 4242)).toBe("Encerrar o processo node (PID 4242)");

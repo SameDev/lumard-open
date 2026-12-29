@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { ref } from "vue";
 import { fileChangeSchema, type FileChange } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -23,9 +24,9 @@ export function useFileChanges() {
   async function undo(change: FileChange) {
     if (undoingId.value !== null) return;
     if (change.created && !(await confirmDialog({
-      title: "Apagar arquivo criado",
-      message: `O Lumard criou este arquivo. Desfazer apaga: ${change.path}`,
-      confirmLabel: "Apagar",
+      title: t("fileChanges.deleteTitle"),
+      message: t("fileChanges.deleteMessage", { path: change.path }),
+      confirmLabel: t("common.erase"),
       danger: true
     }))) return;
     undoingId.value = change.id;
@@ -33,7 +34,7 @@ export function useFileChanges() {
     try {
       await request(`/v1/undo/${encodeURIComponent(change.id)}`, { method: "POST" });
     } catch (failure: unknown) {
-      error.value = failure instanceof Error ? failure.message : "Não consegui desfazer.";
+      error.value = failure instanceof Error ? failure.message : t("fileChanges.undoFailed");
     } finally {
       undoingId.value = null;
     }

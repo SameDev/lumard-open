@@ -6,7 +6,7 @@ Lumard is a personal agent for developers that runs on your own Linux machine.
 
 It watches your coding agents, repositories, tasks and containers, and tells you when something needs you. You can talk or type to it, and it can hand work to Claude Code, Codex, OpenCode or Antigravity and show you the diff afterwards. Apart from a few local actions that you turn on yourself, it asks for your GO before changing anything.
 
-> Lumard speaks Brazilian Portuguese. The interface, the voice commands and the replies are in PT-BR; there is no English version of the app yet.
+> Lumard speaks English and Brazilian Portuguese: interface, answers, alerts, command line and voice. It starts in English; change it in Settings → Preferences → Language.
 
 ![The Agentes page: one agent waiting for a permission with allow and deny buttons, two working, one finished, and the plan limits on the side](docs/images/agents-page.png)
 
@@ -86,7 +86,7 @@ pnpm install
 pnpm demo
 ```
 
-This opens Lumard in the browser at `http://127.0.0.1:5199` with made-up projects and tasks. You need the Rust, Node.js and pnpm versions listed above, but no API key or model. The chat answers are scripted. The tools do run, inside a temporary folder that is deleted when you press Ctrl+C.
+This opens Lumard in the browser at `http://127.0.0.1:5199` with made-up projects and tasks. You need the Rust, Node.js and pnpm versions listed above, but no API key or model. The chat answers are scripted. The tools do run, inside a temporary folder that is deleted when you press Ctrl+C. `pnpm demo pt` opens it in Portuguese.
 
 ## Getting started
 
@@ -133,6 +133,7 @@ pnpm build
 | `apps/ear-rs` | Microphone, wake word and playback |
 | `apps/cli` | `lumard`, the remote command line |
 | `apps/brain-rs` | Small local intent classifier |
+| `apps/language-rs` | English and Portuguese text helpers for the Rust side |
 | `packages/contracts` | Types shared by the interface and the core |
 | `packages/database` | SQL migrations |
 

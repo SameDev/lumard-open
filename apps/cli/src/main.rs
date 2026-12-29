@@ -6,6 +6,7 @@ mod mascot_grid;
 mod render;
 mod tui;
 
+use lumard_language::{tr, trf};
 use std::io::{BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
@@ -18,7 +19,7 @@ use api::{resolve_prefix, Api};
 #[command(
     name = "lumard",
     version,
-    about = "Fala com o seu Lumard pela rede interna (Tailscale ou rede local)"
+    about = tr("Fala com o seu Lumard pela rede interna (Tailscale ou rede local)", "Talks to your Lumard over the internal network (Tailscale or local network)")
 )]
 struct Cli {
     #[command(subcommand)]
@@ -27,128 +28,137 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Guarda o endereço e o token remoto (o token é pedido sem eco, nunca por argumento)
+    #[command(about = tr("Guarda o endereço e o token remoto (o token é pedido sem eco, nunca por argumento)", "Stores the address and the remote token (the token is asked without echo, never as an argument)"))]
     Login {
-        /// Ex.: http://100.64.10.20:7342
+        #[arg(help = tr("Ex.: http://100.64.10.20:7342", "E.g. http://100.64.10.20:7342"))]
         #[arg(long)]
         url: String,
-        /// Aceita um endereço fora do Tailscale e da rede local (o token passaria em texto puro)
+        #[arg(help = tr("Aceita um endereço fora do Tailscale e da rede local (o token passaria em texto puro)", "Accepts an address outside Tailscale and the local network (the token would travel in plain text)"))]
         #[arg(long)]
         insecure: bool,
     },
-    /// Apaga o login guardado
+    #[command(about = tr("Apaga o login guardado", "Deletes the stored login"))]
     Logout,
-    /// Testa a conexão e o token
+    #[command(about = tr("Testa a conexão e o token", "Tests the connection and the token"))]
     Ping,
-    /// Pergunta ou pede algo ao Lumard
+    #[command(about = tr("Pergunta ou pede algo ao Lumard", "Asks Lumard a question or for something"))]
     Ask {
         #[arg(required = true)]
         text: Vec<String>,
-        /// Continua uma conversa pelo id
+        #[arg(help = tr("Continua uma conversa pelo id", "Continues a conversation by its id"))]
         #[arg(short, long)]
         session: Option<String>,
-        /// Continua a última conversa do CLI
-        #[arg(short = 'c', long = "continuar")]
+        #[arg(help = tr("Continua a última conversa do CLI", "Continues the last CLI conversation"))]
+        #[arg(short = 'c', long = tr("continuar", "continue"), alias = tr("continue", "continuar"))]
         continue_last: bool,
-        /// auto, fast, think ou private (só o modelo local)
+        #[arg(help = tr("auto, fast, think ou private (só o modelo local)", "auto, fast, think or private (local model only)"))]
         #[arg(long, default_value = "auto")]
         mode: String,
     },
-    /// Conversa em vários turnos (linha vazia ou Ctrl-D sai)
+    #[command(about = tr("Conversa em vários turnos (linha vazia ou Ctrl-D sai)", "Conversation in several turns (Ctrl-D exits)"))]
     Chat {
         #[arg(long, default_value = "auto")]
         mode: String,
     },
-    /// Resumo do dia: git, tarefas, máquina
+    #[command(about = tr("Resumo do dia: git, tarefas, máquina", "Summary of the day: git, tasks, machine"))]
     Status,
-    /// Containers e saúde das máquinas
+    #[command(about = tr("Containers e saúde das máquinas", "Containers and machine health"))]
     Infra,
-    /// Git de um projeto (pela API remota)
+    #[command(about = tr("Git de um projeto (pela API remota)", "Git of a project (through the remote API)"))]
     Git {
-        /// Projeto cadastrado (id, slug ou nome)
+        #[arg(help = tr("Projeto cadastrado (id, slug ou nome)", "Registered project (id, slug or name)"))]
+        #[arg(value_name = tr("PROJETO", "PROJECT"))]
         projeto: String,
-        /// Repositório do projeto, quando ele tem vários
+        #[arg(help = tr("Repositório do projeto, quando ele tem vários", "Repository of the project, when it has several"))]
         #[arg(long)]
         repo: Option<String>,
         #[command(subcommand)]
         action: GitAction,
     },
-    /// Ações esperando o seu GO
+    #[command(about = tr("Ações esperando o seu GO", "Actions waiting for your GO"))]
     Pending,
-    /// Dá GO em uma ação pendente (prefixo do id)
+    #[command(about = tr("Dá GO em uma ação pendente (prefixo do id)", "Gives GO to a pending action (id prefix)"))]
     Go {
         id: String,
-        /// Nome da ferramenta, exigido nas ações sensíveis
-        #[arg(long = "texto")]
+        #[arg(help = tr("Nome da ferramenta, exigido nas ações sensíveis", "Tool name, required for sensitive actions"))]
+        #[arg(long = tr("texto", "text"), alias = tr("text", "texto"))]
         text: Option<String>,
     },
-    /// Rejeita uma ação pendente (NO-GO)
+    #[command(about = tr("Rejeita uma ação pendente (NO-GO)", "Rejects a pending action (NO-GO)"))]
     Nogo { id: String },
-    /// Lista os protocolos, ou executa um pelo id
+    #[command(about = tr("Lista os protocolos, ou executa um pelo id", "Lists the protocols, or runs one by its id"))]
+    #[command(name = tr("protocolo", "protocol"), alias = tr("protocol", "protocolo"))]
     Protocolo { id: Option<String> },
-    /// Delegações a agentes (Claude Code, Codex…) e o estado de cada uma
+    #[command(about = tr("Delegações a agentes (Claude Code, Codex…) e o estado de cada uma", "Delegations to agents (Claude Code, Codex…) and the state of each"))]
+    #[command(name = tr("agentes", "agents"), alias = tr("agents", "agentes"))]
     Agentes,
-    /// Espelha o terminal de um agente aqui (Ctrl-] sai e ele continua rodando)
+    #[command(about = tr("Espelha o terminal de um agente aqui (Ctrl-] sai e ele continua rodando)", "Mirrors an agent's terminal here (Ctrl-] exits and it keeps running)"))]
     Attach {
-        /// Prefixo do id da sessão ou do terminal; sem ele, o único agente rodando
+        #[arg(help = tr("Prefixo do id da sessão ou do terminal; sem ele, o único agente rodando", "Prefix of the session or terminal id; without it, the only running agent"))]
         id: Option<String>,
     },
-    /// Continua uma delegação que atingiu limite, usando outra CLI no mesmo worktree
+    #[command(about = tr("Continua uma delegação que atingiu limite, usando outra CLI no mesmo worktree", "Continues a delegation that hit its limit, using another CLI in the same worktree"))]
     Handoff {
-        /// ID completo ou prefixo da sessão
+        #[arg(help = tr("ID completo ou prefixo da sessão", "Full id or prefix of the session"))]
         id: String,
-        /// claude, codex, opencode ou agy
+        #[arg(help = tr("claude, codex, opencode ou agy", "claude, codex, opencode or agy"))]
+        #[arg(value_name = tr("AGENTE", "AGENT"))]
         agente: String,
     },
-    /// Delega uma tarefa a um agente num projeto ou no scratchpad
+    #[command(about = tr("Delega uma tarefa a um agente num projeto ou no scratchpad", "Delegates a task to an agent in a project or in the scratchpad"))]
+    #[command(name = tr("delegar", "delegate"), alias = tr("delegate", "delegar"))]
     Delegar {
-        /// Projeto cadastrado (id, slug ou nome), ou "scratchpad"
+        #[arg(help = tr("Projeto cadastrado (id, slug ou nome), ou \"scratchpad\"", "Registered project (id, slug or name), or \"scratchpad\""))]
+        #[arg(value_name = tr("PROJETO", "PROJECT"))]
         projeto: String,
-        /// claude, codex, opencode ou agy
+        #[arg(help = tr("claude, codex, opencode ou agy", "claude, codex, opencode or agy"))]
+        #[arg(value_name = tr("AGENTE", "AGENT"))]
         agente: String,
-        /// O que o agente deve fazer
-        #[arg(required = true)]
+        #[arg(help = tr("O que o agente deve fazer", "What the agent must do"))]
+        #[arg(required = true, value_name = tr("OBJETIVO", "GOAL"))]
         objetivo: Vec<String>,
-        /// Critério de aceitação (repita a flag para vários)
-        #[arg(long = "criterio")]
+        #[arg(help = tr("Critério de aceitação (repita a flag para vários)", "Acceptance criterion (repeat the flag for several)"))]
+        #[arg(long = tr("criterio", "criterion"), alias = tr("criterion", "criterio"), value_name = tr("CRITÉRIO", "CRITERION"))]
         criterios: Vec<String>,
-        /// Repositório do projeto, quando ele tem vários
+        #[arg(help = tr("Repositório do projeto, quando ele tem vários", "Repository of the project, when it has several"))]
         #[arg(long)]
         repo: Option<String>,
-        /// Trabalha num worktree Git próprio (permite vários agentes ao mesmo tempo)
-        #[arg(long)]
+        #[arg(help = tr("Trabalha num worktree Git próprio (permite vários agentes ao mesmo tempo)", "Works in its own Git worktree (allows several agents at once)"))]
+        #[arg(long = tr("isolado", "isolated"), alias = tr("isolated", "isolado"))]
         isolado: bool,
-        /// Com --isolado, liga explicitamente o node_modules (padrão: ligado se existir)
-        #[arg(long = "ligar-deps")]
+        #[arg(help = tr("Com --isolado, liga explicitamente o node_modules (padrão: ligado se existir)", "With --isolated, explicitly links node_modules (default: linked if it exists)"))]
+        #[arg(long = tr("ligar-deps", "link-deps"), alias = tr("link-deps", "ligar-deps"))]
         link: bool,
-        /// Com --isolado, não liga o node_modules mesmo que exista
-        #[arg(long = "sem-ligar-deps")]
+        #[arg(help = tr("Com --isolado, não liga o node_modules mesmo que exista", "With --isolated, does not link node_modules even if it exists"))]
+        #[arg(long = tr("sem-ligar-deps", "no-link-deps"), alias = tr("no-link-deps", "sem-ligar-deps"))]
         no_link: bool,
-        /// Opta por execução automática (Claude Code/Codex); AGY ignora prompts de permissão
+        #[arg(help = tr("Opta por execução automática (Claude Code/Codex); AGY ignora prompts de permissão", "Opts into automatic execution (Claude Code/Codex); AGY ignores permission prompts"))]
         #[arg(long)]
         auto: bool,
-        /// Roda as verificações do projeto (lint, testes, build) quando o agente terminar bem
-        #[arg(long)]
+        #[arg(help = tr("Roda as verificações do projeto (lint, testes, build) quando o agente terminar bem", "Runs the project checks (lint, tests, build) when the agent finishes well"))]
+        #[arg(long = tr("verificar", "verify"), alias = tr("verify", "verificar"))]
         verificar: bool,
     },
-    /// Mostra o pedido de permissão de um agente e aprova depois da sua confirmação
+    #[command(about = tr("Mostra o pedido de permissão de um agente e aprova depois da sua confirmação", "Shows an agent's permission request and approves it after you confirm"))]
+    #[command(name = tr("aprovar", "approve"), alias = tr("approve", "aprovar"))]
     Aprovar {
         id: Option<String>,
-        /// Confirma sem perguntar (pedidos destrutivos ainda exigem --texto aprovar)
-        #[arg(long)]
+        #[arg(help = tr("Confirma sem perguntar (pedidos destrutivos ainda exigem --texto aprovar)", "Confirms without asking (destructive requests still require --text approve)"))]
+        #[arg(long = tr("sim", "yes"), alias = tr("yes", "sim"))]
         sim: bool,
-        /// Palavra digitada para pedidos destrutivos
-        #[arg(long = "texto")]
+        #[arg(help = tr("Palavra digitada para pedidos destrutivos", "Typed word for destructive requests"))]
+        #[arg(long = tr("texto", "text"), alias = tr("text", "texto"))]
         text: Option<String>,
-        /// Autoriza pedidos comuns de git commit pelo restante desta sessão do agente
-        #[arg(long)]
+        #[arg(help = tr("Autoriza pedidos comuns de git commit pelo restante desta sessão do agente", "Allows ordinary git commit requests for the rest of this agent session"))]
+        #[arg(long = tr("sessao", "session"), alias = tr("session", "sessao"))]
         sessao: bool,
     },
-    /// Nega o pedido de permissão que um agente está mostrando
+    #[command(about = tr("Nega o pedido de permissão que um agente está mostrando", "Denies the permission request an agent is showing"))]
+    #[command(name = tr("negar", "deny"), alias = tr("deny", "negar"))]
     Negar { id: Option<String> },
-    /// Tarefas abertas
+    #[command(about = tr("Tarefas abertas", "Open tasks"))]
     Tasks,
-    /// Cria uma tarefa
+    #[command(about = tr("Cria uma tarefa", "Creates a task"))]
     Task {
         #[arg(required = true)]
         title: Vec<String>,
@@ -157,56 +167,56 @@ enum Command {
 
 #[derive(Subcommand)]
 enum GitAction {
-    /// Mostra branch e arquivos alterados
+    #[command(about = tr("Mostra branch e arquivos alterados", "Shows the branch and changed files"))]
     Status,
-    /// Adiciona arquivos ao stage; sem caminhos, use --all
+    #[command(about = tr("Adiciona arquivos ao stage; sem caminhos, use --all", "Adds files to the stage; without paths, use --all"))]
     Stage {
         #[arg(long)]
         all: bool,
         paths: Vec<String>,
     },
-    /// Remove arquivos do stage; sem caminhos, use --all
+    #[command(about = tr("Remove arquivos do stage; sem caminhos, use --all", "Removes files from the stage; without paths, use --all"))]
     Unstage {
         #[arg(long)]
         all: bool,
         paths: Vec<String>,
     },
-    /// Cria um commit a partir do stage atual
+    #[command(about = tr("Cria um commit a partir do stage atual", "Creates a commit from the current stage"))]
     Commit {
         #[arg(required = true)]
         message: Vec<String>,
     },
-    /// Mostra o histórico recente
+    #[command(about = tr("Mostra o histórico recente", "Shows the recent history"))]
     Log {
-        /// Quantos commits pular
+        #[arg(help = tr("Quantos commits pular", "How many commits to skip"))]
         #[arg(long, default_value_t = 0)]
         skip: usize,
-        /// Máximo de commits (1–100)
+        #[arg(help = tr("Máximo de commits (1–100)", "Maximum number of commits (1–100)"))]
         #[arg(long, default_value_t = 30)]
         limit: usize,
     },
-    /// Lista branches locais e remotas
+    #[command(about = tr("Lista branches locais e remotas", "Lists local and remote branches"))]
     Branches,
-    /// Lista arquivos e pastas do repositório
+    #[command(about = tr("Lista arquivos e pastas do repositório", "Lists files and folders of the repository"))]
     Tree { path: Option<String> },
-    /// Mostra o preview de um arquivo permitido
+    #[command(about = tr("Mostra o preview de um arquivo permitido", "Shows the preview of an allowed file"))]
     Read { path: String },
-    /// Troca para uma branch local existente
+    #[command(about = tr("Troca para uma branch local existente", "Switches to an existing local branch"))]
     Switch { name: String },
-    /// Cria uma branch e muda para ela
+    #[command(about = tr("Cria uma branch e muda para ela", "Creates a branch and switches to it"))]
     Branch { name: String },
-    /// Busca atualizações e remove referências remotas obsoletas
+    #[command(about = tr("Busca atualizações e remove referências remotas obsoletas", "Fetches updates and prunes stale remote references"))]
     Fetch,
-    /// Atualiza a branch atual (fast-forward apenas)
+    #[command(about = tr("Atualiza a branch atual (fast-forward apenas)", "Updates the current branch (fast-forward only)"))]
     Pull {
-        /// Confirma explicitamente a alteração do worktree
-        #[arg(long)]
+        #[arg(help = tr("Confirma explicitamente a alteração do worktree", "Explicitly confirms changing the worktree"))]
+        #[arg(long = tr("confirmar", "confirm"), alias = tr("confirm", "confirmar"))]
         confirmar: bool,
     },
-    /// Envia a branch atual ao remoto (nunca força)
+    #[command(about = tr("Envia a branch atual ao remoto (nunca força)", "Pushes the current branch to the remote (never forces)"))]
     Push {
-        /// Confirma explicitamente o envio ao remoto
-        #[arg(long)]
+        #[arg(help = tr("Confirma explicitamente o envio ao remoto", "Explicitly confirms pushing to the remote"))]
+        #[arg(long = tr("confirmar", "confirm"), alias = tr("confirm", "confirmar"))]
         confirmar: bool,
     },
 }
@@ -215,7 +225,7 @@ fn api() -> Result<Api, String> {
     let stored = config::load_from(&config::config_path());
     let settings = config::resolve(&stored)?;
     if !config::is_trusted_url(&settings.url) {
-        return Err("O endereço salvo não é do Tailscale, da rede local nem da própria máquina (um nome só vale se resolver para uma dessas redes); recusei enviar o token.".to_string());
+        return Err(tr("O endereço salvo não é do Tailscale, da rede local nem da própria máquina (um nome só vale se resolver para uma dessas redes); recusei enviar o token.", "The saved address is not from Tailscale, the local network or this machine (a name only counts if it resolves to one of those networks); I refused to send the token.").to_string());
     }
     Ok(Api::new(settings))
 }
@@ -228,8 +238,11 @@ fn read_token() -> Result<String, String> {
         return Ok(token);
     }
     let token = if std::io::stdin().is_terminal() {
-        rpassword::prompt_password("Token remoto (cat ~/.local/share/lumard/remote.token): ")
-            .map_err(|error| error.to_string())?
+        rpassword::prompt_password(tr(
+            "Token remoto (cat ~/.local/share/lumard/remote.token): ",
+            "Remote token (cat ~/.local/share/lumard/remote.token): ",
+        ))
+        .map_err(|error| error.to_string())?
     } else {
         let mut line = String::new();
         std::io::stdin()
@@ -240,7 +253,7 @@ fn read_token() -> Result<String, String> {
     };
     let token = token.trim().to_string();
     if token.is_empty() {
-        return Err("token vazio".to_string());
+        return Err(tr("token vazio", "empty token").to_string());
     }
     Ok(token)
 }
@@ -248,10 +261,10 @@ fn read_token() -> Result<String, String> {
 async fn login(url: String, insecure: bool) -> Result<(), String> {
     let url = url.trim().trim_end_matches('/').to_string();
     if !config::is_trusted_url(&url) && !insecure {
-        return Err("Esse endereço não é do Tailscale, da rede local nem da própria máquina (um nome só vale se resolver para uma dessas redes; na dúvida use o IP 100.x do Tailscale). O token iria em texto puro; use --insecure só se tiver certeza.".to_string());
+        return Err(tr("Esse endereço não é do Tailscale, da rede local nem da própria máquina (um nome só vale se resolver para uma dessas redes; na dúvida use o IP 100.x do Tailscale). O token iria em texto puro; use --insecure só se tiver certeza.", "That address is not from Tailscale, the local network or this machine (a name only counts if it resolves to one of those networks; when in doubt use the Tailscale 100.x IP). The token would travel in plain text; use --insecure only if you are sure.").to_string());
     }
     if let Some(warning) = config::lan_warning(&url) {
-        eprintln!("aviso: {warning}");
+        eprintln!("{}", trf!("aviso: {warning}", "warning: {warning}"));
     }
     let token = read_token()?;
     let probe = Api::new(config::Settings {
@@ -265,8 +278,37 @@ async fn login(url: String, insecure: bool) -> Result<(), String> {
     stored.token = token;
     stored.last_session = None;
     config::save_to(&path, &stored)?;
-    println!("Login feito. Guardado em {} (só você lê).", path.display());
+    sync_language(&probe).await;
+    println!(
+        "{}",
+        trf!(
+            "Login feito. Guardado em {} (só você lê).",
+            "Logged in. Stored in {} (only you can read it).",
+            path.display()
+        )
+    );
     Ok(())
+}
+
+/// The Core's language is the CLI's language. It is kept in the config because
+/// `--help` and the flag names are built before any request.
+async fn sync_language(api: &Api) {
+    let Ok(settings) = api.get("/v1/settings").await else {
+        return;
+    };
+    let Some(language) = settings
+        .pointer("/preferences/language")
+        .and_then(Value::as_str)
+    else {
+        return;
+    };
+    lumard_language::set_code(language);
+    let path = config::config_path();
+    let mut stored = config::load_from(&path);
+    if !stored.token.is_empty() && stored.language.as_deref() != Some(language) {
+        stored.language = Some(language.to_string());
+        let _ = config::save_to(&path, &stored);
+    }
 }
 
 fn save_last_session(id: &str) {
@@ -308,10 +350,20 @@ async fn project_id(api: &Api, reference: &str) -> Result<String, String> {
             .get("id")
             .and_then(Value::as_str)
             .map(str::to_string)
-            .ok_or_else(|| "O projeto não tem um id válido.".to_string()),
-        [] => Err(format!("Projeto \"{reference}\" não encontrado.")),
-        _ => Err(format!(
-            "Mais de um projeto corresponde a \"{reference}\"; use o id."
+            .ok_or_else(|| {
+                tr(
+                    "O projeto não tem um id válido.",
+                    "The project has no valid id.",
+                )
+                .to_string()
+            }),
+        [] => Err(trf!(
+            "Projeto \"{reference}\" não encontrado.",
+            "Project \"{reference}\" not found."
+        )),
+        _ => Err(trf!(
+            "Mais de um projeto corresponde a \"{reference}\"; use o id.",
+            "More than one project matches \"{reference}\"; use the id."
         )),
     }
 }
@@ -336,14 +388,14 @@ async fn git_command(
             let branch = status
                 .get("branch")
                 .and_then(Value::as_str)
-                .unwrap_or("sem commits");
+                .unwrap_or(tr("sem commits", "no commits"));
             let ahead = status.get("ahead").and_then(Value::as_u64).unwrap_or(0);
             let behind = status.get("behind").and_then(Value::as_u64).unwrap_or(0);
             let upstream = status.get("upstream").and_then(Value::as_str);
             let sync = if upstream.is_none() {
-                "sem upstream".to_string()
+                tr("sem upstream", "no upstream").to_string()
             } else if ahead == 0 && behind == 0 {
-                "em dia".to_string()
+                tr("em dia", "up to date").to_string()
             } else {
                 format!(
                     "{}{}",
@@ -366,7 +418,7 @@ async fn git_command(
                 .cloned()
                 .unwrap_or_default();
             if files.is_empty() {
-                println!("Nenhuma mudança.");
+                println!("{}", trf!("Nenhuma mudança.", "No changes."));
             }
             for file in files {
                 let path = file.get("path").and_then(Value::as_str).unwrap_or("?");
@@ -402,9 +454,15 @@ async fn git_command(
                 .flatten()
                 .filter_map(Value::as_str)
             {
-                eprintln!("arquivo secreto ignorado: {path}");
+                eprintln!(
+                    "{}",
+                    trf!(
+                        "arquivo secreto ignorado: {path}",
+                        "secret file ignored: {path}"
+                    )
+                );
             }
-            println!("Stage atualizado.");
+            println!("{}", trf!("Stage atualizado.", "Stage updated."));
             Ok(())
         }
         GitAction::Unstage { all, paths } => {
@@ -414,7 +472,7 @@ async fn git_command(
                 json!({ "repo": body_repo.get("repo"), "paths": paths }),
             )
             .await?;
-            println!("Stage atualizado.");
+            println!("{}", trf!("Stage atualizado.", "Stage updated."));
             Ok(())
         }
         GitAction::Commit { message } => {
@@ -433,7 +491,11 @@ async fn git_command(
         }
         GitAction::Log { skip, limit } => {
             if !(1..=100).contains(&limit) {
-                return Err("--limit precisa estar entre 1 e 100.".to_string());
+                return Err(tr(
+                    "--limit precisa estar entre 1 e 100.",
+                    "--limit must be between 1 and 100.",
+                )
+                .to_string());
             }
             let mut query = format!("skip={skip}&limit={limit}");
             if let Some(repo) = repo {
@@ -446,7 +508,7 @@ async fn git_command(
                 .cloned()
                 .unwrap_or_default();
             if entries.is_empty() {
-                println!("Nenhum commit.");
+                println!("{}", trf!("Nenhum commit.", "No commits."));
             }
             for entry in entries {
                 println!(
@@ -458,7 +520,14 @@ async fn git_command(
                 );
             }
             if result.get("hasMore").and_then(Value::as_bool) == Some(true) {
-                println!("Mais commits disponíveis; use --skip {}.", skip + limit);
+                println!(
+                    "{}",
+                    trf!(
+                        "Mais commits disponíveis; use --skip {}.",
+                        "More commits available; use --skip {}.",
+                        skip + limit
+                    )
+                );
             }
             Ok(())
         }
@@ -522,7 +591,13 @@ async fn git_command(
                 );
             }
             if result.get("truncated").and_then(Value::as_bool) == Some(true) {
-                println!("Listagem limitada a 500 entradas.");
+                println!(
+                    "{}",
+                    trf!(
+                        "Listagem limitada a 500 entradas.",
+                        "Listing limited to 500 entries."
+                    )
+                );
             }
             Ok(())
         }
@@ -532,7 +607,10 @@ async fn git_command(
             query.push_str(&format!("path={}", url_component(&path)));
             let result = api.get(&format!("{base}/preview{query}")).await?;
             if result.get("truncated").and_then(Value::as_bool) == Some(true) {
-                eprintln!("Preview limitado a 200 KB.");
+                eprintln!(
+                    "{}",
+                    trf!("Preview limitado a 200 KB.", "Preview limited to 200 KB.")
+                );
             }
             println!(
                 "{}",
@@ -546,7 +624,7 @@ async fn git_command(
                 json!({ "repo": body_repo.get("repo"), "name": name }),
             )
             .await?;
-            println!("Branch atualizada.");
+            println!("{}", trf!("Branch atualizada.", "Branch updated."));
             Ok(())
         }
         GitAction::Branch { name } => {
@@ -555,7 +633,13 @@ async fn git_command(
                 json!({ "repo": body_repo.get("repo"), "name": name }),
             )
             .await?;
-            println!("Branch criada e selecionada.");
+            println!(
+                "{}",
+                trf!(
+                    "Branch criada e selecionada.",
+                    "Branch created and selected."
+                )
+            );
             Ok(())
         }
         GitAction::Fetch => {
@@ -565,7 +649,11 @@ async fn git_command(
         }
         GitAction::Pull { confirmar } => {
             if !confirmar {
-                return Err("Pull altera o worktree. Confirme com --confirmar.".to_string());
+                return Err(tr(
+                    "Pull altera o worktree. Confirme com --confirmar.",
+                    "Pull changes the worktree. Confirm with --confirm.",
+                )
+                .to_string());
             }
             let result = api
                 .post_long(
@@ -578,7 +666,11 @@ async fn git_command(
         }
         GitAction::Push { confirmar } => {
             if !confirmar {
-                return Err("Push envia commits ao remoto. Confirme com --confirmar.".to_string());
+                return Err(tr(
+                    "Push envia commits ao remoto. Confirme com --confirmar.",
+                    "Push sends commits to the remote. Confirm with --confirm.",
+                )
+                .to_string());
             }
             let result = api
                 .post_long(
@@ -595,7 +687,7 @@ async fn git_command(
 fn print_git_output(result: &Value) {
     let output = result.get("output").and_then(Value::as_str).unwrap_or("");
     if output.is_empty() {
-        println!("Concluído.");
+        println!("{}", trf!("Concluído.", "Done."));
     } else {
         println!("{output}");
     }
@@ -603,10 +695,14 @@ fn print_git_output(result: &Value) {
 
 fn cli_git_paths(all: bool, paths: Vec<String>) -> Result<Vec<String>, String> {
     if all && !paths.is_empty() {
-        return Err("Use --all ou informe caminhos, não ambos.".to_string());
+        return Err(tr(
+            "Use --all ou informe caminhos, não ambos.",
+            "Use --all or give paths, not both.",
+        )
+        .to_string());
     }
     if !all && paths.is_empty() {
-        return Err("Informe caminhos ou use --all.".to_string());
+        return Err(tr("Informe caminhos ou use --all.", "Give paths or use --all.").to_string());
     }
     Ok(paths)
 }
@@ -650,7 +746,7 @@ async fn chat_context(api: &Api, mode: &str) -> tui::Context {
     let project_name = project
         .and_then(|(_, project)| project.get("name").and_then(Value::as_str))
         .or_else(|| current.file_name().and_then(std::ffi::OsStr::to_str))
-        .unwrap_or("projeto")
+        .unwrap_or(tr("projeto", "project"))
         .to_string();
     let preference = api.get("/v1/llm/providers").await.unwrap_or(Value::Null);
     let model = match (
@@ -670,7 +766,7 @@ async fn chat_context(api: &Api, mode: &str) -> tui::Context {
         agent: "Lumard".to_string(),
         directory,
         project: project_name,
-        session: "nova".to_string(),
+        session: tr("nova", "new").to_string(),
     }
 }
 
@@ -703,7 +799,7 @@ async fn update_resolved_model(api: &Api, tui: &mut tui::Tui, session_id: &str) 
 
 async fn update_engineering_context(api: &Api, tui: &mut tui::Tui, command_line: &str) {
     let mut parts = command_line.split_whitespace();
-    let command = parts.next().unwrap_or("");
+    let command = canonical_command(parts.next().unwrap_or(""));
     let wanted = parts.next().unwrap_or("");
     match command {
         "/delegar" => {
@@ -736,12 +832,12 @@ async fn update_engineering_context(api: &Api, tui: &mut tui::Tui, command_line:
                     "{} · {}",
                     run.get("task")
                         .and_then(Value::as_str)
-                        .unwrap_or("delegação"),
+                        .unwrap_or(tr("delegação", "delegation")),
                     run.get("id").and_then(Value::as_str).unwrap_or("?")
                 );
             }
         }
-        "/handoff" | "/anexar" | "/attach" => {
+        "/handoff" | "/anexar" => {
             if let Ok(listing) = api.get("/v1/agent-runs").await {
                 if let Some(run) = listing
                     .get("runs")
@@ -756,7 +852,7 @@ async fn update_engineering_context(api: &Api, tui: &mut tui::Tui, command_line:
                         })
                     })
                 {
-                    if command == "/anexar" || command == "/attach" {
+                    if command == "/anexar" {
                         tui.context_mut().agent = run
                             .get("agent")
                             .and_then(Value::as_str)
@@ -768,17 +864,41 @@ async fn update_engineering_context(api: &Api, tui: &mut tui::Tui, command_line:
                     tui.context_mut().project = run
                         .get("project")
                         .and_then(Value::as_str)
-                        .unwrap_or("projeto")
+                        .unwrap_or(tr("projeto", "project"))
                         .to_string();
                     tui.context_mut().session = format!(
                         "{} · {}",
-                        run.get("task").and_then(Value::as_str).unwrap_or("agente"),
+                        run.get("task")
+                            .and_then(Value::as_str)
+                            .unwrap_or(tr("agente", "agent")),
                         run.get("id").and_then(Value::as_str).unwrap_or("?")
                     );
                 }
             }
         }
         _ => {}
+    }
+}
+
+/// Every slash command works in both languages; the code matches the
+/// Portuguese name.
+fn canonical_command(typed: &str) -> &str {
+    match typed {
+        "/exit" | "/quit" => "/sair",
+        "/help" => "/ajuda",
+        "/new" => "/novo",
+        "/mode" => "/modo",
+        "/projects" => "/projetos",
+        "/agents" => "/agentes",
+        "/delegate" => "/delegar",
+        "/attach" => "/anexar",
+        "/report" => "/relatorio",
+        "/accept" => "/aceitar",
+        "/discard" => "/descartar",
+        "/verify" => "/verificar",
+        "/approve" => "/aprovar",
+        "/deny" => "/negar",
+        other => other,
     }
 }
 
@@ -789,7 +909,13 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
     let mut tui = if stdin.is_terminal() && std::io::stdout().is_terminal() {
         Some(tui::Tui::enter(chat_context(api, &mode).await)?)
     } else {
-        println!("Lumard · modo {mode} · /ajuda para comandos · Ctrl-D para sair");
+        println!(
+            "{}",
+            trf!(
+                "Lumard · modo {mode} · /ajuda para comandos · Ctrl-D para sair",
+                "Lumard · mode {mode} · /help for commands · Ctrl-D to exit"
+            )
+        );
         None
     };
     loop {
@@ -818,7 +944,7 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
         }
         if line.starts_with('/') {
             if let Some(tui) = tui.as_mut() {
-                tui.push("Você", &line);
+                tui.push(tr("Você", "You"), &line);
             }
             let capture_command_output = tui.is_some();
             let suspension = tui.as_mut().map(tui::Tui::suspend);
@@ -854,44 +980,157 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                 }};
             }
             let mut parts = line.splitn(2, char::is_whitespace);
-            let command = parts.next().unwrap_or("");
+            let typed = parts.next().unwrap_or("");
+            let command = canonical_command(typed);
             let argument = parts.next().unwrap_or("").trim();
             match command {
-                "/sair" | "/exit" | "/quit" => break,
-                "/ajuda" | "/help" => {
-                    println!("/novo                 inicia outra conversa");
-                    println!("/modo [auto|fast|think|private]  mostra ou troca o modo");
-                    println!("/projetos             lista projetos cadastrados");
-                    println!("/delegar ID AGENTE TAREFA  inicia trabalho de engenharia");
-                    println!("/agentes              mostra sessões e permissões pendentes");
-                    println!("/anexar [ID]          conversa com o agente no terminal");
-                    println!("/relatorio ID         mostra o relatório observado da sessão");
-                    println!("/feedback ID TEXTO    envia uma orientação ao agente ativo");
-                    println!("/checks ID            lista verificações declaradas pelo projeto");
-                    println!("/verificar ID N       executa a verificação número N da lista");
-                    println!("/handoff ID AGENTE    continua em outra CLI após limite detectado");
-                    println!("/aceitar ID           registra a revisão do trabalho concluído");
+                "/sair" => break,
+                "/ajuda" => {
                     println!(
-                        "/descartar ID         descarta as mudanças após confirmação digitada"
+                        "{}",
+                        trf!(
+                            "/novo                 inicia outra conversa",
+                            "/new                  starts another conversation"
+                        )
                     );
-                    println!("/aprovar [ID]         responde ao prompt visível do agente");
-                    println!("/negar [ID]           nega o prompt visível do agente");
-                    println!("/sair                 encerra a sessão");
-                    println!("{}", render::dim("Linhas vazias são ignoradas."));
+                    println!(
+                        "{}",
+                        trf!(
+                            "/modo [auto|fast|think|private]  mostra ou troca o modo",
+                            "/mode [auto|fast|think|private]  shows or changes the mode"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/projetos             lista projetos cadastrados",
+                            "/projects             lists registered projects"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/delegar ID AGENTE TAREFA  inicia trabalho de engenharia",
+                            "/delegate ID AGENT TASK  starts engineering work"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/agentes              mostra sessões e permissões pendentes",
+                            "/agents               shows sessions and pending permissions"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/anexar [ID]          conversa com o agente no terminal",
+                            "/attach [ID]          talks to the agent in the terminal"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/relatorio ID         mostra o relatório observado da sessão",
+                            "/report ID            shows the observed report of the session"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/feedback ID TEXTO    envia uma orientação ao agente ativo",
+                            "/feedback ID TEXT     sends guidance to the active agent"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/checks ID            lista verificações declaradas pelo projeto",
+                            "/checks ID            lists checks declared by the project"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/verificar ID N       executa a verificação número N da lista",
+                            "/verify ID N          runs check number N of the list"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/handoff ID AGENTE    continua em outra CLI após limite detectado",
+                            "/handoff ID AGENT     continues in another CLI after a detected limit"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/aceitar ID           registra a revisão do trabalho concluído",
+                            "/accept ID            records the review of finished work"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/descartar ID         descarta as mudanças após confirmação digitada",
+                            "/discard ID           discards the changes after a typed confirmation"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/aprovar [ID]         responde ao prompt visível do agente",
+                            "/approve [ID]         answers the agent's visible prompt"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/negar [ID]           nega o prompt visível do agente",
+                            "/deny [ID]            denies the agent's visible prompt"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        trf!(
+                            "/sair                 encerra a sessão",
+                            "/exit                 ends the session"
+                        )
+                    );
+                    println!(
+                        "{}",
+                        render::dim(tr(
+                            "Linhas vazias são ignoradas.",
+                            "Empty lines are ignored."
+                        ))
+                    );
                 }
-                "/novo" | "/new" => {
+                "/novo" => {
                     session = None;
-                    println!("{}", render::dim("Nova conversa pronta."));
+                    println!(
+                        "{}",
+                        render::dim(tr("Nova conversa pronta.", "New conversation ready."))
+                    );
                 }
-                "/modo" | "/mode" if argument.is_empty() => {
-                    println!("modo {mode}");
+                "/modo" if argument.is_empty() => {
+                    println!("{}", trf!("modo {mode}", "mode {mode}"));
                 }
-                "/modo" | "/mode" => match argument {
+                "/modo" => match argument {
                     "auto" | "fast" | "think" | "private" => {
                         mode = argument.to_string();
-                        println!("modo alterado para {mode}");
+                        println!(
+                            "{}",
+                            trf!("modo alterado para {mode}", "mode changed to {mode}")
+                        );
                     }
-                    _ => eprintln!("Use /modo auto, /modo fast, /modo think ou /modo private."),
+                    _ => eprintln!(
+                        "{}",
+                        trf!(
+                            "Use /modo auto, /modo fast, /modo think ou /modo private.",
+                            "Use /mode auto, /mode fast, /mode think or /mode private."
+                        )
+                    ),
                 },
                 "/projetos" => match api.get("/v1/projects").await {
                     Ok(projects) => {
@@ -903,11 +1142,11 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                             );
                         }
                     }
-                    Err(error) => eprintln!("erro: {error}"),
+                    Err(error) => eprintln!("{}", trf!("erro: {error}", "error: {error}")),
                 },
                 "/agentes" => match api.get("/v1/agent-runs").await {
                     Ok(runs) => print!("{}", attach::runs_listing(&runs)),
-                    Err(error) => eprintln!("erro: {error}"),
+                    Err(error) => eprintln!("{}", trf!("erro: {error}", "error: {error}")),
                 },
                 "/delegar" => {
                     let mut args = argument.splitn(3, char::is_whitespace);
@@ -915,7 +1154,7 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                     let agent = args.next().unwrap_or("").trim();
                     let objective = args.next().unwrap_or("").trim();
                     if project.is_empty() || agent.is_empty() || objective.is_empty() {
-                        eprintln!("Uso: /delegar ID-DO-PROJETO|scratchpad claude|codex|opencode|agy objetivo");
+                        eprintln!("{}", trf!("Uso: /delegar ID-DO-PROJETO|scratchpad claude|codex|opencode|agy objetivo", "Usage: /delegate PROJECT-ID|scratchpad claude|codex|opencode|agy goal"));
                     } else {
                         let body = json!({
                             "project": if project.eq_ignore_ascii_case("scratchpad") { "" } else { project },
@@ -929,17 +1168,24 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                         match api.post("/v1/agent-runs", body).await {
                             Ok(result) => {
                                 println!(
-                                    "Delegado {} em {} · sessão {} · terminal {}",
-                                    result.get("agent").and_then(Value::as_str).unwrap_or(agent),
-                                    result
-                                        .get("project")
-                                        .and_then(Value::as_str)
-                                        .unwrap_or(project),
-                                    result.get("runId").and_then(Value::as_str).unwrap_or("?"),
-                                    result
-                                        .get("terminalId")
-                                        .and_then(Value::as_str)
-                                        .unwrap_or("?")
+                                    "{}",
+                                    trf!(
+                                        "Delegado {} em {} · sessão {} · terminal {}",
+                                        "Delegated {} in {} · session {} · terminal {}",
+                                        result
+                                            .get("agent")
+                                            .and_then(Value::as_str)
+                                            .unwrap_or(agent),
+                                        result
+                                            .get("project")
+                                            .and_then(Value::as_str)
+                                            .unwrap_or(project),
+                                        result.get("runId").and_then(Value::as_str).unwrap_or("?"),
+                                        result
+                                            .get("terminalId")
+                                            .and_then(Value::as_str)
+                                            .unwrap_or("?")
+                                    )
                                 );
                                 for warning in result
                                     .get("warnings")
@@ -948,31 +1194,40 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                                     .flatten()
                                     .filter_map(Value::as_str)
                                 {
-                                    eprintln!("{}", render::dim(&format!("aviso: {warning}")));
+                                    eprintln!(
+                                        "{}",
+                                        render::dim(&trf!(
+                                            "aviso: {warning}",
+                                            "warning: {warning}"
+                                        ))
+                                    );
                                 }
-                                println!("Use /agentes para acompanhar e /anexar para falar com o agente.");
+                                println!("{}", trf!("Use /agentes para acompanhar e /anexar para falar com o agente.", "Use /agents to follow along and /attach to talk to the agent."));
                             }
-                            Err(error) => eprintln!("erro: {error}"),
+                            Err(error) => eprintln!("{}", trf!("erro: {error}", "error: {error}")),
                         }
                     }
                 }
-                "/anexar" | "/attach" => match api.get("/v1/agent-runs").await {
+                "/anexar" => match api.get("/v1/agent-runs").await {
                     Ok(runs) => {
                         let terminals = api.get("/v1/terminals").await.unwrap_or(Value::Null);
                         match attach::resolve_terminal(&runs, &terminals, nonempty(argument)) {
                             Ok(terminal) => {
                                 if let Err(error) = attach::attach(api, &terminal).await {
-                                    eprintln!("erro: {error}");
+                                    eprintln!("{}", trf!("erro: {error}", "error: {error}"));
                                 }
                             }
                             Err(error) => eprintln!("{error}"),
                         }
                     }
-                    Err(error) => eprintln!("erro: {error}"),
+                    Err(error) => eprintln!("{}", trf!("erro: {error}", "error: {error}")),
                 },
-                "/relatorio" | "/report" => {
+                "/relatorio" => {
                     if argument.is_empty() {
-                        eprintln!("Uso: /relatorio ID-DA-SESSAO");
+                        eprintln!(
+                            "{}",
+                            trf!("Uso: /relatorio ID-DA-SESSAO", "Usage: /report SESSION-ID")
+                        );
                     } else {
                         match resolve_run_id(api, argument).await {
                             Ok(id) => match api.get(&format!("/v1/agent-runs/{id}/report")).await {
@@ -980,7 +1235,9 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                                     "{}",
                                     serde_json::to_string_pretty(&report).unwrap_or_default()
                                 ),
-                                Err(error) => eprintln!("erro: {error}"),
+                                Err(error) => {
+                                    eprintln!("{}", trf!("erro: {error}", "error: {error}"))
+                                }
                             },
                             Err(error) => eprintln!("{error}"),
                         }
@@ -991,7 +1248,13 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                     let id = args.next().unwrap_or("").trim();
                     let text = args.next().unwrap_or("").trim();
                     if id.is_empty() || text.is_empty() {
-                        eprintln!("Uso: /feedback ID-DA-SESSAO orientação para o agente");
+                        eprintln!(
+                            "{}",
+                            trf!(
+                                "Uso: /feedback ID-DA-SESSAO orientação para o agente",
+                                "Usage: /feedback SESSION-ID guidance for the agent"
+                            )
+                        );
                     } else {
                         match resolve_run_id(api, id).await {
                             Ok(id) => match api
@@ -1001,8 +1264,16 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                                 )
                                 .await
                             {
-                                Ok(_) => println!("Orientação enviada ao agente."),
-                                Err(error) => eprintln!("erro: {error}"),
+                                Ok(_) => println!(
+                                    "{}",
+                                    trf!(
+                                        "Orientação enviada ao agente.",
+                                        "Guidance sent to the agent."
+                                    )
+                                ),
+                                Err(error) => {
+                                    eprintln!("{}", trf!("erro: {error}", "error: {error}"))
+                                }
                             },
                             Err(error) => eprintln!("{error}"),
                         }
@@ -1013,12 +1284,18 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                     let wanted = args.next().unwrap_or("").trim();
                     let agent = args.next().unwrap_or("").trim();
                     if wanted.is_empty() || agent.is_empty() {
-                        eprintln!("Uso: /handoff ID-DA-SESSAO claude|codex|opencode|agy");
+                        eprintln!(
+                            "{}",
+                            trf!(
+                                "Uso: /handoff ID-DA-SESSAO claude|codex|opencode|agy",
+                                "Usage: /handoff SESSION-ID claude|codex|opencode|agy"
+                            )
+                        );
                     } else {
                         match resolve_run_id(api, wanted).await {
                             Ok(id) => {
                                 if agent == "agy" {
-                                    eprintln!("AVISO: Antigravity ignora prompts de permissão; revise o diff e os commits antes de aceitar.");
+                                    eprintln!("{}", trf!("AVISO: Antigravity ignora prompts de permissão; revise o diff e os commits antes de aceitar.", "WARNING: Antigravity ignores permission prompts; review the diff and the commits before accepting."));
                                 }
                                 match api
                                     .post(
@@ -1028,17 +1305,23 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                                     .await
                                 {
                                     Ok(result) => println!(
-                                        "Continuação iniciada · sessão {} · terminal {}",
-                                        result
-                                            .pointer("/run/id")
-                                            .and_then(Value::as_str)
-                                            .unwrap_or("?"),
-                                        result
-                                            .get("terminalId")
-                                            .and_then(Value::as_str)
-                                            .unwrap_or("?")
+                                        "{}",
+                                        trf!(
+                                            "Continuação iniciada · sessão {} · terminal {}",
+                                            "Continuation started · session {} · terminal {}",
+                                            result
+                                                .pointer("/run/id")
+                                                .and_then(Value::as_str)
+                                                .unwrap_or("?"),
+                                            result
+                                                .get("terminalId")
+                                                .and_then(Value::as_str)
+                                                .unwrap_or("?")
+                                        )
                                     ),
-                                    Err(error) => eprintln!("erro: {error}"),
+                                    Err(error) => {
+                                        eprintln!("{}", trf!("erro: {error}", "error: {error}"))
+                                    }
                                 }
                             }
                             Err(error) => eprintln!("{error}"),
@@ -1047,7 +1330,10 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                 }
                 "/aceitar" | "/descartar" => {
                     if argument.is_empty() {
-                        eprintln!("Uso: {command} ID-DA-SESSAO");
+                        eprintln!(
+                            "{}",
+                            trf!("Uso: {typed} ID-DA-SESSAO", "Usage: {typed} SESSION-ID")
+                        );
                     } else {
                         match resolve_run_id(api, argument).await {
                             Ok(id) => {
@@ -1055,28 +1341,31 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                                 let confirmed = if accepted {
                                     true
                                 } else {
-                                    match ask_line("Isso descarta mudanças do agente. Digite DESCARTAR para confirmar: ") {
+                                    match ask_line(tr("Isso descarta mudanças do agente. Digite DESCARTAR para confirmar: ", "This discards the agent's changes. Type DISCARD to confirm: ")) {
                                         Ok(answer) => {
                                             println!("");
-                                            answer == "DESCARTAR"
+                                            matches!(answer.as_str(), "DESCARTAR" | "DISCARD")
                                         }
                                         Err(error) => {
-                                            eprintln!("erro: {error}");
+                                            eprintln!("{}", trf!("erro: {error}", "error: {error}"));
                                             false
                                         }
                                     }
                                 };
                                 if !confirmed {
-                                    println!("Descartar cancelado.");
+                                    println!(
+                                        "{}",
+                                        trf!("Descartar cancelado.", "Discard cancelled.")
+                                    );
                                     continue;
                                 }
                                 match api.post(&format!("/v1/agent-runs/{id}/review"), json!({ "decision": if accepted { "accepted" } else { "discarded" }, "confirm": !accepted })).await {
                                     Ok(result) if accepted => {
-                                        let branch = result.pointer("/outcome/branch").and_then(Value::as_str).unwrap_or("branch atual");
-                                        println!("Revisão aceita em {branch}. O Lumard registrou a decisão; nenhum merge foi feito.");
+                                        let branch = result.pointer("/outcome/branch").and_then(Value::as_str).unwrap_or(tr("branch atual", "current branch"));
+                                        println!("{}", trf!("Revisão aceita em {branch}. O Lumard registrou a decisão; nenhum merge foi feito.", "Review accepted on {branch}. Lumard recorded the decision; nothing was merged."));
                                     }
-                                    Ok(_) => println!("Mudanças descartadas; o Lumard salvou o patch de backup."),
-                                    Err(error) => eprintln!("erro: {error}"),
+                                    Ok(_) => println!("{}", trf!("Mudanças descartadas; o Lumard salvou o patch de backup.", "Changes discarded; Lumard saved the backup patch.")),
+                                    Err(error) => eprintln!("{}", trf!("erro: {error}", "error: {error}")),
                                 }
                             }
                             Err(error) => eprintln!("{error}"),
@@ -1088,125 +1377,148 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                     let wanted = args.next().unwrap_or("").trim();
                     let check_number = args.next().unwrap_or("").trim();
                     if wanted.is_empty() {
-                        eprintln!("Uso: /checks ID-DA-SESSAO ou /verificar ID-DA-SESSAO N");
+                        eprintln!(
+                            "{}",
+                            trf!(
+                                "Uso: /checks ID-DA-SESSAO ou /verificar ID-DA-SESSAO N",
+                                "Usage: /checks SESSION-ID or /verify SESSION-ID N"
+                            )
+                        );
                     } else {
                         match resolve_run_id(api, wanted).await {
-                            Ok(id) => {
-                                match api.get(&format!("/v1/agent-runs/{id}/checks")).await {
-                                    Ok(result) => {
-                                        let checks = result
-                                            .get("checks")
-                                            .and_then(Value::as_array)
-                                            .cloned()
-                                            .unwrap_or_default();
-                                        if command == "/checks" {
-                                            if checks.is_empty() {
-                                                println!("O projeto não declara verificações compatíveis.");
-                                            }
-                                            for (index, check) in checks.iter().enumerate() {
+                            Ok(id) => match api.get(&format!("/v1/agent-runs/{id}/checks")).await {
+                                Ok(result) => {
+                                    let checks = result
+                                        .get("checks")
+                                        .and_then(Value::as_array)
+                                        .cloned()
+                                        .unwrap_or_default();
+                                    if command == "/checks" {
+                                        if checks.is_empty() {
+                                            println!("{}", trf!("O projeto não declara verificações compatíveis.", "The project does not declare compatible checks."));
+                                        }
+                                        for (index, check) in checks.iter().enumerate() {
+                                            println!(
+                                                "{}  {}",
+                                                index + 1,
+                                                check
+                                                    .get("label")
+                                                    .and_then(Value::as_str)
+                                                    .unwrap_or("?")
+                                            );
+                                        }
+                                        println!("{}", trf!("Use /verificar {wanted} N para executar uma da lista.", "Use /verify {wanted} N to run one from the list."));
+                                    } else if let Ok(index) = check_number.parse::<usize>() {
+                                        let Some(check) = index
+                                            .checked_sub(1)
+                                            .and_then(|index| checks.get(index))
+                                        else {
+                                            eprintln!("{}", trf!("Número inválido; rode /checks {wanted} para ver as opções.", "Invalid number; run /checks {wanted} to see the options."));
+                                            continue;
+                                        };
+                                        let check_id =
+                                            check.get("id").and_then(Value::as_str).unwrap_or("");
+                                        match api
+                                            .post(
+                                                &format!("/v1/agent-runs/{id}/checks"),
+                                                json!({ "id": check_id }),
+                                            )
+                                            .await
+                                        {
+                                            Ok(result) => {
                                                 println!(
-                                                    "{}  {}",
-                                                    index + 1,
+                                                    "{} · exit {} · {} ms",
                                                     check
                                                         .get("label")
                                                         .and_then(Value::as_str)
-                                                        .unwrap_or("?")
+                                                        .unwrap_or(tr("verificação", "check")),
+                                                    result
+                                                        .get("exitCode")
+                                                        .map(Value::to_string)
+                                                        .unwrap_or_else(|| "?".to_string()),
+                                                    result
+                                                        .get("durationMs")
+                                                        .and_then(Value::as_u64)
+                                                        .unwrap_or(0)
                                                 );
-                                            }
-                                            println!("Use /verificar {wanted} N para executar uma da lista.");
-                                        } else if let Ok(index) = check_number.parse::<usize>() {
-                                            let Some(check) = index
-                                                .checked_sub(1)
-                                                .and_then(|index| checks.get(index))
-                                            else {
-                                                eprintln!("Número inválido; rode /checks {wanted} para ver as opções.");
-                                                continue;
-                                            };
-                                            let check_id = check
-                                                .get("id")
-                                                .and_then(Value::as_str)
-                                                .unwrap_or("");
-                                            match api
-                                                .post(
-                                                    &format!("/v1/agent-runs/{id}/checks"),
-                                                    json!({ "id": check_id }),
-                                                )
-                                                .await
-                                            {
-                                                Ok(result) => {
-                                                    println!(
-                                                        "{} · exit {} · {} ms",
-                                                        check
-                                                            .get("label")
-                                                            .and_then(Value::as_str)
-                                                            .unwrap_or("verificação"),
-                                                        result
-                                                            .get("exitCode")
-                                                            .map(Value::to_string)
-                                                            .unwrap_or_else(|| "?".to_string()),
-                                                        result
-                                                            .get("durationMs")
-                                                            .and_then(Value::as_u64)
-                                                            .unwrap_or(0)
-                                                    );
-                                                    if let Some(output) = result
-                                                        .get("output")
-                                                        .and_then(Value::as_str)
-                                                        .filter(|output| !output.is_empty())
-                                                    {
-                                                        println!("{output}");
-                                                    }
+                                                if let Some(output) = result
+                                                    .get("output")
+                                                    .and_then(Value::as_str)
+                                                    .filter(|output| !output.is_empty())
+                                                {
+                                                    println!("{output}");
                                                 }
-                                                Err(error) => eprintln!("erro: {error}"),
                                             }
-                                        } else {
-                                            eprintln!("Uso: /verificar ID-DA-SESSAO N");
+                                            Err(error) => eprintln!(
+                                                "{}",
+                                                trf!("erro: {error}", "error: {error}")
+                                            ),
                                         }
+                                    } else {
+                                        eprintln!(
+                                            "{}",
+                                            trf!(
+                                                "Uso: /verificar ID-DA-SESSAO N",
+                                                "Usage: /verify SESSION-ID N"
+                                            )
+                                        );
                                     }
-                                    Err(error) => eprintln!("erro: {error}"),
                                 }
-                            }
+                                Err(error) => {
+                                    eprintln!("{}", trf!("erro: {error}", "error: {error}"))
+                                }
+                            },
                             Err(error) => eprintln!("{error}"),
                         }
                     }
                 }
-                "/aprovar" | "/approve" => {
+                "/aprovar" => {
                     let id = nonempty(argument).map(str::to_string);
                     if let Err(error) = answer_prompt(id, "approve", false, None, false).await {
-                        eprintln!("erro: {error}");
+                        eprintln!("{}", trf!("erro: {error}", "error: {error}"));
                     }
                 }
-                "/negar" | "/deny" => {
+                "/negar" => {
                     let id = nonempty(argument).map(str::to_string);
                     if let Err(error) = answer_prompt(id, "deny", true, None, false).await {
-                        eprintln!("erro: {error}");
+                        eprintln!("{}", trf!("erro: {error}", "error: {error}"));
                     }
                 }
-                _ => eprintln!("Comando desconhecido. Use /ajuda."),
+                _ => eprintln!(
+                    "{}",
+                    trf!(
+                        "Comando desconhecido. Use /ajuda.",
+                        "Unknown command. Use /help."
+                    )
+                ),
             }
             drop(suspension);
             if let Some(tui) = tui.as_mut() {
                 tui.context_mut().mode = mode.clone();
-                if command == "/novo" || command == "/new" {
-                    tui.context_mut().session = "nova".to_string();
+                if command == "/novo" {
+                    tui.context_mut().session = tr("nova", "new").to_string();
                 }
                 if command_output.is_empty() {
-                    tui.push("Sistema", format!("{command} concluído."));
+                    tui.push(
+                        tr("Sistema", "System"),
+                        trf!("{typed} concluído.", "{typed} done."),
+                    );
                 } else {
-                    tui.push("Sistema", command_output.join("\n"));
+                    tui.push(tr("Sistema", "System"), command_output.join("\n"));
                 }
                 update_engineering_context(api, tui, &line).await;
             }
             continue;
         }
         if let Some(tui) = tui.as_mut() {
-            tui.push("Você", &line);
+            tui.push(tr("Você", "You"), &line);
             let session_id = match session.clone() {
                 Some(id) => id,
                 None => {
                     let id = ask::new_session(api).await?;
                     save_last_session(&id);
-                    tui.context_mut().session = format!("nova · {}", &id[..id.len().min(8)]);
+                    tui.context_mut().session =
+                        trf!("nova · {}", "new · {}", &id[..id.len().min(8)]);
                     id
                 }
             };
@@ -1225,7 +1537,9 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                         format!("{title} · {}", &session_id[..session_id.len().min(8)]);
                 }
                 ask::Step::Done(content) => tui.replace_last(content),
-                ask::Step::Failed(message) => tui.replace_last(&format!("Erro: {message}")),
+                ask::Step::Failed(message) => {
+                    tui.replace_last(&trf!("Erro: {message}", "Error: {message}"))
+                }
                 ask::Step::Ignore => {}
             })
             .await;
@@ -1234,18 +1548,25 @@ async fn chat(api: &Api, mode: &str) -> Result<(), String> {
                     tui.replace_last(&answer.content);
                     for (id, message) in &answer.pending {
                         tui.push(
-                            "Sistema",
-                            format!("Aguardando GO ({}) · {message}", &id[..id.len().min(8)]),
+                            tr("Sistema", "System"),
+                            trf!(
+                                "Aguardando GO ({}) · {message}",
+                                "Waiting for GO ({}) · {message}",
+                                &id[..id.len().min(8)]
+                            ),
                         );
                     }
                     update_resolved_model(api, tui, &session_id).await;
                 }
-                Err(error) => tui.push("Sistema", format!("Erro: {error}")),
+                Err(error) => tui.push(
+                    tr("Sistema", "System"),
+                    trf!("Erro: {error}", "Error: {error}"),
+                ),
             }
         } else {
             match ask_once(api, &line, session.clone(), &mode).await {
                 Ok(id) => session = Some(id),
-                Err(error) => eprintln!("erro: {error}"),
+                Err(error) => eprintln!("{}", trf!("erro: {error}", "error: {error}")),
             }
         }
     }
@@ -1280,9 +1601,13 @@ async fn resolve_run_id(api: &Api, prefix: &str) -> Result<String, String> {
         .collect();
     match matches.as_slice() {
         [id] => Ok(id.clone()),
-        [] => Err(format!("Nenhuma sessão de agente começa com \"{prefix}\".")),
-        _ => Err(format!(
-            "Mais de uma sessão corresponde a \"{prefix}\"; informe mais caracteres."
+        [] => Err(trf!(
+            "Nenhuma sessão de agente começa com \"{prefix}\".",
+            "No agent session starts with \"{prefix}\"."
+        )),
+        _ => Err(trf!(
+            "Mais de uma sessão corresponde a \"{prefix}\"; informe mais caracteres.",
+            "More than one session matches \"{prefix}\"; give more characters."
         )),
     }
 }
@@ -1319,7 +1644,10 @@ async fn answer_prompt(
     let api = api()?;
     let runs = api.get("/v1/agent-runs").await?;
     let (run, excerpt, destructive) = attach::prompting_run(&runs, id.as_deref())?;
-    println!("{}", render::dim("O agente está pedindo:"));
+    println!(
+        "{}",
+        render::dim(tr("O agente está pedindo:", "The agent is asking:"))
+    );
     println!("{excerpt}");
     let approving = choice == "approve";
     let lower = excerpt.to_lowercase();
@@ -1331,37 +1659,56 @@ async fn answer_prompt(
         println!(
             "\n{}",
             render::bold(if commit_request {
-                "O agente quer criar um commit."
+                tr(
+                    "O agente quer criar um commit.",
+                    "The agent wants to create a commit.",
+                )
             } else {
-                "Parece destrutivo."
+                tr("Parece destrutivo.", "Looks destructive.")
             })
         );
         if confirm_text.is_none() {
             if !std::io::stdin().is_terminal() {
                 return Err(if commit_request {
-                    "Pedido de commit: passe --texto commitar."
+                    tr(
+                        "Pedido de commit: passe --texto commitar.",
+                        "Commit request: pass --text commit.",
+                    )
                 } else {
-                    "Pedido destrutivo: rode num terminal ou passe --texto aprovar."
+                    tr(
+                        "Pedido destrutivo: rode num terminal ou passe --texto aprovar.",
+                        "Destructive request: run it in a terminal or pass --text approve.",
+                    )
                 }
                 .to_string());
             }
             confirm_text = Some(ask_line(if commit_request {
-                "Digite \"commitar\" para continuar: "
+                tr(
+                    "Digite \"commitar\" para continuar: ",
+                    "Type \"commit\" to continue: ",
+                )
             } else {
-                "Digite \"aprovar\" para continuar: "
+                tr(
+                    "Digite \"aprovar\" para continuar: ",
+                    "Type \"approve\" to continue: ",
+                )
             })?);
         }
     } else if approving && !skip_question {
         if !std::io::stdin().is_terminal() {
-            return Err(
-                "Sem terminal para perguntar; passe --sim se você já leu o pedido.".to_string(),
-            );
+            return Err(tr(
+                "Sem terminal para perguntar; passe --sim se você já leu o pedido.",
+                "No terminal to ask in; pass --yes if you already read the request.",
+            )
+            .to_string());
         }
         if !matches!(
-            ask_line("Aprovar? [s/N] ")?.to_lowercase().as_str(),
-            "s" | "sim" | "y"
+            ask_line(tr("Aprovar? [s/N] ", "Approve? [y/N] "))?
+                .to_lowercase()
+                .as_str(),
+            "s" | "sim" | "y" | "yes"
         ) {
-            println!("Nada foi enviado.");
+            println!("{}", trf!("Nada foi enviado.", "Nothing was sent."));
             return Ok(());
         }
     }
@@ -1379,11 +1726,14 @@ async fn answer_prompt(
     println!(
         "{}",
         if !approving {
-            "Negado."
+            tr("Negado.", "Denied.")
         } else if allow_session {
-            "Commits autorizados nesta sessão."
+            tr(
+                "Commits autorizados nesta sessão.",
+                "Commits allowed in this session.",
+            )
         } else {
-            "Aprovado."
+            tr("Aprovado.", "Approved.")
         }
     );
     Ok(())
@@ -1397,7 +1747,7 @@ async fn run(command: Command) -> Result<(), String> {
             if path.exists() {
                 std::fs::remove_file(&path).map_err(|error| error.to_string())?;
             }
-            println!("Login apagado.");
+            println!("{}", trf!("Login apagado.", "Login deleted."));
             Ok(())
         }
         Command::Ping => {
@@ -1405,11 +1755,9 @@ async fn run(command: Command) -> Result<(), String> {
             let started = std::time::Instant::now();
             api.get("/health").await?;
             api.get("/v1/state").await?;
-            println!(
-                "ok · {} · {} ms",
-                api.settings.url,
-                started.elapsed().as_millis()
-            );
+            let elapsed = started.elapsed();
+            sync_language(&api).await;
+            println!("ok · {} · {} ms", api.settings.url, elapsed.as_millis());
             Ok(())
         }
         Command::Ask {
@@ -1428,17 +1776,24 @@ async fn run(command: Command) -> Result<(), String> {
                 .await
                 .map(|_| ())
         }
-        Command::Chat { mode } => chat(&api()?, &mode).await,
+        Command::Chat { mode } => {
+            let api = api()?;
+            sync_language(&api).await;
+            chat(&api, &mode).await
+        }
         Command::Status => {
-            let report = api()?.get("/v1/system/sitrep").await?;
+            let api = api()?;
+            sync_language(&api).await;
+            let report = api.get("/v1/system/sitrep").await?;
             if let Some(spoken) = report.get("spoken").and_then(Value::as_str) {
                 println!("{spoken}");
             }
             let count = |key: &str| report.get(key).and_then(Value::as_u64).unwrap_or(0);
             println!(
                 "{}",
-                render::dim(&format!(
+                render::dim(&trf!(
                     "{} tarefas abertas · {} lembretes · {} aguardando GO",
+                    "{} open tasks · {} reminders · {} waiting for GO",
                     count("openTasksCount"),
                     count("remindersCount"),
                     count("pendingConfirmationsCount")
@@ -1472,7 +1827,7 @@ async fn run(command: Command) -> Result<(), String> {
             let description = result
                 .pointer("/confirmation/description")
                 .and_then(Value::as_str)
-                .unwrap_or("ação confirmada");
+                .unwrap_or(tr("ação confirmada", "action confirmed"));
             println!("GO: {description}");
             Ok(())
         }
@@ -1481,12 +1836,15 @@ async fn run(command: Command) -> Result<(), String> {
             let id = resolve_prefix(&pending_ids(&api).await?, &id)?;
             api.post(&format!("/v1/confirmations/{id}/reject"), json!({}))
                 .await?;
-            println!("NO-GO registrado.");
+            println!("{}", trf!("NO-GO registrado.", "NO-GO recorded."));
             Ok(())
         }
         Command::Protocolo { id: None } => {
             let listing = api()?.get("/v1/protocols").await?;
-            for (title, key) in [("Padrão", "builtin"), ("Seus", "custom")] {
+            for (title, key) in [
+                (tr("Padrão", "Built-in"), "builtin"),
+                (tr("Seus", "Yours"), "custom"),
+            ] {
                 println!("{}", render::bold(title));
                 for item in listing
                     .get(key)
@@ -1546,7 +1904,7 @@ async fn run(command: Command) -> Result<(), String> {
         }
         Command::Handoff { id, agente } => {
             if agente == "agy" {
-                eprintln!("AVISO: Antigravity inicia com --dangerously-skip-permissions; comandos destrutivos podem executar sem confirmação.");
+                eprintln!("{}", trf!("AVISO: Antigravity inicia com --dangerously-skip-permissions; comandos destrutivos podem executar sem confirmação.", "WARNING: Antigravity starts with --dangerously-skip-permissions; destructive commands may run without confirmation."));
             }
             let result = api()?
                 .post_long(
@@ -1556,13 +1914,17 @@ async fn run(command: Command) -> Result<(), String> {
                 .await?;
             let run = result.get("run").cloned().unwrap_or(Value::Null);
             println!(
-                "Continuação iniciada com {} · sessão {} · terminal {}",
-                run.get("agent").and_then(Value::as_str).unwrap_or(&agente),
-                run.get("id").and_then(Value::as_str).unwrap_or("?"),
-                result
-                    .get("terminalId")
-                    .and_then(Value::as_str)
-                    .unwrap_or("?")
+                "{}",
+                trf!(
+                    "Continuação iniciada com {} · sessão {} · terminal {}",
+                    "Continuation started with {} · session {} · terminal {}",
+                    run.get("agent").and_then(Value::as_str).unwrap_or(&agente),
+                    run.get("id").and_then(Value::as_str).unwrap_or("?"),
+                    result
+                        .get("terminalId")
+                        .and_then(Value::as_str)
+                        .unwrap_or("?")
+                )
             );
             for warning in result
                 .get("warnings")
@@ -1571,7 +1933,10 @@ async fn run(command: Command) -> Result<(), String> {
                 .flatten()
                 .filter_map(Value::as_str)
             {
-                eprintln!("{}", render::dim(&format!("aviso: {warning}")));
+                eprintln!(
+                    "{}",
+                    render::dim(&trf!("aviso: {warning}", "warning: {warning}"))
+                );
             }
             Ok(())
         }
@@ -1588,10 +1953,14 @@ async fn run(command: Command) -> Result<(), String> {
             verificar,
         } => {
             if link && no_link {
-                return Err("Use --ligar-deps ou --sem-ligar-deps, não ambos.".to_string());
+                return Err(tr(
+                    "Use --ligar-deps ou --sem-ligar-deps, não ambos.",
+                    "Use --link-deps or --no-link-deps, not both.",
+                )
+                .to_string());
             }
             if auto && agente == "agy" {
-                eprintln!("AVISO: Antigravity inicia com --dangerously-skip-permissions; comandos destrutivos podem executar sem confirmação. Revise o diff e os commits antes de aceitar.");
+                eprintln!("{}", trf!("AVISO: Antigravity inicia com --dangerously-skip-permissions; comandos destrutivos podem executar sem confirmação. Revise o diff e os commits antes de aceitar.", "WARNING: Antigravity starts with --dangerously-skip-permissions; destructive commands may run without confirmation. Review the diff and the commits before accepting."));
             }
             let mut body = json!({
                 "project": if projeto.eq_ignore_ascii_case("scratchpad") { "" } else { &projeto },
@@ -1613,15 +1982,19 @@ async fn run(command: Command) -> Result<(), String> {
             let started = api()?.post("/v1/agent-runs", body).await?;
             let text = |key: &str| started.get(key).and_then(Value::as_str).unwrap_or("?");
             println!(
-                "{} iniciado em {} · sessão {}{}",
-                text("agent"),
-                text("project"),
-                text("runId"),
-                started
-                    .get("worktreePath")
-                    .and_then(Value::as_str)
-                    .map(|path| format!(" · worktree {path}"))
-                    .unwrap_or_default()
+                "{}",
+                trf!(
+                    "{} iniciado em {} · sessão {}{}",
+                    "{} started in {} · session {}{}",
+                    text("agent"),
+                    text("project"),
+                    text("runId"),
+                    started
+                        .get("worktreePath")
+                        .and_then(Value::as_str)
+                        .map(|path| format!(" · worktree {path}"))
+                        .unwrap_or_default()
+                )
             );
             for warning in started
                 .get("warnings")
@@ -1630,11 +2003,17 @@ async fn run(command: Command) -> Result<(), String> {
                 .flatten()
                 .filter_map(Value::as_str)
             {
-                eprintln!("{}", render::dim(&format!("aviso: {warning}")));
+                eprintln!(
+                    "{}",
+                    render::dim(&trf!("aviso: {warning}", "warning: {warning}"))
+                );
             }
             println!(
                 "{}",
-                render::dim("Acompanhe com `lumard agentes` e `lumard attach`.")
+                render::dim(tr(
+                    "Acompanhe com `lumard agentes` e `lumard attach`.",
+                    "Follow along with `lumard agents` and `lumard attach`."
+                ))
             );
             Ok(())
         }
@@ -1654,7 +2033,7 @@ async fn run(command: Command) -> Result<(), String> {
                 .filter(|task| task.get("status").and_then(Value::as_str) == Some("open"))
                 .collect();
             if open.is_empty() {
-                println!("Nenhuma tarefa aberta.");
+                println!("{}", trf!("Nenhuma tarefa aberta.", "No open tasks."));
             }
             for task in open {
                 let title = task.get("title").and_then(Value::as_str).unwrap_or("?");
@@ -1668,8 +2047,12 @@ async fn run(command: Command) -> Result<(), String> {
                 .post("/v1/tasks", json!({ "title": title.join(" ") }))
                 .await?;
             println!(
-                "Tarefa criada: {}",
-                created.get("title").and_then(Value::as_str).unwrap_or("?")
+                "{}",
+                trf!(
+                    "Tarefa criada: {}",
+                    "Task created: {}",
+                    created.get("title").and_then(Value::as_str).unwrap_or("?")
+                )
             );
             Ok(())
         }
@@ -1678,13 +2061,17 @@ async fn run(command: Command) -> Result<(), String> {
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    match config::load_from(&config::config_path()).language {
+        Some(language) => lumard_language::set_code(&language),
+        None => lumard_language::set_from_system(),
+    }
     let command = Cli::parse().command.unwrap_or_else(|| Command::Chat {
         mode: "auto".to_string(),
     });
     match run(command).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("erro: {error}");
+            eprintln!("{}", trf!("erro: {error}", "error: {error}"));
             ExitCode::FAILURE
         }
     }

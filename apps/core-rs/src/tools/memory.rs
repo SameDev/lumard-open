@@ -8,6 +8,7 @@ pub use self::proposal::{prepare_proposal, ProposalContext};
 
 use self::guards::{clip, redact_memory_text};
 use self::proposal::{find_duplicate, load_memory, text_field, validated_proposal};
+use lumard_language::{tr, trf};
 
 use std::sync::{Arc, Mutex};
 
@@ -73,7 +74,10 @@ fn refusal(code: &'static str, message: impl Into<String>) -> Refusal {
 }
 
 fn unavailable_refusal() -> Refusal {
-    refusal("DATABASE_UNAVAILABLE", "Banco de dados indisponível.")
+    refusal(
+        "DATABASE_UNAVAILABLE",
+        tr("Banco de dados indisponível.", "Database unavailable."),
+    )
 }
 /// Saves (or corrects) a memory Lumard proposed. Only reachable through the
 /// confirmation engine: `risk` is `write` and the agent loop vets every
@@ -92,7 +96,7 @@ impl LumardTool for MemorySaveTool {
         SAVE_TOOL
     }
     fn description(&self) -> &'static str {
-        "Propõe guardar (ou corrigir, com replacesId) uma memória duradoura sobre o usuário: preferência estável, decisão de projeto, contexto de pessoa/projeto ou pendência real. evidence é um trecho literal de uma mensagem dele nesta conversa; basis explicit só se ele disse isso, senão inferred. Só grava após confirmação do usuário."
+        tr("Propõe guardar (ou corrigir, com replacesId) uma memória duradoura sobre o usuário: preferência estável, decisão de projeto, contexto de pessoa/projeto ou pendência real. evidence é um trecho literal de uma mensagem dele nesta conversa; basis explicit só se ele disse isso, senão inferred. Só grava após confirmação do usuário.", "Proposes saving (or correcting, with replacesId) a lasting memory about the user: stable preference, project decision, context about a person/project or a real to-do. evidence is a literal excerpt of a message of theirs in this conversation; basis explicit only if they said that, otherwise inferred. Only saved after the user's confirmation.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -147,8 +151,12 @@ impl LumardTool for MemorySaveTool {
             Ok(Some(existing)) => {
                 return ToolOutcome::err(
                     "MEMORY_DUPLICATE",
-                    format!("Já existe a memória «{}».", existing.title),
-                    "Memória já existente",
+                    trf!(
+                        "Já existe a memória «{}».",
+                        "The memory «{}» already exists.",
+                        existing.title
+                    ),
+                    tr("Memória já existente", "Memory already exists"),
                 )
             }
             Ok(None) => {}
@@ -165,11 +173,14 @@ impl LumardTool for MemorySaveTool {
                     Ok(0) => {
                         return ToolOutcome::err(
                             "MEMORY_NOT_FOUND",
-                            "A memória a corrigir não existe mais.",
-                            "Memória não encontrada",
+                            tr(
+                                "A memória a corrigir não existe mais.",
+                                "The memory to correct no longer exists.",
+                            ),
+                            tr("Memória não encontrada", "Memory not found"),
                         )
                     }
-                    Ok(_) => (id.clone(), "corrigida"),
+                    Ok(_) => (id.clone(), tr("corrigida", "corrected")),
                     Err(_) => return unavailable_refusal().into_outcome(),
                 }
             }
@@ -184,13 +195,13 @@ impl LumardTool for MemorySaveTool {
                 {
                     return unavailable_refusal().into_outcome();
                 }
-                (id, "salva")
+                (id, tr("salva", "saved"))
             }
         };
         match load_memory(&conn, &id) {
             Ok(Some(memory)) => ToolOutcome::ok(
                 json!({ "memory": memory }),
-                format!("Memória {verb}: {}", memory.title),
+                trf!("Memória {verb}: {}", "Memory {verb}: {}", memory.title),
             ),
             _ => unavailable_refusal().into_outcome(),
         }
@@ -203,7 +214,7 @@ impl LumardTool for MemoryForgetTool {
         FORGET_TOOL
     }
     fn description(&self) -> &'static str {
-        "Propõe apagar uma memória carregada (pelo id) quando o usuário pede para esquecê-la; evidence é o trecho literal do pedido dele. Só apaga após confirmação."
+        tr("Propõe apagar uma memória carregada (pelo id) quando o usuário pede para esquecê-la; evidence é o trecho literal do pedido dele. Só apaga após confirmação.", "Proposes deleting a loaded memory (by id) when the user asks to forget it; evidence is the literal excerpt of their request. Only deleted after confirmation.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -238,14 +249,17 @@ impl LumardTool for MemoryForgetTool {
             Ok(None) => {
                 return ToolOutcome::err(
                     "MEMORY_NOT_FOUND",
-                    "A memória não existe mais.",
-                    "Memória não encontrada",
+                    tr("A memória não existe mais.", "The memory no longer exists."),
+                    tr("Memória não encontrada", "Memory not found"),
                 )
             }
             Err(refusal) => return refusal.into_outcome(),
         };
         match conn.execute("DELETE FROM memories WHERE id = ?1", params![id]) {
-            Ok(_) => ToolOutcome::ok(json!({ "id": id }), format!("Memória apagada: {title}")),
+            Ok(_) => ToolOutcome::ok(
+                json!({ "id": id }),
+                trf!("Memória apagada: {title}", "Memory deleted: {title}"),
+            ),
             Err(_) => unavailable_refusal().into_outcome(),
         }
     }

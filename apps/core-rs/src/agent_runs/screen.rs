@@ -111,7 +111,7 @@ pub fn blocks_auto_approval(text: &str) -> bool {
             .any(|marker| lower.contains(marker))
 }
 
-const NEXT_STEP_MARKERS: [&str; 8] = [
+const NEXT_STEP_MARKERS: [&str; 12] = [
     "próximos passos",
     "proximos passos",
     "next steps",
@@ -120,6 +120,10 @@ const NEXT_STEP_MARKERS: [&str; 8] = [
     "se voce autorizar",
     "quer que eu",
     "posso fazer isso",
+    "want me to",
+    "would you like me to",
+    "should i proceed",
+    "with your approval",
 ];
 
 const NEXT_STEP_SCAN_LINES: usize = 25;

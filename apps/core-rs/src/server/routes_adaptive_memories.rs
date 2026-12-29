@@ -1,6 +1,7 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
+use lumard_language::tr;
 use serde_json::{json, Value};
 
 use crate::adaptive_memory;
@@ -37,7 +38,10 @@ pub async fn dismiss_adaptive_memory(
     } else {
         Err(ApiError::not_found(
             "ADAPTIVE_MEMORY_NOT_FOUND",
-            "Memória adaptativa não encontrada.",
+            tr(
+                "Memória adaptativa não encontrada.",
+                "Adaptive memory not found.",
+            ),
         ))
     }
 }

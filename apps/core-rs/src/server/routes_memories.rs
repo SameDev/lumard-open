@@ -1,5 +1,6 @@
 use axum::extract::{Path, State};
 use axum::Json;
+use lumard_language::{tr, trf};
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -92,19 +93,24 @@ pub async fn create_memory(
     Json(input): Json<CreateMemoryInput>,
 ) -> Result<(axum::http::StatusCode, Json<Memory>), ApiError> {
     if !VALID_CATEGORIES.contains(&input.category.as_str()) {
-        return Err(ApiError::invalid_request("category inválida"));
+        return Err(ApiError::invalid_request(tr(
+            "category inválida",
+            "invalid category",
+        )));
     }
     let title = input.title.trim().to_string();
     if title.is_empty() || title.chars().count() > 120 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "title deve ter entre 1 e 120 caracteres",
-        ));
+            "title must have between 1 and 120 characters",
+        )));
     }
     let content = input.content.trim().to_string();
     if content.is_empty() || content.chars().count() > 10_000 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "content deve ter entre 1 e 10000 caracteres",
-        ));
+            "content must have between 1 and 10000 characters",
+        )));
     }
 
     let conn = state.db.lock().expect("db mutex poisoned");
@@ -117,7 +123,13 @@ pub async fn create_memory(
             )
             .optional()?
             .ok_or_else(|| {
-                ApiError::not_found("SESSION_NOT_FOUND", "Sessão de origem não encontrada.")
+                ApiError::not_found(
+                    "SESSION_NOT_FOUND",
+                    tr(
+                        "Sessão de origem não encontrada.",
+                        "Source session not found.",
+                    ),
+                )
             })?,
         ),
         None => None,
@@ -149,7 +161,7 @@ pub async fn create_memory(
         LumardEvent::new(
             "system.notification",
             None,
-            json!({ "message": format!("Memória salva: {}", memory.title) }),
+            json!({ "message": trf!("Memória salva: {}", "Memory saved: {}", memory.title) }),
         ),
     );
     Ok((axum::http::StatusCode::CREATED, Json(memory)))
@@ -172,25 +184,33 @@ pub async fn update_memory(
     Json(input): Json<UpdateMemoryInput>,
 ) -> Result<Json<Memory>, ApiError> {
     if input.category.is_none() && input.title.is_none() && input.content.is_none() {
-        return Err(ApiError::invalid_request("nenhum campo para atualizar"));
+        return Err(ApiError::invalid_request(tr(
+            "nenhum campo para atualizar",
+            "no field to update",
+        )));
     }
     if let Some(ref category) = input.category {
         if !VALID_CATEGORIES.contains(&category.as_str()) {
-            return Err(ApiError::invalid_request("category inválida"));
+            return Err(ApiError::invalid_request(tr(
+                "category inválida",
+                "invalid category",
+            )));
         }
     }
     if let Some(ref title) = input.title {
         if title.trim().is_empty() || title.trim().chars().count() > 120 {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "title deve ter entre 1 e 120 caracteres",
-            ));
+                "title must have between 1 and 120 characters",
+            )));
         }
     }
     if let Some(ref content) = input.content {
         if content.trim().is_empty() || content.trim().chars().count() > 10_000 {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "content deve ter entre 1 e 10000 caracteres",
-            ));
+                "content must have between 1 and 10000 characters",
+            )));
         }
     }
 
@@ -202,7 +222,12 @@ pub async fn update_memory(
             Memory::from_row,
         )
         .optional()?
-        .ok_or_else(|| ApiError::not_found("MEMORY_NOT_FOUND", "Memória não encontrada."))?;
+        .ok_or_else(|| {
+            ApiError::not_found(
+                "MEMORY_NOT_FOUND",
+                tr("Memória não encontrada.", "Memory not found."),
+            )
+        })?;
     // The user rewriting the text himself is the strongest correction there
     // is: from then on it's his own words, not Lumard's reading of a quote.
     if input.title.is_some() || input.content.is_some() {
@@ -240,7 +265,7 @@ pub async fn update_memory(
         LumardEvent::new(
             "system.notification",
             None,
-            json!({ "message": format!("Memória atualizada: {}", memory.title) }),
+            json!({ "message": trf!("Memória atualizada: {}", "Memory updated: {}", memory.title) }),
         ),
     );
     Ok(Json(memory))
@@ -258,8 +283,12 @@ pub async fn delete_memory(
             |row| row.get(0),
         )
         .optional()?;
-    let title =
-        title.ok_or_else(|| ApiError::not_found("MEMORY_NOT_FOUND", "Memória não encontrada."))?;
+    let title = title.ok_or_else(|| {
+        ApiError::not_found(
+            "MEMORY_NOT_FOUND",
+            tr("Memória não encontrada.", "Memory not found."),
+        )
+    })?;
     conn.execute("DELETE FROM memories WHERE id = ?1", params![id])?;
     drop(conn);
 
@@ -268,7 +297,7 @@ pub async fn delete_memory(
         LumardEvent::new(
             "system.notification",
             None,
-            json!({ "message": format!("Memória removida: {}", title) }),
+            json!({ "message": trf!("Memória removida: {}", "Memory removed: {}", title) }),
         ),
     );
     Ok(axum::http::StatusCode::NO_CONTENT)

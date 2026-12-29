@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { agentHistoryDaySchema, type AgentHistoryTurn } from "@lumard/contracts";
 import { useMission } from "../../composables/useMission.js";
@@ -23,7 +24,7 @@ const waiting = computed(() => timeline.value.rows.filter((row) => row.group ===
 const rows = computed(() => (expanded.value ? timeline.value.rows : timeline.value.rows.slice(0, Math.max(shortList, waiting.value))));
 const collapsible = computed(() => timeline.value.rows.length > Math.max(shortList, waiting.value));
 const reservedRows = Math.min(shortList, Number(window.localStorage.getItem(rowsStorageKey)) || 0);
-const legend = [["done", "Pedido concluído"], ["running", "Executando"], ["waiting", "Espera você"], ["failed", "Teste falhou"]] as const;
+const legend = [["done", "timeline.requestDone"], ["running", "timeline.running"], ["waiting", "timeline.waiting"], ["failed", "timeline.testFailed"]] as const;
 
 async function loadHistory() {
   if (!token.value) return;
@@ -42,11 +43,11 @@ onUnmounted(() => window.clearInterval(timer));
 </script>
 
 <template>
-  <section class="band timeline" aria-label="Agentes hoje">
+  <section class="band timeline" :aria-label="t('timeline.label')">
     <header>
-      <h2>Agentes</h2>
-      <ul v-if="ready && rows.length" class="legend" aria-label="Legenda"><li v-for="[state, label] in legend" :key="state"><i :class="state" />{{ label }}</li></ul>
-      <p v-else>{{ error ? "Sem leitura da máquina." : ready ? "Nenhum agente aberto. Abra o Claude Code, Codex, OpenCode ou Antigravity em qualquer terminal e ele aparece aqui." : "Lendo a máquina…" }}</p>
+      <h2>{{ t("nav.agents") }}</h2>
+      <ul v-if="ready && rows.length" class="legend" :aria-label="t('timeline.legend')"><li v-for="[state, label] in legend" :key="state"><i :class="state" />{{ t(label) }}</li></ul>
+      <p v-else>{{ error ? t("timeline.unread") : ready ? t("timeline.none") : t("agents.readingMachineEllipsis") }}</p>
     </header>
     <div v-if="!ready && reservedRows" class="reserved" :style="{ '--rows': reservedRows }" aria-hidden="true" />
     <template v-else-if="ready && rows.length">
@@ -61,7 +62,7 @@ onUnmounted(() => window.clearInterval(timer));
         </span>
         <em :class="row.group">{{ row.label }}</em>
       </button>
-      <button v-if="collapsible" type="button" class="action-link more" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? "Mostrar menos" : `Ver os ${timeline.rows.length} agentes` }}</button>
+      <button v-if="collapsible" type="button" class="action-link more" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? t("common.showLess") : t("timeline.seeAll", { count: timeline.rows.length }) }}</button>
     </template>
   </section>
 </template>

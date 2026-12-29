@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::tr;
 
 use super::{ContainerAction, InfraContainer, InfraHost, InfraProvider, InfraSource};
 
@@ -11,7 +12,7 @@ impl InfraProvider for MockProvider {
     }
 
     fn label(&self) -> &'static str {
-        "Docker local (simulado)"
+        tr("Docker local (simulado)", "Local Docker (simulated)")
     }
 
     async fn snapshot(&self) -> Result<InfraSource, String> {

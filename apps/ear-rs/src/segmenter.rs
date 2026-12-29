@@ -128,7 +128,7 @@ impl Segmenter {
     }
 }
 
-const HALLUCINATIONS: [&str; 8] = [
+const HALLUCINATIONS: [&str; 14] = [
     "obrigado",
     "obrigada",
     "obrigado por assistir",
@@ -137,6 +137,12 @@ const HALLUCINATIONS: [&str; 8] = [
     "tchau",
     "e aí",
     "inscreva-se no canal",
+    "thank you",
+    "thanks for watching",
+    "thank you for watching",
+    "bye",
+    "you",
+    "please subscribe",
 ];
 
 fn edit_distance(left: &str, right: &str) -> usize {
