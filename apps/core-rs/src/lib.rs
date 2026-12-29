@@ -2,6 +2,7 @@ pub mod adaptive_memory;
 pub mod agent;
 pub mod agent_checks;
 pub mod agent_conflicts;
+pub mod agent_history;
 pub mod agent_hooks;
 pub mod agent_permissions;
 pub mod agent_review;

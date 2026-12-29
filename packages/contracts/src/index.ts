@@ -682,6 +682,22 @@ export const agentTurnReportSchema = z.object({
   checks: z.array(z.object({ command: z.string(), passed: z.boolean().nullable(), outdated: z.boolean() }))
 });
 export type AgentTurnReport = z.infer<typeof agentTurnReportSchema>;
+export const agentHistoryTurnSchema = z.object({
+  agent: z.string(),
+  project: z.string(),
+  branch: z.string(),
+  task: z.string().nullable(),
+  startedAt: z.string(),
+  endedAt: z.string(),
+  compared: z.boolean(),
+  commits: z.array(z.string()),
+  commitCount: z.number().int().nonnegative(),
+  files: z.number().int().nonnegative(),
+  checks: z.array(z.object({ command: z.string(), passed: z.boolean().nullable() }))
+});
+export type AgentHistoryTurn = z.infer<typeof agentHistoryTurnSchema>;
+export const agentHistoryDaySchema = z.object({ enabled: z.boolean(), date: z.string(), today: z.string(), turns: z.array(agentHistoryTurnSchema) });
+export type AgentHistoryDay = z.infer<typeof agentHistoryDaySchema>;
 export const agentUsageSchema = z.object({
   agent: z.string(),
   windows: z.array(z.object({ label: z.enum(["5h", "7d"]), usedPercent: z.number(), resetsAt: z.string() })),

@@ -1,6 +1,7 @@
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
+use chrono::NaiveDate;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -9,6 +10,7 @@ use super::routes_agent_runs::DiffQuery;
 use super::routes_terminals::enabled;
 use super::routes_tools::execute_audited_tool;
 use super::{publish_event, SharedState};
+use crate::agent_history::{self, HistoryDay};
 use crate::agent_hooks::{HookError, HookedAgent};
 use crate::agent_permissions;
 use crate::agent_sessions;
@@ -66,6 +68,31 @@ pub async fn set_pulls(
 ) -> Result<Json<PullStatus>, ApiError> {
     pull_watch::set_enabled(&state.db, input.enabled)?;
     Ok(Json(pull_watch::status(&state.db)))
+}
+
+#[derive(Deserialize)]
+pub struct HistoryQuery {
+    date: Option<NaiveDate>,
+}
+
+pub async fn history(
+    State(state): State<SharedState>,
+    Query(query): Query<HistoryQuery>,
+) -> Result<Json<HistoryDay>, ApiError> {
+    Ok(Json(agent_history::day(&state.db, query.date)?))
+}
+
+pub async fn set_history(
+    State(state): State<SharedState>,
+    Json(input): Json<AnswersInput>,
+) -> Result<Json<HistoryDay>, ApiError> {
+    agent_history::set_enabled(&state.db, input.enabled)?;
+    Ok(Json(agent_history::day(&state.db, None)?))
+}
+
+pub async fn clear_history(State(state): State<SharedState>) -> Result<StatusCode, ApiError> {
+    agent_history::clear(&state.db)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]

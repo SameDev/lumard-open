@@ -396,6 +396,12 @@ fn authenticated_routes() -> Router<SharedState> {
             "/v1/pull-requests/open",
             post(routes_agent_sessions::open_pull),
         )
+        .route(
+            "/v1/agent-history",
+            get(routes_agent_sessions::history)
+                .put(routes_agent_sessions::set_history)
+                .delete(routes_agent_sessions::clear_history),
+        )
         .route("/v1/agent-usage", get(routes_agent_sessions::usage))
         .route("/v1/agent-hooks", get(routes_agent_sessions::hooks_status))
         .route(
