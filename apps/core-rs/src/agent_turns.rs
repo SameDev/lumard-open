@@ -370,6 +370,12 @@ async fn begin(prompt: Prompt) {
     });
 }
 
+/// When the user's last request began. Unlike the `prompt` signal, it does not
+/// move when the agent wakes itself up.
+pub(crate) fn prompted_at(pid: u32) -> Option<SystemTime> {
+    with_turns(|turns| turns.get(&pid).map(|turn| turn.prompted_at))
+}
+
 /// Keeps, for each open session, what its repository looked like at the user's
 /// last request. Only in memory: a restart forgets the turns under way.
 pub fn start() {

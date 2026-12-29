@@ -32,6 +32,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "i=$(cat); d=\"$XDG_RUNTIME_DIR/lumard-agents\"; [ -d \"$d\" ] || exit 0; umask 077; printf '%s' \"${i#*'\"tool_input\":'}\" | grep -oE '\\*\\*\\* ((Add|Update|Delete) File|Move to): ([^\"\\\\]|\\\\[^nr])+' | sed \"s/^[^:]*: /$(date +%s) /\" >> \"$d/$PPID.edited\"; exit 0",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PermissionRequest": [

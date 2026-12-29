@@ -524,6 +524,7 @@ async fn main() {
     lumard_core::agent_sessions::prepare(&state.db);
     lumard_core::proactive::start(state.clone());
     lumard_core::agent_turns::start();
+    lumard_core::agent_conflicts::start(state.clone());
     lumard_core::agent_wait_watch::start(state.clone());
     lumard_core::digest::start(state.clone());
     lumard_core::reminders::start(state.clone());

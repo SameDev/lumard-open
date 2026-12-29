@@ -16,6 +16,8 @@ export interface MissionItem {
   text: string;
   detail: string;
   since: string | null;
+  /** Another agent edited the same file in this turn. */
+  clash: string;
   source: MissionSource;
 }
 
@@ -66,21 +68,37 @@ function sessionText(session: AgentSession): string {
   return "trabalhando";
 }
 
+const listNames = new Intl.ListFormat("pt-BR", { type: "conjunction" });
+const conflictNames = (agents: string[]) => listNames.format([...new Set(agents)].map((agent) => agentNames[agent] ?? agent));
+
+function sharedFolderText({ conflict }: AgentSession): string {
+  return conflict && !conflict.files.length ? `mesma pasta que ${conflictNames(conflict.agents)}` : "";
+}
+
+function clashText({ agent, conflict }: AgentSession): string {
+  if (!conflict?.files.length) return "";
+  const same = conflict.agents.every((other) => other === agent);
+  const who = same ? `outra sessão do ${conflictNames(conflict.agents)}` : conflictNames(conflict.agents);
+  return `${who} também mudou ${listNames.format(conflict.files)}`;
+}
+
+export const clashing = (mission: Record<MissionGroup, MissionItem[]>) => Object.values(mission).flat().filter((item) => item.clash);
+
 /** Every agent on the machine, once each, oldest first inside its group. */
 export function buildMission(runs: AgentRun[], sessions: AgentSession[], terminals: TerminalDescriptor[], now: number): Record<MissionGroup, MissionItem[]> {
   const items: MissionItem[] = [];
   for (const run of runs) {
     const group = runGroup(run, now);
-    if (group) items.push({ key: `run-${run.fullId}`, group, agent: run.agent, project: run.project, text: run.task, detail: runDetail(run), since: run.startedAt, source: { kind: "run", run } });
+    if (group) items.push({ key: `run-${run.fullId}`, group, agent: run.agent, project: run.project, text: run.task, detail: runDetail(run), since: run.startedAt, clash: "", source: { kind: "run", run } });
   }
   const runTerminals = new Set(runs.map((run) => run.terminalId));
   for (const terminal of terminals) {
     if (terminal.kind === "shell" || !terminal.running || runTerminals.has(terminal.id)) continue;
-    items.push({ key: `terminal-${terminal.id}`, group: "open", agent: terminal.kind, project: terminal.cwd.split("/").filter(Boolean).at(-1) ?? terminal.title, text: "aberto no terminal do Lumard", detail: "", since: null, source: { kind: "terminal", terminal } });
+    items.push({ key: `terminal-${terminal.id}`, group: "open", agent: terminal.kind, project: terminal.cwd.split("/").filter(Boolean).at(-1) ?? terminal.title, text: "aberto no terminal do Lumard", detail: "", since: null, clash: "", source: { kind: "terminal", terminal } });
   }
   for (const session of sessions) {
-    const detail = [session.branch, changedFilesText(session.changedFiles)].filter(Boolean).join(" · ");
-    items.push({ key: `session-${session.pid}`, group: sessionGroup[session.state], agent: session.agent, project: session.project, text: sessionText(session), detail, since: session.since ?? session.startedAt, source: { kind: "session", session } });
+    const detail = [session.branch, changedFilesText(session.changedFiles), sharedFolderText(session)].filter(Boolean).join(" · ");
+    items.push({ key: `session-${session.pid}`, group: sessionGroup[session.state], agent: session.agent, project: session.project, text: sessionText(session), detail, since: session.since ?? session.startedAt, clash: clashText(session), source: { kind: "session", session } });
   }
   items.sort((a, b) => (a.since ?? "").localeCompare(b.since ?? ""));
   const pick = (group: MissionGroup) => items.filter((item) => item.group === group);
@@ -102,6 +120,8 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 export function pillHeadline(mission: Record<MissionGroup, MissionItem[]>): string {
   const { needsYou, working, done, open } = mission;
   if (needsYou.length) return needsYou.length === 1 ? `${needsYou[0]?.project} precisa de você` : `${needsYou.length} precisam de você`;
+  const clash = clashing(mission)[0];
+  if (clash) return `conflito em ${clash.project}`;
   const parts = [working.length ? `${working.length} rodando` : "", done.length ? plural(done.length, "pronto", "prontos") : ""].filter(Boolean);
   if (parts.length) return parts.join(" · ");
   return open.length ? plural(open.length, "agente aberto", "agentes abertos") : "nenhum agente";

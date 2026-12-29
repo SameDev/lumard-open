@@ -5,7 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useMission } from "../../composables/useMission.js";
 import { formatElapsed } from "../../lib/agentReview.js";
 import { request, token } from "../../lib/api.js";
-import { pillHeadline, permissionHeight, pillMarks, pillSize, tightestUsage, usageWarning, type MissionItem } from "../../lib/mission.js";
+import { clashing, pillHeadline, permissionHeight, pillMarks, pillSize, tightestUsage, usageWarning, type MissionItem } from "../../lib/mission.js";
 import AgentMark from "./AgentMark.vue";
 import PermissionAnswer from "./PermissionAnswer.vue";
 import UsageMeter from "./UsageMeter.vue";
@@ -15,7 +15,7 @@ const { mission, usage, now, loaded, error, refresh } = useMission(() => localCo
 
 const items = computed(() => [...mission.value.needsYou, ...mission.value.working, ...mission.value.done, ...mission.value.open]);
 const headline = computed(() => (error.value ? "Lumard sem resposta" : loaded.value ? pillHeadline(mission.value) : "lendo a máquina…"));
-const urgent = computed(() => mission.value.needsYou.length > 0);
+const urgent = computed(() => mission.value.needsYou.length > 0 || clashing(mission.value).length > 0);
 const expanded = ref(false);
 const note = ref("");
 const questionHeight = computed(() => (asking.value ? permissionHeight(asking.value.permission) : 0));
@@ -117,11 +117,11 @@ onMounted(async () => {
     <template v-if="expanded">
       <ul>
         <li v-for="item in items" :key="item.key">
-          <button type="button" class="row" :class="item.group" @click="choose(item)">
+          <button type="button" class="row" :class="[item.group, { clash: item.clash }]" @click="choose(item)">
             <AgentMark class="row-mark" :agent="item.agent" :group="item.group" />
             <strong>{{ item.project }}</strong>
             <time>{{ elapsed(item) }}</time>
-            <span>{{ item.text }}</span>
+            <span>{{ item.group === "needsYou" ? item.text : item.clash || item.text }}</span>
           </button>
           <PermissionAnswer v-if="asking?.key === item.key" class="question" :style="{ height: `${questionHeight}px` }" :pid="asking.pid" :permission="asking.permission" :disabled="!localControl" @answered="refresh" />
         </li>
@@ -163,7 +163,7 @@ li strong, .row > span:last-child { overflow: hidden; text-overflow: ellipsis; w
 li strong { grid-row: 1; grid-column: 2; align-self: end; font-size: 14px; font-weight: 500; }
 li time { grid-row: 1; grid-column: 3; align-self: end; color: var(--text-faint); font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
 .row > span:last-child { grid-row: 2; grid-column: 2 / -1; align-self: start; margin-top: 2px; color: var(--text-dim); font-size: 12px; }
-li .needsYou > span:last-child { color: var(--accent-soft); }
+li .needsYou > span:last-child, li .clash > span:last-child { color: var(--accent-soft); }
 footer { display: flex; flex: 0 0 38px; align-items: center; justify-content: space-between; padding: 0 16px; border-top: 1px solid var(--hairline); font-size: 12px; }
 footer button { padding: 4px 0; color: var(--text-dim); }
 footer button:hover { color: var(--text); }
