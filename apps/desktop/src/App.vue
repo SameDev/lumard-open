@@ -102,6 +102,7 @@ const quickCaptureKind = ref<QuickCaptureKind>("task");
 const quickCaptureText = ref("");
 const quickCaptureDetails = ref("");
 const sidebarCollapsed = ref(false);
+const decisionsRead = ref(false);
 const historyOpen = ref(false);
 const showActivity = ref(false);
 const { resolvedTheme } = useTheme();
@@ -832,6 +833,7 @@ function interruptVoice() {
 
 
 const ele = useEle();
+const topbarNotice = computed(() => (ele.bubble.value === confirmationReactions.pending(pendingConfirmations.value.length).bubble ? "" : ele.bubble.value));
 /** Short requests read as the title of their turn; long ones stay at reading size. */
 const isHeadline = (message: Message) => message.role === "user" && message.content.length <= 140 && !message.content.includes("\n");
 watch(() => pendingConfirmations.value.length, (count, previous) => {
@@ -889,13 +891,14 @@ async function initializeCore() {
   coreBootstrapRunning = true;
   try {
     await loadLocalAuthToken();
+    await loadConfirmations();
+    decisionsRead.value = true;
     await loadSettings();
     await loadLlmProviders();
     await loadProjects();
     await loadGeneralSessions();
     await loadTasks();
     await loadMemories();
-    await loadConfirmations();
     if (session.value?.id) {
       await loadMessages(session.value.id);
     } else {
@@ -912,6 +915,7 @@ async function initializeCore() {
     if (coreWasUnavailable) activity.value.push("Core reconectado; conversa pronta.");
     coreWasUnavailable = false;
   } catch (error: unknown) {
+    decisionsRead.value = true;
     connected.value = false;
     disconnectEvents();
     if (!coreWasUnavailable) activity.value.push(error instanceof Error ? error.message : "Core indisponível");
@@ -1126,6 +1130,7 @@ onUnmounted(() => {
       <header class="topbar">
         <button v-if="activeNav === 'Conversas'" type="button" class="tool history-toggle" aria-label="Abrir histórico de conversas" :aria-expanded="historyOpen" @click="historyOpen = !historyOpen"><i class="icon-[lucide--panel-left-open]" aria-hidden="true" /></button>
         <h1 :title="pageTitle">{{ pageTitle }}</h1>
+        <p v-if="topbarNotice" class="topbar-notice" :class="{ always: sidebarCollapsed }" :title="topbarNotice" aria-hidden="true">{{ topbarNotice }}</p>
         <button type="button" class="tool" aria-label="Buscar em projetos, conversas e memória" @click="openCommandPalette"><i class="icon-[lucide--search]" aria-hidden="true" /><span>Buscar</span><kbd>Ctrl K</kbd></button>
         <button v-if="pendingConfirmations.length" type="button" class="tool pending" @click="confirmationsOpen = true"><i class="icon-[lucide--bell]" aria-hidden="true" />{{ pendingConfirmations.length }}<span>{{ pendingConfirmations.length === 1 ? "decisão" : "decisões" }}</span></button>
         <button type="button" class="tool" :aria-label="resolvedTheme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" @click="chooseTheme(resolvedTheme === 'dark' ? 'light' : 'dark')"><i :class="resolvedTheme === 'dark' ? 'icon-[lucide--sun]' : 'icon-[lucide--moon]'" aria-hidden="true" /></button>
@@ -1134,7 +1139,7 @@ onUnmounted(() => {
 
 
       <div v-if="activeNav === 'Hoje'" class="section-view">
-        <TodayPage
+        <TodayPage v-if="decisionsRead"
           :open-tasks="todayOpenTasks"
           :completed-today="todayCompletedTasks"
           :projects="projects"
