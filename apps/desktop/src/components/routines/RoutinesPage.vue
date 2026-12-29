@@ -3,6 +3,7 @@ import { computed } from "vue";
 import Ele from "../mascot/Ele.vue";
 import type { Routine, RoutineEventTrigger } from "@lumard/contracts";
 import { pageError } from "../../lib/pageError.js";
+import TimeField from "../TimeField.vue";
 
 const props = defineProps<{
   routines: Routine[];
@@ -51,7 +52,7 @@ function eventTriggerLabel(trigger: string | null): string {
     <template v-if="drafting">
       <textarea v-model="routineForm.prompt" required maxlength="8000" rows="4" aria-label="Instruções da rotina" placeholder="O que o Lumard deve fazer quando esta rotina rodar?" />
       <div class="routine-schedule">
-        <label class="routine-schedule-field"><span>Horário diário (opcional)</span><input v-model="routineForm.dailyAt" type="time" /></label>
+        <label class="routine-schedule-field"><span>Horário diário (opcional)</span><TimeField v-model="routineForm.dailyAt" /></label>
         <label class="routine-schedule-field"><span>Ou rodar quando (opcional)</span>
           <select v-model="routineForm.eventTrigger">
             <option value="">Nenhum evento</option>
@@ -73,7 +74,7 @@ function eventTriggerLabel(trigger: string | null): string {
         <small v-if="routine.eventTrigger" class="routine-last-run">Dispara: {{ eventTriggerLabel(routine.eventTrigger) }}</small>
       </div>
       <div class="routine-actions">
-        <label class="routine-schedule-field"><span>Rodar sozinha às</span><input type="time" :value="routine.dailyAt ?? ''" @change="onScheduleChange(routine, $event)" /></label>
+        <label class="routine-schedule-field"><span>Rodar sozinha às</span><TimeField :model-value="routine.dailyAt ?? ''" @change="onScheduleChange(routine, $event)" /></label>
         <label class="routine-schedule-field"><span>Ou rodar quando</span>
           <select :value="routine.eventTrigger ?? ''" @change="onEventTriggerChange(routine, $event)">
             <option value="">Nenhum evento</option>
