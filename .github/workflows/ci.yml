@@ -8,6 +8,8 @@ on:
 jobs:
   web:
     runs-on: ubuntu-latest
+    env:
+      SKIP_RUST: --filter=!@lumard/core-rs --filter=!@lumard/cli --filter=!@lumard/ear-rs --filter=!@lumard/brain-rs
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -19,11 +21,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: git config --global user.name ci && git config --global user.email ci@example.com
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm lint $SKIP_RUST
+      - run: pnpm typecheck $SKIP_RUST
+      - run: pnpm test $SKIP_RUST
       - run: node --test scripts/*.test.mjs
-      - run: pnpm build
+      - run: pnpm build $SKIP_RUST
 
   rust:
     runs-on: ubuntu-latest
@@ -39,6 +41,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ${{ matrix.crate }}
+          key: release
       - name: Dependências do sistema
         run: sudo apt-get update && sudo apt-get install -y tmux git pkg-config libssl-dev libasound2-dev
       - run: git config --global user.name ci && git config --global user.email ci@example.com
@@ -47,6 +50,8 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
         working-directory: ${{ matrix.crate }}
       - run: cargo test
+        working-directory: ${{ matrix.crate }}
+      - run: cargo build --release
         working-directory: ${{ matrix.crate }}
 
   tauri:
