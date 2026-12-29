@@ -175,7 +175,6 @@ onUnmounted(() => teardownTerminal());
 
 <template>
   <div class="section-heading terminal-heading">
-    <p class="terminal-intro">Shells e CLIs locais, executados neste computador.</p>
     <label class="terminal-project-picker">Local<select class="select" v-model="selectedProjectId" :disabled="!enabled"><option value="">Scratchpad do Lumard</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select></label>
     <label v-if="repos.length" class="terminal-project-picker">Repositório<select class="select" v-model="selectedRepoId" :disabled="!enabled"><option value="">Raiz (todos os repos)</option><option v-for="repo in repos" :key="repo.id" :value="repo.id">{{ repo.name }}</option></select></label>
   </div>
@@ -198,9 +197,9 @@ onUnmounted(() => teardownTerminal());
 </template>
 
 <style scoped>
-.terminal-heading { align-items: flex-end; flex-wrap: wrap; }
-.terminal-intro { flex: 1; }
-.terminal-project-picker { display: grid; gap: 6px; }
+.terminal-heading { align-items: center; justify-content: flex-start; flex-wrap: wrap; }
+.terminal-project-picker { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--text-dim); }
+.terminal-project-picker select { min-width: 0; }
 .terminal-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 16px; }
 .terminal-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .terminal-connection { display: flex; align-items: center; gap: 7px; color: var(--text-dim); }
@@ -216,5 +215,5 @@ onUnmounted(() => teardownTerminal());
 .terminal-tab-close { display: grid; place-items: center; width: 30px; height: 30px; margin-right: 5px; padding: 0; color: inherit; background: none; }
 .terminal-host { width: 100%; height: min(64vh, 680px); min-height: 330px; padding: 13px; overflow: hidden; background: #161616; }
 .terminal-host :deep(.xterm) { height: 100%; }
-@media (max-width: 800px) { .terminal-project-picker { width: 100%; } .terminal-host { min-height: 260px; } }
+@media (max-width: 800px) { .terminal-host { min-height: 260px; } }
 </style>

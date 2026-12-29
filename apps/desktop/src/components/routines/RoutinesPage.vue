@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import Ele from "../mascot/Ele.vue";
 import type { Routine, RoutineEventTrigger } from "@lumard/contracts";
 import { pageError } from "../../lib/pageError.js";
 
-defineProps<{
+const props = defineProps<{
   routines: Routine[];
   routineForm: { name: string; prompt: string; dailyAt: string; eventTrigger: string };
 }>();
@@ -16,6 +17,8 @@ const emit = defineEmits<{
   "set-schedule": [routine: Routine, dailyAt: string];
   "set-event-trigger": [routine: Routine, eventTrigger: string];
 }>();
+
+const drafting = computed(() => Boolean(props.routineForm.name.trim() || props.routineForm.prompt.trim()));
 
 const eventTriggerLabels: Record<RoutineEventTrigger, string> = {
   "tool.failed": "Quando uma ferramenta falhar",
@@ -43,18 +46,22 @@ function eventTriggerLabel(trigger: string | null): string {
 </script>
 
 <template>
-  <div class="section-heading"><p>Guarde instruções reutilizáveis. "Preparar conversa" deixa pronta para você revisar e enviar. Dê um horário diário ou um evento e a rotina roda sozinha. Se achar que vale a pena, ela avisa você.</p></div>
   <form class="workspace-form routine-form" @submit.prevent="emit('save')">
-    <input v-model="routineForm.name" required maxlength="100" aria-label="Nome da rotina" placeholder="Nome da rotina, como Briefing da manhã" />
-    <textarea v-model="routineForm.prompt" required maxlength="8000" rows="4" aria-label="Instruções da rotina" placeholder="O que o Lumard deve fazer quando esta rotina rodar?" />
-    <label class="routine-schedule-field"><span>Horário diário (opcional)</span><input v-model="routineForm.dailyAt" type="time" /></label>
-    <label class="routine-schedule-field"><span>Ou rodar quando (opcional)</span>
-      <select v-model="routineForm.eventTrigger">
-        <option value="">Nenhum evento</option>
-        <option v-for="[value, label] in eventTriggerOptions" :key="value" :value="value">{{ label }}</option>
-      </select>
-    </label>
-    <button class="panel-action primary-action" type="submit"><i class="icon-[lucide--plus]" /> Guardar rotina</button>
+    <input v-model="routineForm.name" required maxlength="100" aria-label="Nome da rotina" placeholder="Nova rotina, como Briefing da manhã" />
+    <template v-if="drafting">
+      <textarea v-model="routineForm.prompt" required maxlength="8000" rows="4" aria-label="Instruções da rotina" placeholder="O que o Lumard deve fazer quando esta rotina rodar?" />
+      <div class="routine-schedule">
+        <label class="routine-schedule-field"><span>Horário diário (opcional)</span><input v-model="routineForm.dailyAt" type="time" /></label>
+        <label class="routine-schedule-field"><span>Ou rodar quando (opcional)</span>
+          <select v-model="routineForm.eventTrigger">
+            <option value="">Nenhum evento</option>
+            <option v-for="[value, label] in eventTriggerOptions" :key="value" :value="value">{{ label }}</option>
+          </select>
+        </label>
+      </div>
+      <p class="quiet">Com horário ou evento, a rotina roda sozinha e avisa se achar que vale a pena. Sem nenhum dos dois, ela espera você clicar em Preparar conversa.</p>
+      <button class="panel-action primary-action" type="submit"><i class="icon-[lucide--plus]" /> Guardar rotina</button>
+    </template>
   </form>
   <p v-if="pageError" class="page-error">{{ pageError }}</p>
   <div v-if="routines.length" class="routine-list">
