@@ -331,15 +331,20 @@ fn take_checks(dir: &Path) {
     });
 }
 
-async fn begin(prompt: Prompt) {
+/// The snapshot only tells the start of a turn when it was taken at the start.
+fn seen_at_start(prompted_at: SystemTime, watching_since: SystemTime) -> bool {
+    prompted_at >= watching_since
+        && prompted_at
+            .elapsed()
+            .is_ok_and(|elapsed| elapsed <= BASELINE_MAX_AGE)
+}
+
+async fn begin(prompt: Prompt, watching_since: SystemTime) {
     let Ok(cwd) = std::fs::read_link(format!("/proc/{}/cwd", prompt.pid)) else {
         return;
     };
     let cwd = cwd.to_string_lossy().into_owned();
-    let fresh = prompt
-        .at
-        .elapsed()
-        .is_ok_and(|elapsed| elapsed <= BASELINE_MAX_AGE);
+    let fresh = seen_at_start(prompt.at, watching_since);
     let root = run_git(&cwd, &["rev-parse", "--show-toplevel"])
         .await
         .map(|out| out.trim().to_string())
@@ -382,6 +387,7 @@ pub fn start() {
     let Some(dir) = agent_sessions::signal_dir() else {
         return;
     };
+    let watching_since = SystemTime::now();
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(TICK).await;
@@ -397,7 +403,7 @@ pub fn start() {
             .await
             .unwrap_or_default();
             for prompt in prompts {
-                begin(prompt).await;
+                begin(prompt, watching_since).await;
             }
             let folder = dir.clone();
             let _ = tokio::task::spawn_blocking(move || take_checks(&folder)).await;
@@ -573,6 +579,15 @@ mod tests {
         let background =
             json!({ "tool_input": { "command": "npm test", "run_in_background": true } });
         assert!(seen_checks(&background, false, SystemTime::now()).is_empty());
+    }
+
+    #[test]
+    fn a_request_from_before_the_core_started_has_no_starting_point() {
+        let now = SystemTime::now();
+        let ago = |seconds| now - Duration::from_secs(seconds);
+        assert!(seen_at_start(ago(1), ago(60)));
+        assert!(!seen_at_start(ago(3), ago(2)));
+        assert!(!seen_at_start(ago(30), ago(60)));
     }
 
     #[test]
