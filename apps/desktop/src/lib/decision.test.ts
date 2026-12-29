@@ -21,19 +21,32 @@ describe("expiryText", () => {
 });
 
 describe("readDecision", () => {
-  it("lists every argument the Core sent", () => {
-    expect(readDecision('Confirmar task.create: {"title":"revisar","tags":["a"],"priority":1}', "task.create")).toEqual({
-      title: "Executar task.create?", warning: "",
-      fields: [{ name: "title", value: "revisar" }, { name: "tags", value: '["a"]' }, { name: "priority", value: "1" }]
+  it("says what will happen and still lists every argument untouched", () => {
+    expect(readDecision('Confirmar task.create: {"title":"revisar","tags":["a"],"priority":"high"}', "task.create")).toEqual({
+      title: 'Criar a tarefa "revisar"?', warning: "",
+      fields: [{ name: "Título", value: "revisar" }, { name: "tags", value: '["a"]' }, { name: "Prioridade", value: "high" }]
     });
   });
 
-  it("keeps the external content warning", () => {
-    expect(readDecision("⚠️ Pedido após ler conteúdo externo nesta resposta. Confirmar git.push", "git.push")).toEqual({ title: "Executar git.push?", warning: "Pedido após ler conteúdo externo nesta resposta.", fields: [] });
+  it("keeps long or multi-line values out of the headline", () => {
+    const title = "a".repeat(61);
+    expect(readDecision(`Confirmar task.create: ${JSON.stringify({ title })}`, "task.create")).toEqual({ title: "Criar uma tarefa?", warning: "", fields: [{ name: "Título", value: title }] });
+    expect(readDecision(`Confirmar task.create: ${JSON.stringify({ title: "a\nb" })}`, "task.create").title).toBe("Criar uma tarefa?");
   });
 
-  it("shows a clipped or unknown description raw instead of guessing", () => {
-    expect(readDecision('Confirmar file.write: {"path":"/a…', "file.write").title).toBe('Confirmar file.write: {"path":"/a…');
+  it("names the real tool when it does not know it, and keeps the external content warning", () => {
+    expect(readDecision("⚠️ Pedido após ler conteúdo externo nesta resposta. Confirmar git.push", "git.push")).toEqual({ title: "Executar git.push?", warning: "Pedido após ler conteúdo externo nesta resposta.", fields: [] });
+    expect(readDecision("Confirmar constructor", "constructor").title).toBe("Executar constructor?");
+  });
+
+  it("separates actions that share a tool", () => {
+    expect(readDecision('Confirmar power.action: {"action":"poweroff"}', "power.action").title).toBe("Desligar este computador?");
+    expect(readDecision('Confirmar power.action: {"action":"reboot"}', "power.action").title).toBe("Reiniciar este computador?");
+    expect(readDecision('Confirmar power.action: {"action":"toString"}', "power.action").title).toBe("Mudar a energia deste computador?");
+  });
+
+  it("shows a clipped payload raw instead of guessing, and other descriptions as they came", () => {
+    expect(readDecision('Confirmar filesystem.write_file: {"path":"/a…', "filesystem.write_file")).toEqual({ title: "Gravar um arquivo?", warning: "", fields: [{ name: "Pedido (pode estar cortado)", value: '{"path":"/a…' }] });
     expect(readDecision("Encerrar o processo 42", "process.kill").title).toBe("Encerrar o processo 42");
   });
 });

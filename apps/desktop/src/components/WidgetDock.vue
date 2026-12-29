@@ -8,7 +8,7 @@ const emit = defineEmits<{ confirm: [id: string]; reject: [id: string]; openApp:
 
 function decisionLine(item: Confirmation): string {
   const { title, warning, fields } = readDecision(item.description, item.toolName);
-  return [warning, title, fields.map((field) => `${field.name}: ${field.value}`).join(", ")].filter(Boolean).join(" ");
+  return [warning, title, fields.map((field) => `${field.name}: ${field.value}`).join(", "), `(${item.toolName})`].filter(Boolean).join(" ");
 }
 
 function agentState(item: HudTerminal): { label: string; tone: string } {

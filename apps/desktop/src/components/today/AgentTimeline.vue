@@ -1,24 +1,38 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { agentHistoryDaySchema, type AgentHistoryTurn } from "@lumard/contracts";
 import { useMission } from "../../composables/useMission.js";
 import { buildTimeline } from "../../lib/agentTimeline.js";
-import { request } from "../../lib/api.js";
+import { request, token } from "../../lib/api.js";
 
 const props = defineProps<{ localControl: boolean }>();
 const emit = defineEmits<{ open: [] }>();
 
 const historyMs = 30_000;
-const { mission, summary, now, loaded, error } = useMission(() => props.localControl);
+const shortList = 5;
+const rowsStorageKey = "lumard.timelineRows";
+const { mission, summary, now, loaded, error, refresh } = useMission(() => props.localControl);
 const turns = ref<AgentHistoryTurn[]>([]);
+const historyRead = ref(false);
+const expanded = ref(false);
 let timer: number | undefined;
 
 const timeline = computed(() => buildTimeline([...mission.value.needsYou, ...mission.value.working, ...mission.value.done, ...mission.value.open], turns.value, now.value));
+const ready = computed(() => (loaded.value || Boolean(error.value)) && historyRead.value);
+const waiting = computed(() => timeline.value.rows.filter((row) => row.group === "needsYou").length);
+const rows = computed(() => (expanded.value ? timeline.value.rows : timeline.value.rows.slice(0, Math.max(shortList, waiting.value))));
+const collapsible = computed(() => timeline.value.rows.length > Math.max(shortList, waiting.value));
+const reservedRows = Math.min(shortList, Number(window.localStorage.getItem(rowsStorageKey)) || 0);
 const legend = [["done", "Pedido concluído"], ["running", "Executando"], ["waiting", "Espera você"], ["failed", "Teste falhou"]] as const;
 
 async function loadHistory() {
+  if (!token.value) return;
   turns.value = await request<unknown>("/v1/agent-history").then((body) => agentHistoryDaySchema.parse(body).turns).catch(() => turns.value);
+  historyRead.value = true;
 }
+
+watch(token, () => { void refresh(); void loadHistory(); });
+watch([ready, () => rows.value.length], () => { if (ready.value) window.localStorage.setItem(rowsStorageKey, String(rows.value.length)); });
 
 onMounted(() => {
   void loadHistory();
@@ -31,14 +45,15 @@ onUnmounted(() => window.clearInterval(timer));
   <section class="band timeline" aria-label="Agentes hoje">
     <header>
       <h2>Agentes</h2>
-      <ul v-if="timeline.rows.length" class="legend" aria-label="Legenda"><li v-for="[state, label] in legend" :key="state"><i :class="state" />{{ label }}</li></ul>
-      <p v-else>{{ error ? "Sem leitura da máquina." : loaded ? "Nenhum agente aberto. Abra o Claude Code, Codex, OpenCode ou Antigravity em qualquer terminal e ele aparece aqui." : "Lendo a máquina…" }}</p>
+      <ul v-if="ready && rows.length" class="legend" aria-label="Legenda"><li v-for="[state, label] in legend" :key="state"><i :class="state" />{{ label }}</li></ul>
+      <p v-else>{{ error ? "Sem leitura da máquina." : ready ? "Nenhum agente aberto. Abra o Claude Code, Codex, OpenCode ou Antigravity em qualquer terminal e ele aparece aqui." : "Lendo a máquina…" }}</p>
     </header>
-    <template v-if="timeline.rows.length">
+    <div v-if="!ready && reservedRows" class="reserved" :style="{ '--rows': reservedRows }" aria-hidden="true" />
+    <template v-else-if="ready && rows.length">
       <p class="visually-hidden">{{ summary }}</p>
       <div class="axis" aria-hidden="true"><div><span v-for="hour in timeline.hours" :key="hour.label" :style="{ left: `${hour.left}%` }">{{ hour.label }}</span></div></div>
-      <button v-for="row in timeline.rows" :key="row.key" type="button" class="row" @click="emit('open')">
-        <span class="who"><b>{{ row.project }}</b><small>{{ row.agent }}</small></span>
+      <button v-for="row in rows" :key="row.key" type="button" class="row" @click="emit('open')">
+        <span class="who"><b :title="row.project">{{ row.project }}</b><small>{{ row.agent }}</small></span>
         <span class="track" aria-hidden="true">
           <u v-for="hour in timeline.hours" :key="hour.label" :style="{ left: `${hour.left}%` }" />
           <i v-for="(segment, index) in row.segments" :key="index" :class="segment.state" :style="{ left: `${segment.left}%`, width: `${segment.width}%` }" />
@@ -46,6 +61,7 @@ onUnmounted(() => window.clearInterval(timer));
         </span>
         <em :class="row.group">{{ row.label }}</em>
       </button>
+      <button v-if="collapsible" type="button" class="action-link more" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? "Mostrar menos" : `Ver os ${timeline.rows.length} agentes` }}</button>
     </template>
   </section>
 </template>
@@ -68,6 +84,8 @@ h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .axis span:first-child { transform: none; }
 .row { align-items: center; width: 100%; min-height: 54px; padding: 0; border-top: 1px solid var(--hairline); color: inherit; background: none; cursor: pointer; text-align: left; }
 .row:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.more { margin-top: 12px; }
+.reserved { height: calc(20px + var(--rows) * 55px); }
 .who { min-width: 0; }
 .who b, .who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who b { font-weight: 500; }

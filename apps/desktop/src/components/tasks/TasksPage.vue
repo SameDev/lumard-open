@@ -51,8 +51,8 @@ function focusTaskCapture() {
   <section class="task-capture">
     <div class="task-capture-heading"><div><h2>Qual é a próxima pequena vitória?</h2></div><span class="task-capture-hint">Enter para salvar</span></div>
     <form class="task-capture-form" @submit.prevent="emit('create')">
-      <div class="task-capture-row"><input ref="taskTitleInput" v-model="taskForm.title" required maxlength="180" placeholder="Ex.: revisar proposta do cliente" /><button class="panel-action primary-action" type="submit"><i class="icon-[lucide--plus]" /> Adicionar</button></div>
-      <textarea v-model="taskForm.details" maxlength="4000" rows="2" placeholder="Contexto, próximo passo ou uma nota rápida (opcional)" />
+      <div class="task-capture-row"><input ref="taskTitleInput" v-model="taskForm.title" required maxlength="180" aria-label="Título da tarefa" placeholder="Ex.: revisar proposta do cliente" /><button class="panel-action primary-action" type="submit"><i class="icon-[lucide--plus]" /> Adicionar</button></div>
+      <textarea v-model="taskForm.details" maxlength="4000" rows="2" aria-label="Detalhes da tarefa" placeholder="Contexto, próximo passo ou uma nota rápida (opcional)" />
       <div class="task-capture-controls">
         <label><span>Prioridade</span><select v-model="taskForm.priority" class="select" aria-label="Prioridade"><option value="low">Baixa</option><option value="normal">Normal</option><option value="high">Alta</option></select></label>
         <label><span>Projeto</span><select v-model="taskForm.projectId" class="select" aria-label="Projeto"><option value="">Pessoal</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select></label>

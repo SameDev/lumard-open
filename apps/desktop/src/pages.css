@@ -18,7 +18,9 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); opacity: 1
 .app-shell { display: flex; height: 100dvh; overflow: hidden; color: var(--text); background: var(--bg); }
 .main-area { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .topbar { display: flex; flex: none; align-items: center; gap: 8px; height: 64px; padding: 0 var(--page-x); border-bottom: 1px solid var(--hairline); }
-.topbar h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
+.topbar h1 { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-notice { display: none; flex: 0 1000 auto; min-width: 0; margin: 0; overflow: hidden; color: var(--text-dim); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-notice.always { display: block; }
 .tool { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-width: 36px; height: 36px; padding: 0 10px; border-radius: var(--r-xs); color: var(--text-dim); background: none; }
 .tool:hover { color: var(--text); background: var(--surface-1); }
 .tool.pending { color: var(--turn-text); font-weight: 500; }
@@ -28,7 +30,7 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); opacity: 1
 .page-view { padding: 28px var(--page-x) 48px; }
 .split-page { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }
 .split-page > .section-view { min-width: 0; }
-.project-index { display: flex; flex: 0 0 272px; flex-direction: column; min-height: 0; border-right: 1px solid var(--hairline); }
+.project-index { display: flex; flex: 0 0 272px; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--hairline); }
 .project-index > header { display: flex; flex: none; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px 0 22px; }
 .project-index h2 { margin: 0; font-size: 17px; font-weight: 600; }
 
@@ -66,7 +68,7 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); opacity: 1
 .action-primary:disabled, .action-secondary:disabled, .panel-action:disabled, .primary-action:disabled, form .primary-action:disabled, .ollama-pull-form button:disabled { border-color: var(--hairline); color: var(--text-faint); background: transparent; cursor: default; opacity: 1; }
 .danger-action:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
 .confirm-danger-action, .confirm-danger-action:hover:not(:disabled) { border-color: var(--danger); color: var(--bg); background: var(--danger); }
-.action-link { padding: 0; color: var(--text); background: none; font-weight: 500; text-decoration: underline; text-decoration-color: var(--hairline-strong); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.action-link { min-height: 24px; padding: 0; color: var(--text); background: none; font-weight: 500; text-decoration: underline; text-decoration-color: var(--hairline-strong); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .action-link:hover:not(:disabled), .action-link[aria-pressed="true"] { text-decoration-color: currentColor; }
 .action-link[aria-pressed="true"] { font-weight: 600; }
 .action-link:disabled { color: var(--text-faint); text-decoration: none; cursor: default; }
@@ -84,7 +86,7 @@ select { max-width: 100%; text-overflow: ellipsis; }
 .focus-field select, .focus-field input { width: 100%; }
 select option { color: var(--text); background: var(--bg); }
 label { color: var(--text-dim); }
-input.check { width: 18px; height: 18px; margin: 0; border: 1.5px solid var(--text-dim); border-radius: 3px; appearance: none; background: none; cursor: pointer; }
+input.check { position: relative; width: 18px; height: 18px; margin: 0; border: 1.5px solid var(--text-dim); border-radius: 3px; appearance: none; background: none; cursor: pointer; }
 input.check:checked { border-color: var(--text); background: var(--text); box-shadow: inset 0 0 0 3px var(--bg); }
 .toggle-control { flex: 0 0 38px; width: 38px; height: 22px; padding: 2px; border: 1px solid var(--text-dim); border-radius: 11px; background: none; }
 .toggle-control span { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--text-dim); transition: transform .16s var(--ease); }
@@ -118,7 +120,8 @@ input.check:checked { border-color: var(--text); background: var(--text); box-sh
 .task-copy p, .task-copy small, .review-row small, .memory-card p, .memory-card small, .routine-card p, .capability-row p, .capability-row small { margin: 2px 0 0; color: var(--text-dim); font-size: 14px; overflow-wrap: anywhere; }
 .task-copy small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
 .task-copy small span { display: inline-flex; align-items: center; gap: 5px; }
-.task-check { width: 18px; height: 18px; border: 1.5px solid var(--text-dim); border-radius: 3px; font-size: 12px; }
+.task-check { position: relative; width: 18px; height: 18px; border: 1.5px solid var(--text-dim); border-radius: 3px; font-size: 12px; }
+.task-check::after, input.check::after { position: absolute; inset: -7px; content: ""; }
 .task-check:hover { background: var(--surface-2); }
 .task-row.completed .task-check, .task-card.completed .task-check { border-color: var(--text); color: var(--bg); background: var(--text); }
 .completed .task-copy strong, .task-card.completed > strong { color: var(--text-dim); font-weight: 400; text-decoration: line-through; }
@@ -352,6 +355,7 @@ input.check:checked { border-color: var(--text); background: var(--text); box-sh
 
 @media (max-width: 1100px) {
   :root { --page-x: 24px; }
+  .topbar-notice { display: block; }
   .page-columns { grid-template-columns: minmax(0, 1fr); }
   .log-body { grid-template-columns: minmax(0, 1fr); }
   .history-toggle { display: inline-flex; }

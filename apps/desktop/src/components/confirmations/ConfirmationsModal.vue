@@ -68,6 +68,7 @@ onUnmounted(() => window.clearInterval(ticker));
         <li v-for="item in pendingConfirmations" :key="item.id" class="confirm-item" :class="item.risk">
           <div class="confirm-meta">
             <span :class="['risk-tag', item.risk]">{{ item.risk === "write" ? "Escrita" : "Ação sensível" }}</span>
+            <code>{{ item.toolName }}</code>
             <time class="confirm-expiry">{{ remaining(item) }}</time>
           </div>
           <h3>{{ readDecision(item.description, item.toolName).title }}</h3>
@@ -110,12 +111,13 @@ header p { margin: 2px 0 0; color: var(--text-dim); }
 .confirm-list { margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .confirm-item { display: grid; gap: 12px; padding: 20px 0; border-bottom: 1px solid var(--rule); }
 .confirm-item:last-child { border-bottom: 0; padding-bottom: 4px; }
-.confirm-meta { display: flex; justify-content: space-between; gap: 12px; }
-.confirm-expiry { color: var(--text-dim); font-size: 14px; }
+.confirm-meta { display: flex; align-items: baseline; gap: 12px; }
+.confirm-meta code { color: var(--text-dim); font: 14px var(--font-mono); overflow-wrap: anywhere; }
+.confirm-expiry { margin-left: auto; color: var(--text-dim); font-size: 14px; }
 h3 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .confirm-warning { margin: 0; color: var(--warn); }
-dl { display: grid; gap: 4px; max-height: 220px; margin: 0; overflow: auto; }
-dl div { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr); gap: 20px; }
+dl { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr); gap: 4px 20px; max-height: 220px; margin: 0; overflow: auto; }
+dl div { display: contents; }
 dt { color: var(--text-dim); }
 dd { margin: 0; font: 14px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .confirm-type { display: grid; gap: 6px; }

@@ -164,3 +164,5 @@ export function checkText(check: AgentTurnReport["checks"][number]): string {
   if (!check.passed) return "falhou";
   return check.outdated ? "passou, mas há mudança depois" : "passou";
 }
+
+export const terminalOf = (item: MissionItem) => (item.source.kind === "run" ? item.source.run.terminalId : item.source.kind === "terminal" ? item.source.terminal.id : "");

@@ -5,16 +5,14 @@ import { listen } from "@tauri-apps/api/event";
 import { agentAnswersSchema, agentHooksResponseSchema, agentHooksSchema, type AgentHooks, type AgentRun } from "@lumard/contracts";
 import { useMission } from "../../composables/useMission.js";
 import { usePullRequests } from "../../composables/usePullRequests.js";
-import { formatElapsed, needsAnswer } from "../../lib/agentReview.js";
 import { request } from "../../lib/api.js";
 import { confirmDialog } from "../../lib/confirm.js";
-import { agentNames, type MissionGroup, type MissionItem } from "../../lib/mission.js";
+import { agentNames, terminalOf, type MissionGroup, type MissionItem } from "../../lib/mission.js";
 import AgentTimeline from "../today/AgentTimeline.vue";
 import AgentHistory from "./AgentHistory.vue";
 import AgentMark from "./AgentMark.vue";
-import PermissionAnswer from "./PermissionAnswer.vue";
+import AgentSection from "./AgentSection.vue";
 import PullRequestList from "./PullRequestList.vue";
-import TurnReport from "./TurnReport.vue";
 import UsageMeter from "./UsageMeter.vue";
 
 const props = defineProps<{ localControl: boolean }>();
@@ -23,7 +21,6 @@ const emit = defineEmits<{ open: [terminalId: string] }>();
 const { mission, summary, usage, now, loaded, error, refresh } = useMission(() => props.localControl);
 
 const sections: Array<{ group: MissionGroup; title: string }> = [
-  { group: "needsYou", title: "Precisam de você" },
   { group: "working", title: "Rodando" },
   { group: "done", title: "Prontos" },
   { group: "open", title: "Abertos" }
@@ -31,16 +28,8 @@ const sections: Array<{ group: MissionGroup; title: string }> = [
 const visible = computed(() => sections.filter((section) => mission.value[section.group].length > 0));
 
 const busy = ref("");
-const reviewing = ref("");
-const reviewable = (item: MissionItem) => item.source.kind === "session" && item.group === "done";
 const actionError = ref("");
 
-const sincePrefix: Record<MissionGroup, string> = { needsYou: "esperando há", working: "há", done: "terminou há", open: "aberto há" };
-const elapsed = (item: MissionItem) => (item.since ? `${sincePrefix[item.group]} ${formatElapsed(now.value - Date.parse(item.since))}` : "");
-const askingRun = (item: MissionItem): AgentRun | null => (item.source.kind === "run" && needsAnswer(item.source.run) ? item.source.run : null);
-const terminalOf = (item: MissionItem) => (item.source.kind === "run" ? item.source.run.terminalId : item.source.kind === "terminal" ? item.source.terminal.id : "");
-/** Commits and destructive requests need a typed word, which only the review has. */
-const quickAnswer = (run: AgentRun) => Boolean(run.promptExcerpt) && !run.destructivePrompt && !run.commitRequest;
 
 async function act(item: MissionItem, action: () => Promise<unknown>, fallback: string) {
   if (busy.value) return;
@@ -173,44 +162,15 @@ onUnmounted(() => unlistenPill?.());
 <template>
   <div class="agents">
 
+    <p class="visually-hidden" aria-live="polite">{{ error ? "Sem leitura da máquina" : loaded ? summary : "Lendo a máquina" }}</p>
+    <div v-if="error || actionError || mission.needsYou.length" class="waiting">
+      <p v-if="error || actionError" class="log-error" role="alert">{{ actionError || error }}</p>
+      <AgentSection v-if="mission.needsYou.length" group="needsYou" title="Precisam de você" :items="mission.needsYou" :now="now" :busy="busy" :local-control="localControl" @answer="answer" @focus="focusWindow" @open="emit('open', $event)" @stop="stop" @answered="refresh" />
+    </div>
     <AgentTimeline class="agents-band" :local-control="localControl" />
     <div class="log-body">
       <div>
-        <p class="visually-hidden" aria-live="polite">{{ error ? "Sem leitura da máquina" : loaded ? summary : "Lendo a máquina" }}</p>
-        <p v-if="error || actionError" class="log-error" role="alert">{{ actionError || error }}</p>
-
-        <section v-for="section in visible" :key="section.group" class="log-section" :class="`group-${section.group}`">
-          <header><h2>{{ section.title }}</h2></header>
-          <ul>
-            <li v-for="item in mission[section.group]" :key="item.key" :aria-busy="busy === item.key">
-              <AgentMark class="mark" :agent="item.agent" :group="item.group" />
-              <div class="body">
-                <h3>{{ item.project }}</h3>
-                <p class="text" :title="item.text">{{ item.text }}</p>
-                <p class="detail">{{ agentNames[item.agent] ?? item.agent }}<template v-if="item.detail"> · {{ item.detail }}</template></p>
-                <p v-if="item.clash" class="clash" role="status">{{ item.clash }}. Um pode apagar o trabalho do outro.</p>
-                <PermissionAnswer v-if="item.source.kind === 'session' && item.source.session.permission" class="permission" :pid="item.source.session.pid" :permission="item.source.session.permission" :disabled="!localControl" @answered="refresh" />
-                <pre v-if="askingRun(item)?.promptExcerpt">{{ askingRun(item)?.promptExcerpt }}</pre>
-              </div>
-              <div class="side">
-                <time>{{ elapsed(item) }}</time>
-                <div class="actions">
-                  <button v-if="reviewable(item)" type="button" class="action-link" :disabled="!localControl" :aria-expanded="reviewing === item.key" @click="reviewing = reviewing === item.key ? '' : item.key">{{ reviewing === item.key ? "Fechar" : "O que mudou" }}</button>
-                  <template v-if="askingRun(item) && quickAnswer(askingRun(item)!)">
-                    <button type="button" class="action-primary" :disabled="!localControl || Boolean(busy)" @click="answer(item, askingRun(item)!, 'approve')">Aprovar</button>
-                    <button type="button" class="action-secondary" :disabled="!localControl || Boolean(busy)" @click="answer(item, askingRun(item)!, 'deny')">Recusar</button>
-                  </template>
-                  <button v-if="item.source.kind === 'session'" type="button" class="action-link" :disabled="!localControl || Boolean(busy)" @click="focusWindow(item, item.source.session.pid)">Ir para a janela</button>
-                  <template v-else>
-                    <button type="button" class="action-link" :disabled="!localControl" @click="emit('open', terminalOf(item))">{{ item.group === "done" ? "Revisar" : "Abrir" }}</button>
-                    <button v-if="item.group === 'working' || item.source.kind === 'terminal'" type="button" class="action-link" :disabled="!localControl || Boolean(busy)" @click="stop(item)">Parar</button>
-                  </template>
-                </div>
-              </div>
-              <TurnReport v-if="reviewing === item.key && reviewable(item) && item.source.kind === 'session'" :key="item.since ?? item.key" class="turn" :pid="item.source.session.pid" />
-            </li>
-          </ul>
-        </section>
+        <AgentSection v-for="section in visible" :key="section.group" :group="section.group" :title="section.title" :items="mission[section.group]" :now="now" :busy="busy" :local-control="localControl" @answer="answer" @focus="focusWindow" @open="emit('open', $event)" @stop="stop" @answered="refresh" />
 
         <PullRequestList v-if="pulls?.pulls.length" :pulls="pulls.pulls" :local-control="localControl" />
         <AgentHistory />
@@ -273,26 +233,16 @@ onUnmounted(() => unlistenPill?.());
 <style scoped>
 .log-body > div > .log-section:first-of-type { margin-top: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
-li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 16px; padding: 18px 0; border-top: 1px solid var(--rule); }
-.mark { --size: 28px; margin-top: 1px; }
-h3 { margin: 0; overflow-wrap: anywhere; font-size: 18px; font-weight: 500; line-height: 1.35; }
-.text { display: -webkit-box; margin: 4px 0 0; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.group-needsYou h3 { color: var(--turn-text); }
+.waiting { padding: 26px var(--page-x) 20px; }
+.waiting :deep(.log-section) { margin-top: 0; }
+.waiting .log-error { margin: 0 0 14px; }
 .log-body { padding: 34px var(--page-x) 48px; }
-.detail { margin: 5px 0 0; overflow-wrap: anywhere; color: var(--text-dim); font-size: 14px; line-height: 1.45; }
-pre { max-height: 180px; margin: 10px 0 0; padding: 0 0 0 12px; overflow: auto; border-left: 1px solid var(--hairline-strong); color: var(--text-dim); font-family: var(--font-mono); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.clash { margin: 8px 0 0; overflow-wrap: anywhere; color: var(--danger); font-size: 14px; line-height: 1.45; }
-.permission { margin-top: 12px; }
-.turn { grid-column: 2 / -1; }
-.side { display: grid; align-content: start; justify-items: end; gap: 10px; padding-top: 5px; }
-time { color: var(--text-faint); font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
 .margin-block p, .off { margin: 0 0 12px; color: var(--text-dim); font-size: 14px; line-height: 1.5; }
 .margin-block .log-error { margin: 12px 0 0; color: var(--danger); }
 .margin-block [role="status"] { margin: 12px 0 0; }
 .hooked { margin-bottom: 16px; }
-.hooked li { grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 9px 0; }
-li:first-child { border-top: 0; }
+.hooked li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--rule); }
+.hooked li:first-child { border-top: 0; }
 .hooked strong, .hooked small { display: block; }
 .hooked strong { font-size: 14px; font-weight: 500; }
 .hooked small { color: var(--text-dim); font-size: 14px; }

@@ -1,18 +1,21 @@
+import { decisionHeadline, fieldLabel } from "./decisionCopy.js";
+
 export interface DecisionText { title: string; warning: string; fields: Array<{ name: string; value: string }> }
 
-/** The Core writes `Confirmar tool: {json}`, clipped at 400 characters. Anything that does not parse whole is shown raw. */
+/** The Core writes `Confirmar tool: {json}`, clipped at 400 characters. A clipped payload is shown raw under a headline that uses none of it. */
 export function readDecision(description: string, toolName: string): DecisionText {
   const start = description.indexOf(`Confirmar ${toolName}`);
   if (start < 0) return { title: description, warning: "", fields: [] };
   const warning = description.slice(0, start).replace("⚠️", "").trim();
   const rest = description.slice(start + `Confirmar ${toolName}`.length);
-  if (!rest) return { title: `Executar ${toolName}?`, warning, fields: [] };
+  if (!rest) return { title: decisionHeadline(toolName, {}), warning, fields: [] };
+  const payload = rest.replace(/^: /, "");
   try {
-    const args: unknown = JSON.parse(rest.replace(/^: /, ""));
-    if (typeof args !== "object" || args === null) throw new TypeError("arguments are not an object");
-    return { title: `Executar ${toolName}?`, warning, fields: Object.entries(args).map(([name, value]) => ({ name, value: typeof value === "string" ? value : JSON.stringify(value) })) };
+    const args: unknown = JSON.parse(payload);
+    if (typeof args !== "object" || args === null || Array.isArray(args)) throw new TypeError("arguments are not an object");
+    return { title: decisionHeadline(toolName, { ...args }), warning, fields: Object.entries(args).map(([name, value]) => ({ name: fieldLabel(name), value: typeof value === "string" ? value : JSON.stringify(value) })) };
   } catch {
-    return { title: description.slice(start), warning, fields: [] };
+    return { title: decisionHeadline(toolName, {}), warning, fields: [{ name: "Pedido (pode estar cortado)", value: payload }] };
   }
 }
 

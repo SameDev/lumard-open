@@ -51,12 +51,15 @@ footer { display: grid; justify-items: start; gap: 8px; margin-top: auto; paddin
 .core.offline { height: 36px; color: var(--danger); cursor: pointer; }
 .collapsed { flex-basis: 58px; width: 58px; padding-inline: 8px; }
 .collapsed .wide { display: none; }
+.mascot :deep(.ele-bubble) { max-width: 182px; }
 .collapsed .mascot { margin-left: 0; }
+.collapsed .mascot :deep(.ele-bubble) { position: absolute; width: 1px; max-width: 1px; height: 1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); }
 .collapsed .mascot :deep(svg) { width: 40px; height: 34px; }
 @media (max-width: 1100px) {
   .sidebar { flex-basis: 58px; width: 58px; padding-inline: 8px; }
   .wide, .fold { display: none; }
   .mascot { margin-left: 0; }
+  .mascot :deep(.ele-bubble) { position: absolute; width: 1px; max-width: 1px; height: 1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); }
   .mascot :deep(svg) { width: 40px; height: 34px; }
 }
 @media (max-width: 700px) {
