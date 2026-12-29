@@ -120,6 +120,7 @@ pub fn test_state_with(
         spotify_client_secret: String::new(),
         spotify_user_id: String::new(),
         proactive_enabled: false,
+        agent_wait_minutes: 3,
         env_file_error: None,
         whisper_cpp_path: String::new(),
         whisper_model_path: String::new(),

@@ -1,14 +1,18 @@
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
+use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::error::ApiError;
+use super::routes_agent_runs::DiffQuery;
 use super::routes_terminals::enabled;
 use super::routes_tools::execute_audited_tool;
 use super::{publish_event, SharedState};
 use crate::agent_hooks::{HookError, HookedAgent};
+use crate::agent_permissions;
 use crate::agent_sessions;
+use crate::agent_turns::{self, TurnReport};
 use crate::agent_usage;
 use crate::events::bus::LumardEvent;
 use crate::tool_sdk::ToolOutcome;
@@ -22,6 +26,120 @@ pub async fn usage() -> Json<Value> {
         .await
         .unwrap_or_default();
     Json(json!({ "usage": usage }))
+}
+
+#[derive(Deserialize)]
+pub struct AnswersInput {
+    enabled: bool,
+}
+
+pub async fn answers_status(State(state): State<SharedState>) -> Json<Value> {
+    Json(json!({ "enabled": agent_permissions::is_enabled(&state.db) }))
+}
+
+pub async fn set_answers(
+    State(state): State<SharedState>,
+    Json(input): Json<AnswersInput>,
+) -> Result<Json<Value>, ApiError> {
+    if input.enabled {
+        enabled(&state)?;
+    }
+    agent_permissions::set_enabled(&state.db, input.enabled)?;
+    if let Some(dir) = agent_sessions::signal_dir().filter(|dir| dir.is_dir()) {
+        agent_permissions::switch(&dir, input.enabled).map_err(|error| {
+            ApiError::internal(format!(
+                "Não consegui mudar as respostas aos agentes: {error}"
+            ))
+        })?;
+    }
+    Ok(Json(json!({ "enabled": input.enabled })))
+}
+
+#[derive(Deserialize)]
+pub struct PermissionAnswer {
+    id: String,
+    allow: bool,
+}
+
+/// The user's own yes or no to one tool call, never an agent tool: the id is
+/// the exact request that was on screen.
+pub async fn answer_permission(
+    State(state): State<SharedState>,
+    Path(pid): Path<u32>,
+    Json(input): Json<PermissionAnswer>,
+) -> Result<StatusCode, ApiError> {
+    enabled(&state)?;
+    if !agent_permissions::is_enabled(&state.db) {
+        return Err(ApiError::conflict(
+            "AGENT_ANSWERS_OFF",
+            "Responder aos agentes pelo Lumard está desligado.",
+        ));
+    }
+    let gone = || {
+        ApiError::conflict(
+            "PERMISSION_GONE",
+            "Esse pedido já foi respondido ou não existe mais.",
+        )
+    };
+    let allow = input.allow;
+    let (agent, tool) = tokio::task::spawn_blocking(move || {
+        let (dir, agent, request) =
+            agent_sessions::permission_of(pid, &input.id).ok_or_else(gone)?;
+        if let Some(reason) = request.blocked {
+            return Err(ApiError::conflict("PERMISSION_NEEDS_TERMINAL", reason));
+        }
+        agent_permissions::answer(&dir, pid, &request, allow).map_err(|_| gone())?;
+        Ok((agent, request.tool))
+    })
+    .await
+    .map_err(|error| ApiError::internal(error.to_string()))??;
+    publish_event(
+        &state,
+        LumardEvent::new(
+            "agent.permission_answered",
+            None,
+            json!({ "agent": agent, "pid": pid, "tool": tool, "allowed": allow }),
+        ),
+    );
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn listed(pid: u32) -> Result<std::path::PathBuf, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        agent_sessions::session_folder(pid).and(agent_sessions::signal_dir())
+    })
+    .await
+    .ok()
+    .flatten()
+    .ok_or_else(|| {
+        ApiError::not_found(
+            "SESSION_NOT_FOUND",
+            "Essa sessão de agente já não está aberta.",
+        )
+    })
+}
+
+/// What the session did since the user's last request.
+pub async fn turn_report(
+    State(state): State<SharedState>,
+    Path(pid): Path<u32>,
+) -> Result<Json<TurnReport>, ApiError> {
+    enabled(&state)?;
+    let dir = listed(pid).await?;
+    Ok(Json(agent_turns::report(dir, pid).await))
+}
+
+pub async fn turn_diff(
+    State(state): State<SharedState>,
+    Path(pid): Path<u32>,
+    Query(query): Query<DiffQuery>,
+) -> Result<Json<Value>, ApiError> {
+    enabled(&state)?;
+    listed(pid).await?;
+    agent_turns::file_diff(pid, &query.path)
+        .await
+        .map(|diff| Json(json!(diff)))
+        .map_err(|message| ApiError::bad_request("DIFF_UNAVAILABLE", &message))
 }
 
 /// Brings the window of a session to the front, through the same audited tool

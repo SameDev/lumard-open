@@ -5,8 +5,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useMission } from "../../composables/useMission.js";
 import { formatElapsed } from "../../lib/agentReview.js";
 import { request, token } from "../../lib/api.js";
-import { pillHeadline, pillMarks, pillSize, tightestUsage, usageWarning, type MissionItem } from "../../lib/mission.js";
+import { pillHeadline, permissionHeight, pillMarks, pillSize, tightestUsage, usageWarning, type MissionItem } from "../../lib/mission.js";
 import AgentMark from "./AgentMark.vue";
+import PermissionAnswer from "./PermissionAnswer.vue";
 import UsageMeter from "./UsageMeter.vue";
 
 const localControl = ref(false);
@@ -17,7 +18,15 @@ const headline = computed(() => (error.value ? "Lumard sem resposta" : loaded.va
 const urgent = computed(() => mission.value.needsYou.length > 0);
 const expanded = ref(false);
 const note = ref("");
-const size = computed(() => pillSize(expanded.value, items.value.length, urgent.value, usage.value.length));
+const questionHeight = computed(() => (asking.value ? permissionHeight(asking.value.permission) : 0));
+/** One question at a time: the oldest that can be answered from here. */
+const asking = computed(() => {
+  for (const item of mission.value.needsYou) {
+    if (item.source.kind === "session" && item.source.session.permission) return { key: item.key, pid: item.source.session.pid, permission: item.source.session.permission };
+  }
+  return null;
+});
+const size = computed(() => pillSize(expanded.value, items.value.length, urgent.value, usage.value.length, questionHeight.value));
 const tightest = computed(() => (urgent.value || error.value ? null : tightestUsage(usage.value)));
 
 const collapseMs = 700;
@@ -34,7 +43,7 @@ const elapsed = (item: MissionItem) => (item.since ? formatElapsed(now.value - D
 
 async function loadSettings() {
   try {
-    localControl.value = (await request<{ localControl: boolean }>("/v1/settings")).localControl;
+    localControl.value = (await request<{ preferences: { localControl: boolean } }>("/v1/settings")).preferences.localControl;
   } catch { localControl.value = false; }
 }
 
@@ -108,12 +117,13 @@ onMounted(async () => {
     <template v-if="expanded">
       <ul>
         <li v-for="item in items" :key="item.key">
-          <button type="button" :class="item.group" @click="choose(item)">
+          <button type="button" class="row" :class="item.group" @click="choose(item)">
             <AgentMark class="row-mark" :agent="item.agent" :group="item.group" />
             <strong>{{ item.project }}</strong>
             <time>{{ elapsed(item) }}</time>
             <span>{{ item.text }}</span>
           </button>
+          <PermissionAnswer v-if="asking?.key === item.key" class="question" :style="{ height: `${questionHeight}px` }" :pid="asking.pid" :permission="asking.permission" :disabled="!localControl" @answered="refresh" />
         </li>
       </ul>
       <div v-if="usage.length" class="plans"><UsageMeter v-for="item in usage" :key="item.agent" :usage="item" :now="now" /></div>
@@ -131,7 +141,7 @@ onMounted(async () => {
 <style scoped>
 .pill { display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; border: 1px solid var(--hairline-strong); border-radius: 18px; --mark-ground: var(--surface-0); background: var(--surface-0); color: var(--text); user-select: none; }
 .pill.urgent { border-color: var(--accent); }
-button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.pill-head, .row, footer button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .pill-head { display: flex; flex: 0 0 34px; align-items: center; justify-content: center; gap: 12px; min-width: 0; padding: 0 16px; }
 .expanded .pill-head { flex-basis: 42px; justify-content: flex-start; border-bottom: 1px solid var(--hairline); }
 .headline { overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
@@ -144,13 +154,15 @@ button { border: 0; background: none; color: inherit; font: inherit; cursor: poi
 .marks .mark { --size: 18px; }
 ul { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 li + li { border-top: 1px solid var(--rule); }
-li button { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: 14px; width: 100%; height: 57px; padding: 0 16px; text-align: left; }
-li button:hover { background: var(--surface-2); }
+.question { --permission-text: 72px; padding: 4px 16px 12px 54px; }
+.question :deep(pre) { flex: 0 1 auto; }
+.row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: 14px; width: 100%; height: 57px; padding: 0 16px; text-align: left; }
+.row:hover { background: var(--surface-2); }
 .row-mark { --size: 24px; grid-row: 1 / 3; grid-column: 1; }
-li strong, li button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li strong, .row > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 li strong { grid-row: 1; grid-column: 2; align-self: end; font-size: 14px; font-weight: 500; }
 li time { grid-row: 1; grid-column: 3; align-self: end; color: var(--text-faint); font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
-li button > span:last-child { grid-row: 2; grid-column: 2 / -1; align-self: start; margin-top: 2px; color: var(--text-dim); font-size: 12px; }
+.row > span:last-child { grid-row: 2; grid-column: 2 / -1; align-self: start; margin-top: 2px; color: var(--text-dim); font-size: 12px; }
 li .needsYou > span:last-child { color: var(--accent-soft); }
 footer { display: flex; flex: 0 0 38px; align-items: center; justify-content: space-between; padding: 0 16px; border-top: 1px solid var(--hairline); font-size: 12px; }
 footer button { padding: 4px 0; color: var(--text-dim); }

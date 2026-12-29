@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentRun, AgentSession, TerminalDescriptor } from "@lumard/contracts";
-import { buildMission, missionSummary, pillHeadline, pillSize, tightestUsage } from "./mission.js";
+import { buildMission, checkText, missionSummary, permissionHeight, pillHeadline, pillSize, tightestUsage } from "./mission.js";
 
 const now = Date.parse("2026-12-28T15:00:00Z");
 
@@ -11,7 +11,7 @@ const run = (overrides: Partial<AgentRun> = {}): AgentRun => ({
 
 const session = (overrides: Partial<AgentSession> = {}): AgentSession => ({
   pid: 42, agent: "claude", project: "Loja", cwd: "/p/loja", branch: "main", changedFiles: 2, state: "working",
-  since: "2026-12-28T14:30:00Z", startedAt: "2026-12-28T13:00:00Z", task: "corrige o CI", question: null, ...overrides
+  since: "2026-12-28T14:30:00Z", startedAt: "2026-12-28T13:00:00Z", task: "corrige o CI", question: null, permission: null, ...overrides
 });
 
 const terminal = (overrides: Partial<TerminalDescriptor> = {}): TerminalDescriptor => ({
@@ -90,7 +90,17 @@ describe("pill", () => {
     expect(pillSize(true, 2, false, 2).height).toBe(pillSize(true, 2, false).height + 81);
     expect(pillSize(false, 2, false, 1).width).toBeGreaterThan(pillSize(false, 2, false).width);
     const plan = (agent: string, ...used: number[]) => ({ agent, updatedAt: "", windows: used.map((usedPercent) => ({ label: "5h" as const, usedPercent, resetsAt: "" })) });
+    const permission = { id: "1-1", tool: "Bash", text: "npm test", blocked: null, careful: false };
+    expect(permissionHeight(permission)).toBe(78);
+    expect(permissionHeight({ ...permission, text: "x\n".repeat(30) })).toBe(132);
+    expect(pillSize(true, 2, true, 0, 78).height).toBe(276);
+    expect(pillSize(true, 6, true, 2, 132).height).toBe(600);
     expect(tightestUsage([])).toBeNull();
     expect(tightestUsage([plan("claude", 20, 41), plan("codex", 60, 5), plan("agy")])?.agent).toBe("codex");
+  });
+
+  it("never calls a check passed when that was not seen", () => {
+    const check = (passed: boolean | null, outdated = false) => checkText({ command: "npm test", passed, outdated });
+    expect([check(true), check(true, true), check(false), check(null)]).toEqual(["passou", "passou, mas há mudança depois", "falhou", "rodou, resultado não confirmado"]);
   });
 });

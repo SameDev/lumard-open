@@ -125,7 +125,7 @@ describe("contracts", () => {
   });
 
   it("validates the agent session contract", () => {
-    const session = { pid: 42, agent: "claude", project: "Horta", cwd: "/p/horta", branch: "main", changedFiles: 2, state: "needs_you", since: "2026-12-28T12:00:00Z", startedAt: "2026-12-28T11:00:00Z", task: null, question: "quer rodar Bash" };
+    const session = { pid: 42, agent: "claude", project: "Horta", cwd: "/p/horta", branch: "main", changedFiles: 2, state: "needs_you", since: "2026-12-28T12:00:00Z", startedAt: "2026-12-28T11:00:00Z", task: null, question: "quer rodar Bash", permission: { id: "7-9", tool: "Bash", text: "npm test", blocked: null, careful: false } };
     expect(agentSessionsResponseSchema.parse({ sessions: [session] }).sessions[0]?.state).toBe("needs_you");
     expect(() => agentSessionsResponseSchema.parse({ sessions: [{ ...session, state: "waiting" }] })).toThrow();
   });

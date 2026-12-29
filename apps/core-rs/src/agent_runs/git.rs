@@ -167,11 +167,15 @@ pub struct GitEvidence {
 }
 
 pub async fn collect_evidence(run: &RunRecord) -> GitEvidence {
-    let now_snapshot = snapshot(&run.project_path).await;
-    let diff = compare(&run.baseline, &now_snapshot);
+    evidence_since(&run.project_path, &run.baseline).await
+}
+
+pub async fn evidence_since(project_path: &str, baseline: &GitSnapshot) -> GitEvidence {
+    let now_snapshot = snapshot(project_path).await;
+    let diff = compare(baseline, &now_snapshot);
     let mut evidence = GitEvidence {
         branch: now_snapshot.branch.clone(),
-        baseline_branch: run.baseline.branch.clone(),
+        baseline_branch: baseline.branch.clone(),
         diff,
         ..GitEvidence::default()
     };
@@ -179,15 +183,12 @@ pub async fn collect_evidence(run: &RunRecord) -> GitEvidence {
         return evidence;
     }
     if evidence.diff.head_moved {
-        let range = format!("{}..HEAD", run.baseline.head);
-        evidence.commits = run_git(
-            &run.project_path,
-            &["log", "--format=%h %s", "-n", "20", &range],
-        )
-        .await
-        .map(|out| out.lines().map(str::to_string).collect())
-        .unwrap_or_default();
-        evidence.committed_files = run_git(&run.project_path, &["diff", "--name-only", &range])
+        let range = format!("{}..HEAD", baseline.head);
+        evidence.commits = run_git(project_path, &["log", "--format=%h %s", "-n", "20", &range])
+            .await
+            .map(|out| out.lines().map(str::to_string).collect())
+            .unwrap_or_default();
+        evidence.committed_files = run_git(project_path, &["diff", "--name-only", &range])
             .await
             .map(|out| out.lines().take(200).map(str::to_string).collect())
             .unwrap_or_default();
@@ -202,7 +203,7 @@ pub async fn collect_evidence(run: &RunRecord) -> GitEvidence {
     if !touched.is_empty() {
         let mut args: Vec<&str> = vec!["diff", "--numstat", "HEAD", "--"];
         args.extend(touched.iter().map(|path| path.as_str()));
-        evidence.stats = run_git(&run.project_path, &args)
+        evidence.stats = run_git(project_path, &args)
             .await
             .map(|out| parse_numstat(&out))
             .unwrap_or_default();

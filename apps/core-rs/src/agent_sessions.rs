@@ -11,6 +11,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::agent_permissions::{self, PermissionRequest};
 use crate::local::kwin::WindowInfo;
 use crate::local::project_path::git_targets;
 use crate::security::redaction::redact_sensitive_text;
@@ -19,6 +20,9 @@ use crate::tools::run_git;
 const AGENTS: [&str; 4] = ["claude", "codex", "opencode", "agy"];
 const MAX_TEXT_CHARS: usize = 160;
 const MAX_ANCESTORS: usize = 32;
+/// Hooks and status lines also start children, but those end right away.
+const COMMAND_MIN_AGE: Duration = Duration::from_secs(5);
+const PARALLEL_TOOL_MARGIN: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -47,6 +51,8 @@ pub struct AgentSession {
     pub started_at: String,
     pub task: Option<String>,
     pub question: Option<String>,
+    /// The oldest tool call waiting for a yes or a no that Lumard can send.
+    pub permission: Option<PermissionRequest>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -67,7 +73,7 @@ pub(crate) fn signal_dir() -> Option<PathBuf> {
 }
 
 /// The hooks write only when this directory exists.
-pub fn prepare() {
+pub fn prepare(db: &Arc<Mutex<Connection>>) {
     let Some(dir) = signal_dir() else { return };
     if let Err(error) = std::fs::DirBuilder::new()
         .recursive(true)
@@ -75,6 +81,10 @@ pub fn prepare() {
         .create(&dir)
     {
         tracing::warn!(%error, "não consegui preparar os sinais dos agentes");
+        return;
+    }
+    if let Err(error) = agent_permissions::switch(&dir, agent_permissions::is_enabled(db)) {
+        tracing::warn!(%error, "não consegui preparar as respostas aos agentes");
     }
 }
 
@@ -91,6 +101,12 @@ fn parse_stat(raw: &str) -> Option<Process> {
         tty: fields.get(4)?.parse().ok()?,
         start_ticks: fields.get(19)?.parse().ok()?,
     })
+}
+
+/// Tells a process from a later one with the same pid.
+pub(crate) fn process_start(pid: u32) -> Option<u64> {
+    parse_stat(&std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)
+        .map(|process| process.start_ticks)
 }
 
 fn own_processes() -> HashMap<u32, Process> {
@@ -179,7 +195,7 @@ fn started_at(process: &Process, boot: u64) -> SystemTime {
 
 /// Messages Claude Code sends itself (a background command ended, a reminder)
 /// also arrive as prompts, but say nothing about what the user asked for.
-fn is_internal_prompt(text: &str) -> bool {
+pub(crate) fn is_internal_prompt(text: &str) -> bool {
     [
         "<task-notification",
         "<system-reminder",
@@ -234,6 +250,8 @@ fn clean_text(text: &str) -> Option<String> {
 struct Signals {
     state: SessionState,
     since: Option<SystemTime>,
+    /// When the newest signal arrived.
+    latest: Option<SystemTime>,
     task: Option<String>,
     question: Option<String>,
 }
@@ -281,6 +299,7 @@ fn read_signals(dir: &Path, pid: u32, started: SystemTime) -> Signals {
         return Signals {
             state: SessionState::Unknown,
             since: None,
+            latest: None,
             task: None,
             question: None,
         };
@@ -292,6 +311,7 @@ fn read_signals(dir: &Path, pid: u32, started: SystemTime) -> Signals {
     Signals {
         state,
         since: Some(since),
+        latest: Some(at),
         task: (state != SessionState::Open)
             .then(|| request_text(&payload("prompt")?))
             .flatten(),
@@ -312,6 +332,9 @@ fn forget_dead(dir: &Path, processes: &HashMap<u32, Process>) {
             .split_once('.')
             .and_then(|(pid, _)| pid.parse::<u32>().ok());
         if pid.is_some_and(|pid| !processes.contains_key(&pid)) {
+            if let Some((agent, hook)) = agent_permissions::owner(&name.to_string_lossy()) {
+                agent_permissions::release(dir, agent, hook);
+            }
             let _ = std::fs::remove_file(entry.path());
         }
     }
@@ -360,7 +383,50 @@ fn known_projects(db: &Arc<Mutex<Connection>>) -> Vec<(String, String)> {
         .collect()
 }
 
+/// An approved command keeps `ask` as the newest signal until it ends. It shows
+/// up as a child of the agent that started after the question.
+fn runs_since(
+    processes: &HashMap<u32, Process>,
+    pid: u32,
+    since: SystemTime,
+    boot: u64,
+    now: SystemTime,
+    hooks: &[u32],
+) -> bool {
+    processes
+        .values()
+        .filter(|process| process.parent == pid && !hooks.contains(&process.pid))
+        .map(|process| started_at(process, boot))
+        .any(|started| {
+            started > since
+                && now
+                    .duration_since(started)
+                    .is_ok_and(|age| age >= COMMAND_MIN_AGE)
+        })
+}
+
+/// The question was settled in the terminal: the turn moved on after it. A tool
+/// that ended right after the question was already running beside it.
+fn answered_elsewhere(signals: &Signals, asked: SystemTime) -> bool {
+    let margin = match signals.state {
+        SessionState::Working => PARALLEL_TOOL_MARGIN,
+        SessionState::Done | SessionState::Open => Duration::ZERO,
+        SessionState::NeedsYou | SessionState::Unknown => return false,
+    };
+    signals.latest.is_some_and(|at| at > asked + margin)
+}
+
+/// A pending request of a listed session and the folder where it is answered.
+pub fn permission_of(pid: u32, id: &str) -> Option<(PathBuf, &'static str, PermissionRequest)> {
+    let dir = signal_dir()?;
+    let found = scan(&dir).into_iter().find(|found| found.pid == pid)?;
+    let request = found.permission.filter(|request| request.id == id)?;
+    Some((dir, found.agent, request))
+}
+
 struct Found {
+    running: bool,
+    permission: Option<PermissionRequest>,
     agent: &'static str,
     pid: u32,
     cwd: String,
@@ -388,7 +454,32 @@ fn scan(dir: &Path) -> Vec<Found> {
             let started = started_at(process, boot);
             let mut signals = read_signals(dir, process.pid, started);
             keep_task(tasks, process.pid, process.start_ticks, &mut signals);
+            let now = SystemTime::now();
+            let mut requests = agent_permissions::pending(dir, process.pid, |hook| {
+                processes
+                    .get(&hook)
+                    .filter(|child| child.parent == process.pid)
+                    .map(|child| child.start_ticks)
+            });
+            let hooks: Vec<u32> = requests.iter().map(|request| request.hook).collect();
+            let runs = |since| runs_since(&processes, process.pid, since, boot, now, &hooks);
+            requests.retain(|request| {
+                let answered = answered_elsewhere(&signals, request.since) || runs(request.since);
+                if answered {
+                    agent_permissions::release(dir, process.pid, request.hook);
+                }
+                !answered
+            });
+            let permission = requests.into_iter().next();
+            if let Some(request) = &permission {
+                signals.state = SessionState::NeedsYou;
+                signals.since = Some(request.since);
+                signals.question = Some(format!("quer permissão para usar {}", request.tool));
+            }
+            let running = permission.is_none() && signals.since.is_some_and(runs);
             Some(Found {
+                running,
+                permission,
                 agent,
                 pid: process.pid,
                 cwd: std::fs::read_link(format!("/proc/{}/cwd", process.pid))
@@ -441,10 +532,48 @@ pub async fn list(db: &Arc<Mutex<Connection>>) -> Vec<AgentSession> {
                 started_at: iso(found.started),
                 task: found.signals.task,
                 question: found.signals.question,
+                permission: found.permission,
             }
         }
     }))
     .await
+}
+
+/// A session stopped on a question, without the Git details of `list`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WaitingSession {
+    pub pid: u32,
+    pub agent: &'static str,
+    pub project: String,
+    pub since: SystemTime,
+    /// A command is running, so the question may already be answered.
+    pub running: bool,
+}
+
+pub async fn waiting(db: &Arc<Mutex<Connection>>) -> Vec<WaitingSession> {
+    let Some(dir) = signal_dir() else {
+        return Vec::new();
+    };
+    let mut found = tokio::task::spawn_blocking(move || scan(&dir))
+        .await
+        .unwrap_or_default();
+    found.retain(|found| found.signals.state == SessionState::NeedsYou);
+    if found.is_empty() {
+        return Vec::new();
+    }
+    let known = known_projects(db);
+    found
+        .into_iter()
+        .filter_map(|found| {
+            Some(WaitingSession {
+                pid: found.pid,
+                agent: found.agent,
+                project: project_label(&known, &found.cwd),
+                since: found.signals.since?,
+                running: found.running,
+            })
+        })
+        .collect()
 }
 
 fn parse_branch(status: &str) -> Option<String> {
@@ -513,6 +642,24 @@ mod tests {
             .unwrap()
             .set_modified(SystemTime::now() - Duration::from_secs(age_seconds))
             .unwrap();
+    }
+
+    #[test]
+    fn a_command_started_after_the_question_means_it_was_answered() {
+        let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as u64;
+        let at = |seconds: u64| UNIX_EPOCH + Duration::from_secs(1_000 + seconds);
+        let child = |parent: u32, seconds: u64| {
+            let (pid, mut process) = process(20, parent, 0, "bash");
+            process.start_ticks = seconds * ticks;
+            HashMap::from([(pid, process)])
+        };
+        let runs = |processes: &HashMap<u32, Process>, now: u64| {
+            runs_since(processes, 10, at(100), 1_000, at(now), &[])
+        };
+        assert!(runs(&child(10, 110), 200));
+        assert!(!runs(&child(10, 90), 200));
+        assert!(!runs(&child(10, 198), 200));
+        assert!(!runs(&child(11, 110), 200));
     }
 
     fn long_ago() -> SystemTime {

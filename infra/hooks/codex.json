@@ -50,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cat > /dev/null; d=\"$XDG_RUNTIME_DIR/lumard-agents\"; [ -d \"$d\" ] && : > \"$d/$PPID.done\"; exit 0",
+            "command": "d=\"$XDG_RUNTIME_DIR/lumard-agents\"; [ -d \"$d\" ] || exit 0; umask 077; cat > \"$d/$PPID.done\"; exit 0",
             "timeout": 5
           }
         ]

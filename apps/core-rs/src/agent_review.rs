@@ -2,7 +2,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::agent_runs::{self, RunRecord};
+use crate::agent_runs::{self, GitSnapshot, RunRecord};
 use crate::security::redaction::redact_sensitive_text;
 use crate::tools::run_git;
 use crate::util::now;
@@ -103,23 +103,28 @@ fn as_added_lines(content: &str) -> String {
 /// path the run's Git evidence lists can be asked for, so this never becomes
 /// a way to read arbitrary files.
 pub async fn file_diff(run: &RunRecord, path: &str) -> Result<FileDiff, String> {
+    diff_since(&run.project_path, &run.baseline, path).await
+}
+
+pub async fn diff_since(
+    project_path: &str,
+    baseline: &GitSnapshot,
+    path: &str,
+) -> Result<FileDiff, String> {
     if !is_safe_relative(path) {
         return Err("Caminho inválido.".to_string());
     }
-    let evidence = agent_runs::collect_evidence(run).await;
+    let evidence = agent_runs::evidence_since(project_path, baseline).await;
     if !agent_runs::changed_paths(&evidence).contains(path) {
         return Err("Este arquivo não está entre as mudanças desta sessão.".to_string());
     }
-    let tracked = run_git(
-        &run.project_path,
-        &["ls-files", "--error-unmatch", "--", path],
-    )
-    .await
-    .is_ok();
+    let tracked = run_git(project_path, &["ls-files", "--error-unmatch", "--", path])
+        .await
+        .is_ok();
     let raw = if tracked {
-        run_git(&run.project_path, &["diff", &run.baseline.head, "--", path]).await?
+        run_git(project_path, &["diff", &baseline.head, "--", path]).await?
     } else {
-        let root = std::fs::canonicalize(&run.project_path).map_err(|error| error.to_string())?;
+        let root = std::fs::canonicalize(project_path).map_err(|error| error.to_string())?;
         let file = std::fs::canonicalize(root.join(path))
             .map_err(|_| "O arquivo não existe mais.".to_string())?;
         if !file.starts_with(&root) {
