@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from "vue";
 import type { FinishFocusInput, FocusOutcome, FocusPreferences, FocusSession, Project, StartFocusInput } from "@lumard/contracts";
 import { useVisibleTicker } from "../../composables/useVisibleTicker.js";
+import TimeField from "../TimeField.vue";
 import { focusOutcomeLabels, focusPresetLabels, focusStateLabels, formatCountdown, isActiveState, needsResult, secondsLeft } from "../../lib/focus.js";
 
 const props = defineProps<{
@@ -106,7 +107,7 @@ function endNow(id: string) {
       <label class="focus-field"><span>Tipo</span><select v-model="form.preset" class="select"><option v-for="preset in presets.filter((item) => item !== 'custom')" :key="preset" :value="preset">{{ focusPresetLabels[preset] }}</option></select></label>
       <label class="focus-field"><span>Projeto</span><select v-model="form.projectId" class="select"><option value="">Sem projeto</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select></label>
       <label class="focus-field"><span>Ciclos</span><input v-model="form.cycles" type="number" min="1" max="8" placeholder="padrão do tipo" /></label>
-      <label class="focus-field"><span>Parar às</span><input v-model="form.deadline" type="time" /></label>
+      <label class="focus-field"><span>Parar às</span><TimeField v-model="form.deadline" /></label>
       <div class="focus-form-actions"><button class="panel-action primary-action" type="submit" :disabled="busy || !form.goal.trim()"><i class="icon-[lucide--play]" /> Iniciar foco</button><small>Se os ciclos não couberem antes do limite, o Lumard diz quantos cabem e não inicia.</small></div>
     </form>
   </section>
