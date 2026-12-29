@@ -321,6 +321,32 @@ fn allow_media_permissions(window: &tauri::WebviewWindow) {
     });
 }
 
+/// KWin draws the active full-screen window above "always on top" windows and
+/// ordinary notifications, but below critical ones, a type GTK has no name for.
+/// It only takes effect before the window is first shown.
+#[cfg(target_os = "linux")]
+fn float_over_fullscreen(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    use gtk::{gdk, prelude::WidgetExt};
+    let gtk_window = window.gtk_window()?;
+    gtk_window.realize();
+    if let Some(surface) = gtk_window.window() {
+        let types = [
+            "_KDE_NET_WM_WINDOW_TYPE_CRITICAL_NOTIFICATION",
+            "_NET_WM_WINDOW_TYPE_NOTIFICATION",
+        ]
+        .map(|name| gdk::Atom::intern(name).value() as std::ffi::c_ulong);
+        gdk::property_change(
+            &surface,
+            &gdk::Atom::intern("_NET_WM_WINDOW_TYPE"),
+            &gdk::Atom::intern("ATOM"),
+            32,
+            gdk::PropMode::Replace,
+            gdk::ChangeData::ULongs(&types),
+        );
+    }
+    Ok(())
+}
+
 fn app_url(path: &str) -> WebviewUrl {
     #[cfg(debug_assertions)]
     {
@@ -495,7 +521,7 @@ pub fn run() {
                 .always_on_top(true)
                 .skip_taskbar(true)
                 .build()?;
-            WebviewWindowBuilder::new(app, "pill", app_url("index.html?mode=pill"))
+            let pill = WebviewWindowBuilder::new(app, "pill", app_url("index.html?mode=pill"))
                 .title("Lumard · Agentes")
                 .inner_size(230.0, 36.0)
                 .min_inner_size(230.0, 36.0)
@@ -513,6 +539,8 @@ pub fn run() {
                 .always_on_top(true)
                 .skip_taskbar(true)
                 .build()?;
+            #[cfg(target_os = "linux")]
+            float_over_fullscreen(&pill)?;
             if !pill_hidden_marker(app.handle()).is_some_and(|marker| marker.exists()) {
                 show_pill(app.handle());
             }
