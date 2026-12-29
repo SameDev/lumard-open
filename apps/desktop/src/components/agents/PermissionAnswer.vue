@@ -46,8 +46,8 @@ async function answer(allow: boolean) {
     <template v-else>
       <pre tabindex="0" :aria-label="`O que o agente quer fazer com ${permission.tool}`">{{ permission.text }}</pre>
       <div class="answers">
-        <button type="button" class="log-go" :disabled="disabled || busy || !armed" @click="answer(true)">{{ confirming ? "Permitir mesmo" : "Permitir" }}</button>
-        <button type="button" class="log-nogo" :disabled="disabled || busy || !armed" @click="answer(false)">Negar</button>
+        <button type="button" class="action-primary" :disabled="disabled || busy || !armed" @click="answer(true)">{{ confirming ? "Permitir mesmo" : "Permitir" }}</button>
+        <button type="button" class="action-secondary" :disabled="disabled || busy || !armed" @click="answer(false)">Negar</button>
         <span v-if="error" role="alert">{{ error }}</span>
         <span v-else-if="confirming">Altera ou publica algo. Confirma?</span>
       </div>
@@ -57,10 +57,10 @@ async function answer(allow: boolean) {
 
 <style scoped>
 .permission { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-pre { max-height: var(--permission-text, 180px); margin: 0; padding: 0 0 0 12px; overflow: auto; border-left: 1px solid var(--hairline-strong); color: var(--text); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-p { margin: 0; color: var(--text-dim); font-size: 13px; line-height: 1.45; }
+pre { max-height: var(--permission-text, 180px); margin: 0; padding: 0 0 0 12px; overflow: auto; border-left: 2px solid var(--turn); color: var(--text); font-family: var(--font-mono); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+p { margin: 0; color: var(--text-dim); font-size: 14px; line-height: 1.45; }
 .answers { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .answers button { flex: none; }
-.answers span { overflow: hidden; color: var(--accent-soft); font-size: 12px; line-height: 1.3; }
+.answers span { overflow: hidden; color: var(--turn-text); font-size: 14px; line-height: 1.3; }
 button:disabled { cursor: default; opacity: .5; }
 </style>

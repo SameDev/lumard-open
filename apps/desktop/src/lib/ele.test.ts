@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LumardEvent } from "@lumard/contracts";
-import { gazeToward, reactionForEvent, resolveMood, sleepAfterMs } from "./ena.js";
-import { maskPose } from "./voiceStage.js";
+import { gazeToward, reactionForEvent, resolveMood, sleepAfterMs } from "./ele.js";
 
 const event = (type: LumardEvent["type"], payload: Record<string, unknown> = {}): LumardEvent => ({ eventId: "e", timestamp: "t", type, payload });
 
@@ -64,19 +63,7 @@ describe("gazeToward", () => {
     expect(gazeToward({ x: -400, y: 50 }, box).x).toBeLessThan(-0.9);
   });
 
-  it("stays centered when the pointer is on the mask", () => {
+  it("stays centered when the pointer is on the mascot", () => {
     expect(gazeToward({ x: 50, y: 50 }, box)).toEqual({ x: 0, y: 0 });
-  });
-});
-
-describe("maskPose moods", () => {
-  it("colors state by tint", () => {
-    expect(maskPose("error", 0).tint).toBe("danger");
-    expect(maskPose("happy", 0).tint).toBe("ok");
-    expect(maskPose("alert", 0).tint).toBe("warn");
-  });
-
-  it("closes the eyes asleep", () => {
-    expect(maskPose("sleeping", 0).eye).toBeLessThan(0.1);
   });
 });

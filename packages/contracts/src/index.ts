@@ -343,7 +343,9 @@ export type Routine = z.infer<typeof routineSchema>;
 export const createRoutineInputSchema = z.object({ name: z.string().trim().min(1).max(100), prompt: z.string().trim().min(1).max(8_000), dailyAt: dailyAtSchema.optional(), eventTrigger: routineEventTriggerSchema.optional() });
 export const updateRoutineInputSchema = z.object({ enabled: z.boolean().optional(), dailyAt: dailyAtSchema.nullable().optional(), eventTrigger: routineEventTriggerSchema.nullable().optional() });
 
-export const uiPreferencesSchema = z.object({ defaultMode: z.enum(["auto", "private", "fast", "think"]), voiceReplies: z.boolean(), localControl: z.boolean().default(false), systemNotifications: z.boolean().default(false) });
+export const uiThemeSchema = z.enum(["system", "light", "dark"]);
+export type UiTheme = z.infer<typeof uiThemeSchema>;
+export const uiPreferencesSchema = z.object({ defaultMode: z.enum(["auto", "private", "fast", "think"]), voiceReplies: z.boolean(), localControl: z.boolean().default(false), systemNotifications: z.boolean().default(false), theme: uiThemeSchema.default("system") });
 export type UiPreferences = z.infer<typeof uiPreferencesSchema>;
 export const updateUiPreferencesInputSchema = uiPreferencesSchema;
 

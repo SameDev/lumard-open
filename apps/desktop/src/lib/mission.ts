@@ -134,13 +134,13 @@ export function pillHeadline(mission: Record<MissionGroup, MissionItem[]>): stri
 export const pillMarks = 5;
 const visibleRows = 6;
 const maxHeight = 600;
-const questionColumns = 45;
+const questionColumns = 40;
 
 /** The open question under its row: up to four lines of text, then the buttons. */
 export function permissionHeight(permission: AgentPermission): number {
   if (permission.blocked) return 58;
   const lines = permission.text.split("\n").reduce((total, line) => total + Math.max(1, Math.ceil(line.length / questionColumns)), 0);
-  return 60 + Math.min(lines, 4) * 18;
+  return 68 + Math.min(lines, 4) * 21;
 }
 
 /** Heights follow the fixed rows of `AgentPill.vue`. */

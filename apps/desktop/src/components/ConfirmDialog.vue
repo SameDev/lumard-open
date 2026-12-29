@@ -13,7 +13,7 @@ watch(() => confirmState.open, (open) => {
   <Transition name="confirm">
     <div v-if="confirmState.open" class="modal-backdrop confirm-backdrop" @click.self="resolveConfirm(false)">
       <div ref="dialogEl" class="confirm-dialog" :class="{ danger: confirmState.danger }" role="alertdialog" aria-modal="true" :aria-label="confirmState.title" tabindex="-1" @keydown.esc="resolveConfirm(false)">
-        <div class="confirm-icon"><i class="fa-solid" :class="confirmState.danger ? 'fa-triangle-exclamation' : 'fa-circle-question'" /></div>
+        <div class="confirm-icon"><i :class="confirmState.danger ? 'icon-[lucide--triangle-alert]' : 'icon-[lucide--circle-question-mark]'" /></div>
         <h2>{{ confirmState.title }}</h2>
         <p>{{ confirmState.message }}</p>
         <div class="confirm-actions">

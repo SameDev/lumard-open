@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import EnaMask from "../voice/EnaMask.vue";
 
 const props = defineProps<{ label: string; values: Array<number | null>; max?: number; format: (value: number) => string }>();
 
@@ -40,7 +39,7 @@ const ready = computed(() => props.values.length > 1);
       <polyline class="trace" :points="line" />
     </svg>
     </div>
-    <p v-else class="waiting"><EnaMask stage="thinking" :size="32" />coletando leituras…</p>
+    <p v-else class="waiting">Coletando leituras…</p>
   </div>
 </template>
 
@@ -57,30 +56,18 @@ const ready = computed(() => props.values.length > 1);
 }
 
 .series-head b {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-weight: 500;
 }
 
 .series-head span {
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
 .plot {
   position: relative;
-}
-
-.plot svg {
-  animation: series-reveal 1s var(--ease) both;
-}
-
-@keyframes series-reveal {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
 }
 
 svg {
@@ -94,7 +81,7 @@ svg {
   right: 4px;
   color: var(--text-faint);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -133,6 +120,6 @@ svg {
   margin: 0;
   place-items: center;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: 14px;
 }
 </style>

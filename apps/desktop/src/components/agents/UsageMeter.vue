@@ -22,11 +22,11 @@ defineProps<{ usage: AgentUsage; now: number }>();
 .usage { display: flex; align-items: center; gap: 14px; min-width: 0; height: 34px; }
 .usage-mark { --size: 16px; }
 .usage-mark :deep(svg) { opacity: 1; }
-.window { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; color: var(--text-dim); font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+.window { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; color: var(--text-dim); font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
 strong { min-width: 4ch; color: var(--text); font-weight: 400; text-align: right; }
-progress { flex: 1; min-width: 0; height: 3px; overflow: hidden; border: 0; border-radius: 2px; background: var(--hairline-strong); appearance: none; }
+progress { flex: 1; min-width: 0; height: 5px; overflow: hidden; border: 0; border-radius: 2px; background: var(--hairline-strong); appearance: none; }
 progress::-webkit-progress-bar { background: var(--hairline-strong); }
 progress::-webkit-progress-value { background: var(--text-dim); }
-.high strong { color: var(--accent-soft); }
-.high progress::-webkit-progress-value { background: var(--accent); }
+.high strong { color: var(--warn); font-weight: 600; }
+.high progress::-webkit-progress-value { background: var(--warn); }
 </style>

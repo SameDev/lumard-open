@@ -14,7 +14,7 @@ const localControl = ref(false);
 const { mission, usage, now, loaded, error, refresh } = useMission(() => localControl.value);
 
 const items = computed(() => [...mission.value.needsYou, ...mission.value.working, ...mission.value.done, ...mission.value.open]);
-const headline = computed(() => (error.value ? "Lumard sem resposta" : loaded.value ? pillHeadline(mission.value) : "lendo a máquina…"));
+const headline = computed(() => (error.value ? "Lumard sem resposta" : loaded.value ? pillHeadline(mission.value) : "Lendo a máquina…"));
 const urgent = computed(() => mission.value.needsYou.length > 0 || clashing(mission.value).length > 0);
 const expanded = ref(false);
 const note = ref("");
@@ -96,7 +96,6 @@ function hide() {
 onMounted(async () => {
   document.documentElement.style.background = "transparent";
   document.body.style.background = "transparent";
-  document.body.style.minWidth = "0";
   document.body.style.overflow = "hidden";
   if (!token.value) {
     try { token.value = (await invoke<string>("read_local_auth_token")).trim(); }
@@ -109,7 +108,7 @@ onMounted(async () => {
 
 <template>
   <main class="pill" :class="{ expanded, urgent }" @pointerenter="keepOpen" @pointerleave="collapseSoon">
-    <button type="button" class="pill-head" :aria-expanded="expanded" title="Clique para ver os agentes · arraste para mover" @pointerdown="pointerDown" @pointermove="pointerMove" @click="toggle">
+    <button type="button" class="pill-head" :aria-expanded="expanded" title="Clique para ver os agentes. Arraste para mover." @pointerdown="pointerDown" @pointermove="pointerMove" @click="toggle">
       <span v-if="items.length && !expanded" class="marks" aria-hidden="true"><AgentMark v-for="item in items.slice(0, pillMarks)" :key="item.key" :agent="item.agent" :group="item.group" /></span>
       <span class="headline" aria-live="polite">{{ headline }}</span>
       <span v-if="tightest && !expanded" class="limits"><AgentMark :agent="tightest.agent" group="open" class="limits-mark" /><span v-for="window in tightest.windows" :key="window.label" :class="{ high: window.usedPercent >= usageWarning }">{{ window.label }} {{ Math.round(window.usedPercent) }}%</span></span>
@@ -130,8 +129,8 @@ onMounted(async () => {
       <footer>
         <p v-if="note" role="alert">{{ note }}</p>
         <template v-else>
-          <button type="button" @click="openPage">ver todos no Lumard</button>
-          <button type="button" @click="hide">esconder</button>
+          <button type="button" @click="openPage">Ver todos no Lumard</button>
+          <button type="button" @click="hide">Esconder</button>
         </template>
       </footer>
     </template>
@@ -139,32 +138,32 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.pill { display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; border: 1px solid var(--hairline-strong); border-radius: 18px; --mark-ground: var(--surface-0); background: var(--surface-0); color: var(--text); user-select: none; }
-.pill.urgent { border-color: var(--accent); }
+.pill { display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; border: 1px solid var(--hairline-strong); border-radius: 18px; --mark-ground: var(--bg); background: var(--bg); color: var(--text); user-select: none; }
+.pill.urgent { border-color: var(--turn); }
 .pill-head, .row, footer button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .pill-head { display: flex; flex: 0 0 34px; align-items: center; justify-content: center; gap: 12px; min-width: 0; padding: 0 16px; }
 .expanded .pill-head { flex-basis: 42px; justify-content: flex-start; border-bottom: 1px solid var(--hairline); }
 .headline { overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.limits { display: flex; flex: none; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid var(--hairline-strong); color: var(--text-dim); font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.limits { display: flex; flex: none; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid var(--hairline-strong); color: var(--text-dim); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .limits-mark { --size: 14px; }
 .limits-mark :deep(svg) { opacity: 1; }
-.limits .high { color: var(--accent-soft); }
+.limits .high { color: var(--warn); }
 .plans { flex: none; padding: 6px 16px; border-top: 1px solid var(--hairline); }
 .marks { display: flex; flex: none; align-items: center; gap: 10px; }
 .marks .mark { --size: 18px; }
 ul { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 li + li { border-top: 1px solid var(--rule); }
-.question { --permission-text: 72px; padding: 4px 16px 12px 54px; }
+.question { --permission-text: 84px; padding: 4px 16px 12px 54px; }
 .question :deep(pre) { flex: 0 1 auto; }
 .row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: 14px; width: 100%; height: 57px; padding: 0 16px; text-align: left; }
 .row:hover { background: var(--surface-2); }
 .row-mark { --size: 24px; grid-row: 1 / 3; grid-column: 1; }
 li strong, .row > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 li strong { grid-row: 1; grid-column: 2; align-self: end; font-size: 14px; font-weight: 500; }
-li time { grid-row: 1; grid-column: 3; align-self: end; color: var(--text-faint); font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
-.row > span:last-child { grid-row: 2; grid-column: 2 / -1; align-self: start; margin-top: 2px; color: var(--text-dim); font-size: 12px; }
-li .needsYou > span:last-child, li .clash > span:last-child { color: var(--accent-soft); }
-footer { display: flex; flex: 0 0 38px; align-items: center; justify-content: space-between; padding: 0 16px; border-top: 1px solid var(--hairline); font-size: 12px; }
+li time { grid-row: 1; grid-column: 3; align-self: end; color: var(--text-faint); font-size: 13px; font-variant-numeric: tabular-nums; }
+.row > span:last-child { grid-row: 2; grid-column: 2 / -1; align-self: start; margin-top: 2px; color: var(--text-dim); font-size: 13px; }
+li .needsYou > span:last-child, li .clash > span:last-child { color: var(--turn-text); }
+footer { display: flex; flex: 0 0 38px; align-items: center; justify-content: space-between; padding: 0 16px; border-top: 1px solid var(--hairline); font-size: 13px; }
 footer button { padding: 4px 0; color: var(--text-dim); }
 footer button:hover { color: var(--text); }
 footer p { overflow: hidden; margin: 0; color: var(--danger); text-overflow: ellipsis; white-space: nowrap; }

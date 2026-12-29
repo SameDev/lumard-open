@@ -676,13 +676,28 @@ async fn settings_roundtrip() {
     assert_eq!(initial["preferences"]["defaultMode"], "auto");
 
     let updated = body_json(
-        app.oneshot(req("PATCH", "/v1/settings", "secret", json!({ "defaultMode": "fast", "voiceReplies": true, "localControl": false, "systemNotifications": true })))
+        app.clone().oneshot(req("PATCH", "/v1/settings", "secret", json!({ "defaultMode": "fast", "voiceReplies": true, "localControl": false, "systemNotifications": true })))
             .await
             .unwrap(),
     )
     .await;
     assert_eq!(updated["preferences"]["defaultMode"], "fast");
     assert_eq!(updated["preferences"]["voiceReplies"], true);
+    assert_eq!(updated["preferences"]["theme"], "system");
+
+    let themed = body_json(
+        app.clone()
+            .oneshot(req(
+                "PATCH",
+                "/v1/settings",
+                "secret",
+                json!({ "defaultMode": "fast", "voiceReplies": true, "theme": "dark" }),
+            ))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(themed["preferences"]["theme"], "dark");
 }
 
 #[tokio::test]

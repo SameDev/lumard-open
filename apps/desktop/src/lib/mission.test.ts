@@ -91,10 +91,10 @@ describe("pill", () => {
     expect(pillSize(false, 2, false, 1).width).toBeGreaterThan(pillSize(false, 2, false).width);
     const plan = (agent: string, ...used: number[]) => ({ agent, updatedAt: "", windows: used.map((usedPercent) => ({ label: "5h" as const, usedPercent, resetsAt: "" })) });
     const permission = { id: "1-1", tool: "Bash", text: "npm test", blocked: null, careful: false };
-    expect(permissionHeight(permission)).toBe(78);
-    expect(permissionHeight({ ...permission, text: "x\n".repeat(30) })).toBe(132);
-    expect(pillSize(true, 2, true, 0, 78).height).toBe(276);
-    expect(pillSize(true, 6, true, 2, 132).height).toBe(600);
+    expect(permissionHeight(permission)).toBe(89);
+    expect(permissionHeight({ ...permission, text: "x\n".repeat(30) })).toBe(152);
+    expect(pillSize(true, 2, true, 0, 89).height).toBe(287);
+    expect(pillSize(true, 6, true, 2, 152).height).toBe(600);
     expect(tightestUsage([])).toBeNull();
     expect(tightestUsage([plan("claude", 20, 41), plan("codex", 60, 5), plan("agy")])?.agent).toBe("codex");
   });

@@ -22,11 +22,12 @@ const { snapshot, sources, activeSource, activeSourceId, activeHistory, casaosMi
 type Filter = "all" | "running" | "stopped";
 const filter = ref<Filter>("all");
 
-const actionLabels: Record<InfraContainerAction, string> = { start: "iniciar", stop: "parar", restart: "reiniciar" };
+const actionLabels: Record<InfraContainerAction, string> = { start: "Iniciar", stop: "Parar", restart: "Reiniciar" };
+const stateLabels: Record<string, string> = { running: "Rodando", stopped: "Parado", paused: "Pausado", restarting: "Reiniciando", unknown: "Desconhecido" };
 const filterLabels: Array<{ key: Filter; label: string }> = [
-  { key: "all", label: "todos" },
-  { key: "running", label: "rodando" },
-  { key: "stopped", label: "parados" }
+  { key: "all", label: "Todos" },
+  { key: "running", label: "Rodando" },
+  { key: "stopped", label: "Parados" }
 ];
 
 const host = computed(() => activeSource.value?.host ?? null);
@@ -167,8 +168,7 @@ onUnmounted(() => {
   <div class="infra">
     <header class="infra-head">
       <div class="infra-title">
-        <h1><i class="fa-solid fa-server h-icon" aria-hidden="true" />Infra</h1>
-        <p>telemetria ao vivo · leitura a cada 5 s</p>
+        <p>Leitura a cada 5 segundos</p>
       </div>
       <div class="infra-tools">
         <div v-if="sources.length" class="infra-sources" role="tablist" aria-label="Fontes de infraestrutura">
@@ -186,7 +186,7 @@ onUnmounted(() => {
           </button>
         </div>
         <time class="infra-stamp">{{ updatedAt }}</time>
-        <button type="button" class="log-link" :disabled="loading" @click="load">atualizar</button>
+        <button type="button" class="action-link" :disabled="loading" @click="load">Atualizar</button>
       </div>
     </header>
 
@@ -212,10 +212,10 @@ onUnmounted(() => {
             />
           </div>
           <dl v-if="host" class="infra-facts">
-            <div><dt>rede ↓</dt><dd>{{ formatRate(lastSample?.rxRate ?? null) }}</dd></div>
-            <div><dt>rede ↑</dt><dd>{{ formatRate(lastSample?.txRate ?? null) }}</dd></div>
-            <div v-if="host.uptimeSeconds !== null"><dt>ligado há</dt><dd>{{ uptimeLabel(host.uptimeSeconds) }}</dd></div>
-            <div><dt>containers</dt><dd>{{ runningCount }} de {{ containers.length }} rodando</dd></div>
+            <div><dt>Rede ↓</dt><dd>{{ formatRate(lastSample?.rxRate ?? null) }}</dd></div>
+            <div><dt>Rede ↑</dt><dd>{{ formatRate(lastSample?.txRate ?? null) }}</dd></div>
+            <div v-if="host.uptimeSeconds !== null"><dt>Ligado há</dt><dd>{{ uptimeLabel(host.uptimeSeconds) }}</dd></div>
+            <div><dt>Containers</dt><dd>{{ runningCount }} de {{ containers.length }} rodando</dd></div>
           </dl>
         </InfraPanel>
 
@@ -229,9 +229,9 @@ onUnmounted(() => {
       </div>
 
       <div class="infra-column">
-      <InfraPanel title="Processos da máquina" :meta="`${hostProcesses.length} exibidos · seu usuário`">
+      <InfraPanel title="Processos da máquina" :meta="`${hostProcesses.length} do seu usuário`">
         <div class="infra-filters">
-          <input v-model="processFilter" class="infra-search" type="search" placeholder="filtrar por nome…" aria-label="Filtrar processos" @input="refreshHostProcesses" />
+          <input v-model="processFilter" class="infra-search" type="search" placeholder="Filtrar por nome…" aria-label="Filtrar processos" @input="refreshHostProcesses" />
         </div>
         <p v-if="processesError" class="log-error">{{ processesError }}</p>
         <div class="infra-procs">
@@ -239,11 +239,11 @@ onUnmounted(() => {
             <thead>
               <tr>
                 <SortHeader label="PID" :active="processOrder.key === 'pid'" :dir="processOrder.dir" @sort="sortProcesses('pid')" />
-                <SortHeader label="nome" :active="processOrder.key === 'name'" :dir="processOrder.dir" @sort="sortProcesses('name')" />
+                <SortHeader label="Nome" :active="processOrder.key === 'name'" :dir="processOrder.dir" @sort="sortProcesses('name')" />
                 <SortHeader label="CPU" :active="processOrder.key === 'cpu'" :dir="processOrder.dir" @sort="sortProcesses('cpu')" />
-                <SortHeader label="mem" :active="processOrder.key === 'memory'" :dir="processOrder.dir" @sort="sortProcesses('memory')" />
-                <SortHeader label="tempo" :active="processOrder.key === 'elapsed'" :dir="processOrder.dir" @sort="sortProcesses('elapsed')" />
-                <SortHeader label="comando" :active="processOrder.key === 'command'" :dir="processOrder.dir" @sort="sortProcesses('command')" />
+                <SortHeader label="Mem" :active="processOrder.key === 'memory'" :dir="processOrder.dir" @sort="sortProcesses('memory')" />
+                <SortHeader label="Tempo" :active="processOrder.key === 'elapsed'" :dir="processOrder.dir" @sort="sortProcesses('elapsed')" />
+                <SortHeader label="Comando" :active="processOrder.key === 'command'" :dir="processOrder.dir" @sort="sortProcesses('command')" />
                 <th />
               </tr>
             </thead>
@@ -252,8 +252,8 @@ onUnmounted(() => {
                 <td>{{ proc.pid }}</td><td>{{ proc.name }}</td><td>{{ proc.cpuPercent }}%</td><td>{{ proc.memoryPercent }}%</td><td>{{ elapsedLabel(proc.elapsedSeconds) }}</td>
                 <td class="infra-cmd" :title="proc.command">{{ proc.command }}</td>
                 <td class="infra-proc-act">
-                  <template v-if="pendingKill(proc)"><button type="button" class="log-go" @click="emit('review')">Revisar</button><button type="button" class="log-nogo" @click="emit('reject', pendingKill(proc)!.id)">NO-GO</button></template>
-                  <button v-else type="button" class="infra-act infra-danger" @click="askKill(proc)">encerrar</button>
+                  <template v-if="pendingKill(proc)"><button type="button" class="action-primary" @click="emit('review')">Revisar</button><button type="button" class="action-secondary" @click="emit('reject', pendingKill(proc)!.id)">Recusar</button></template>
+                  <button v-else type="button" class="infra-act infra-danger" @click="askKill(proc)">Encerrar</button>
                 </td>
               </tr>
             </tbody>
@@ -262,23 +262,23 @@ onUnmounted(() => {
         </div>
       </InfraPanel>
 
-      <InfraPanel title="Containers" :meta="`${runningCount} rodando · ${stoppedCount} parados`">
+      <InfraPanel title="Containers" :meta="`${runningCount} rodando, ${stoppedCount} ${stoppedCount === 1 ? 'parado' : 'parados'}`">
         <div class="infra-filters" role="group" aria-label="Filtrar containers">
           <button v-for="item in filterLabels" :key="item.key" type="button" :class="['infra-chip', { active: filter === item.key }]" :aria-pressed="filter === item.key" @click="filter = item.key">
             {{ item.label }} <small>{{ counts[item.key] }}</small>
           </button>
-          <input v-model="containerQuery" class="infra-search" type="search" placeholder="filtrar por nome, imagem, porta…" aria-label="Filtrar containers" />
+          <input v-model="containerQuery" class="infra-search" type="search" placeholder="Filtrar por nome, imagem, porta…" aria-label="Filtrar containers" />
         </div>
 
         <div v-if="visibleContainers.length" class="infra-procs infra-containers">
           <table>
             <thead>
               <tr>
-                <SortHeader label="container" :active="containerSort.key === 'name'" :dir="containerSort.dir" @sort="sortContainers('name')" />
-                <SortHeader label="estado" :active="containerSort.key === 'state'" :dir="containerSort.dir" @sort="sortContainers('state')" />
+                <SortHeader label="Container" :active="containerSort.key === 'name'" :dir="containerSort.dir" @sort="sortContainers('name')" />
+                <SortHeader label="Estado" :active="containerSort.key === 'state'" :dir="containerSort.dir" @sort="sortContainers('state')" />
                 <SortHeader label="CPU" :active="containerSort.key === 'cpu'" :dir="containerSort.dir" @sort="sortContainers('cpu')" />
-                <SortHeader label="memória" :active="containerSort.key === 'memory'" :dir="containerSort.dir" @sort="sortContainers('memory')" />
-                <SortHeader label="status · portas" :active="containerSort.key === 'status'" :dir="containerSort.dir" @sort="sortContainers('status')" />
+                <SortHeader label="Memória" :active="containerSort.key === 'memory'" :dir="containerSort.dir" @sort="sortContainers('memory')" />
+                <SortHeader label="Status e portas" :active="containerSort.key === 'status'" :dir="containerSort.dir" @sort="sortContainers('status')" />
                 <th />
               </tr>
             </thead>
@@ -288,26 +288,26 @@ onUnmounted(() => {
                   <td>
                     <div class="infra-name"><strong>{{ container.name }}</strong><small>{{ container.image }}</small></div>
                   </td>
-                  <td><span class="infra-state-cell"><span :class="['infra-state', container.state]" role="img" :aria-label="container.state" />{{ container.state }}</span></td>
+                  <td><span class="infra-state-cell"><span :class="['infra-state', container.state]" aria-hidden="true" />{{ stateLabels[container.state] ?? container.state }}</span></td>
                   <td class="infra-metric">{{ cpuLabel(container) }}</td>
                   <td class="infra-metric">{{ memoryLabel(container) }}</td>
                   <td class="infra-cmd" :title="container.status">{{ container.status }}<template v-if="container.ports.length"> · {{ container.ports.join(" · ") }}</template></td>
                   <td class="infra-proc-act">
                     <template v-if="pendingOf(container)">
-                      <span class="infra-awaiting">aguardando GO</span>
-                      <button type="button" class="log-go" @click="emit('confirm', pendingOf(container)!.id)">GO</button>
-                      <button type="button" class="log-nogo" @click="emit('reject', pendingOf(container)!.id)">NO-GO</button>
+                      <span class="infra-awaiting">espera você</span>
+                      <button type="button" class="action-primary" @click="emit('confirm', pendingOf(container)!.id)">Aprovar</button>
+                      <button type="button" class="action-secondary" @click="emit('reject', pendingOf(container)!.id)">Recusar</button>
                     </template>
                     <template v-else-if="pendingRemoval(container)">
                       <span class="infra-awaiting">exclusão aguarda você</span>
-                      <button type="button" class="log-go" @click="emit('review')">Revisar</button>
-                      <button type="button" class="log-nogo" @click="emit('reject', pendingRemoval(container)!.id)">NO-GO</button>
+                      <button type="button" class="action-primary" @click="emit('review')">Revisar</button>
+                      <button type="button" class="action-secondary" @click="emit('reject', pendingRemoval(container)!.id)">Recusar</button>
                     </template>
                     <template v-else>
-                      <button v-if="container.state === 'running'" type="button" class="infra-act" @click="toggleContainerProcesses(container)">{{ openProcesses === container.id ? "ocultar" : "processos" }}</button>
+                      <button v-if="container.state === 'running'" type="button" class="infra-act" @click="toggleContainerProcesses(container)">{{ openProcesses === container.id ? "Ocultar" : "Processos" }}</button>
                       <button v-for="action in actionsFor(container)" :key="action" type="button" class="infra-act" @click="ask(container, action)">{{ actionLabels[action] }}</button>
-                      <button v-if="container.controllable && container.state !== 'running'" type="button" class="infra-act infra-danger" @click="askRemove(container)">excluir</button>
-                      <span v-if="!container.controllable" class="infra-readonly">só leitura</span>
+                      <button v-if="container.controllable && container.state !== 'running'" type="button" class="infra-act infra-danger" @click="askRemove(container)">Excluir</button>
+                      <span v-if="!container.controllable" class="infra-readonly">Só leitura</span>
                     </template>
                   </td>
                 </tr>
@@ -340,13 +340,6 @@ onUnmounted(() => {
   align-content: start;
   gap: 18px;
   min-height: 100%;
-  margin: -28px -42px -36px;
-  padding: 28px 42px 36px;
-  background-image:
-    linear-gradient(var(--rule) 1px, transparent 1px),
-    linear-gradient(90deg, var(--rule) 1px, transparent 1px);
-  background-size: 44px 44px;
-  background-position: -1px -1px;
 }
 
 .infra-head {
@@ -357,22 +350,10 @@ onUnmounted(() => {
   gap: 14px 28px;
 }
 
-.infra-title h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 44px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.035em;
-}
-
 .infra-title p {
   margin: 8px 0 0;
   color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 14px;
 }
 
 .infra-tools {
@@ -395,7 +376,7 @@ onUnmounted(() => {
   border-radius: var(--r-xs);
   background: var(--surface-0);
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   transition: border-color 0.12s var(--ease), color 0.12s var(--ease);
 }
@@ -424,20 +405,21 @@ onUnmounted(() => {
 .infra-stamp {
   color: var(--text-faint);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
 .infra-grid {
   display: grid;
   grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
-  gap: 18px;
+  gap: 40px 56px;
   align-items: start;
 }
 
 .infra-column {
   display: grid;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
 }
 
 .infra-gauges {
@@ -457,15 +439,12 @@ onUnmounted(() => {
   gap: 12px;
   padding: 8px 0;
   border-top: 1px solid var(--rule);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .infra-facts dt {
   color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 14px;
 }
 
 .infra-facts dd {
@@ -480,36 +459,37 @@ onUnmounted(() => {
 
 .infra-filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 10px;
 }
 
 .infra-chip {
-  padding: 4px 10px;
+  min-height: 40px;
+  padding: 0 14px;
   border: 1px solid var(--hairline);
   border-radius: var(--r-xs);
   background: transparent;
   color: var(--text-dim);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 14px;
   cursor: pointer;
   transition: border-color 0.12s var(--ease), color 0.12s var(--ease);
 }
 
 .infra-chip small {
   color: var(--text-faint);
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .infra-chip:hover {
   color: var(--text);
 }
 
-.infra-chip.active {
-  border-color: var(--accent);
-  color: var(--text);
+.infra-chip.active,
+.infra-chip.active small {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
 }
 
 .infra-rows {
@@ -540,8 +520,8 @@ onUnmounted(() => {
 }
 
 .infra-state.running {
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--orange-dim);
+  background: var(--ok);
+  box-shadow: none;
 }
 
 .infra-state.restarting,
@@ -567,15 +547,14 @@ onUnmounted(() => {
 .infra-name small {
   overflow: hidden;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .infra-metric {
   color: var(--text-dim);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -598,55 +577,55 @@ onUnmounted(() => {
 }
 
 .infra-act {
-  padding: 4px 9px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--r-xs);
-  background: transparent;
+  min-height: 32px;
+  padding: 0;
   color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: border-color 0.12s var(--ease);
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline-strong);
+  text-underline-offset: 4px;
 }
 
-.infra-act:hover {
-  border-color: var(--accent);
-}
+.infra-act:hover { text-decoration-color: currentColor; }
 
-.infra-danger:hover { border-color: #e06c6c; color: #e06c6c; }
+.infra-danger:hover { border-color: var(--danger); color: var(--danger); }
 
 .infra-procs { overflow-x: auto; max-height: 340px; overflow-y: auto; }
-.infra-containers { max-height: 640px; }
+.infra-containers { max-height: none; }
+.infra-containers .infra-cmd { min-width: 130px; white-space: normal; }
+.infra-name strong,
+.infra-containers .infra-name small { white-space: normal; overflow-wrap: anywhere; }
+.infra-containers .infra-name { min-width: 110px; }
 .infra-containers td { vertical-align: middle; }
 .infra-state-cell { display: inline-flex; align-items: center; gap: 8px; }
 .infra-subrow > td { padding: 0 0 8px 16px; border-top: 0; }
 .infra-subtable { width: 100%; }
-.infra-procs thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-1, var(--bg)); }
-.infra-procs table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; }
-.infra-procs th, .infra-procs td { padding: 4px 8px; border-top: 1px solid var(--rule); text-align: left; white-space: nowrap; }
+.infra-procs thead th { position: sticky; top: 0; z-index: 1; background: var(--bg); }
+.infra-procs table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.infra-procs th, .infra-procs td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
 .infra-procs th { color: var(--text-faint); font-weight: 400; }
-.infra-cmd { max-width: 360px; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
-.infra-proc-act { display: flex; gap: 6px; justify-content: flex-end; }
-.infra-search { min-width: 0; margin-left: auto; padding: 4px 8px; border: 1px solid var(--hairline); border-radius: var(--r-xs); color: var(--text); background: transparent; font-size: 11px; }
+.infra-cmd { max-width: 210px; overflow: hidden; color: var(--text-dim); text-overflow: ellipsis; }
+.infra-proc-act { text-align: right !important; }
+.infra-proc-act > * + * { margin-left: 14px; }
+.infra-search { flex: 0 1 260px; min-width: 0; margin-left: auto; }
 
 .infra-awaiting,
 .infra-readonly {
   color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .infra-awaiting {
-  color: var(--accent-soft);
+  color: var(--turn-text);
 }
 
 .infra-status {
   grid-area: status;
   overflow: hidden;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -675,8 +654,7 @@ onUnmounted(() => {
 .infra-hint {
   margin: 0;
   color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 14px;
 }
 
 @media (max-width: 1180px) {

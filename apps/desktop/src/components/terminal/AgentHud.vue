@@ -23,11 +23,11 @@ const elapsed = computed(() => {
 });
 let socket: WebSocket | undefined;
 
-const lastActivity = computed(() => [...lines.value].reverse().find((line) => line.trim())?.trim() ?? "aguardando saída…");
+const lastActivity = computed(() => [...lines.value].reverse().find((line) => line.trim())?.trim() ?? "Aguardando saída…");
 const state = computed(() => {
-  if (run.value && needsAnswer(run.value)) return { label: "pede resposta", tone: "ask" };
-  if (props.item.running) return { label: "trabalhando", tone: "live" };
-  return props.item.exitCode === 0 ? { label: "concluído", tone: "ok" } : { label: `falhou${props.item.exitCode === null ? "" : ` (${props.item.exitCode})`}`, tone: "fail" };
+  if (run.value && needsAnswer(run.value)) return { label: "Pede resposta", tone: "ask" };
+  if (props.item.running) return { label: "Trabalhando", tone: "live" };
+  return props.item.exitCode === 0 ? { label: "Concluído", tone: "ok" } : { label: `Falhou${props.item.exitCode === null ? "" : ` (${props.item.exitCode})`}`, tone: "fail" };
 });
 
 function connect() {
@@ -62,52 +62,39 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="agent-hud" :class="[`hud-${state.tone}`, { minimized }]" :aria-label="`Agente ${item.title}`">
-    <i class="hud-corner tl" /><i class="hud-corner br" />
+  <section class="agent-hud band" :class="[`hud-${state.tone}`, { minimized }]" :aria-label="`Agente ${item.title}`">
     <header>
       <span class="hud-dot" aria-hidden="true" />
       <strong>{{ item.title }}</strong>
       <span class="hud-state">{{ state.label }}</span>
       <span v-if="elapsed && item.running" class="hud-time">{{ elapsed }}</span>
-      <button type="button" :aria-label="minimized ? 'Expandir' : 'Minimizar'" :title="minimized ? 'Expandir' : 'Minimizar'" @click="minimized = !minimized"><i class="fa-solid" :class="minimized ? 'fa-chevron-down' : 'fa-minus'" /></button>
-      <button type="button" aria-label="Abrir na página Terminal" title="Abrir na página Terminal" @click="emit('open')"><i class="fa-solid fa-up-right-from-square" /></button>
-      <button type="button" aria-label="Dispensar" title="Dispensar (o terminal continua)" @click="emit('dismiss')"><i class="fa-solid fa-xmark" /></button>
+      <button type="button" :aria-label="minimized ? 'Expandir' : 'Minimizar'" :title="minimized ? 'Expandir' : 'Minimizar'" @click="minimized = !minimized"><i :class="minimized ? 'icon-[lucide--chevron-down]' : 'icon-[lucide--minus]'" /></button>
+      <button type="button" aria-label="Abrir na página Terminal" title="Abrir na página Terminal" @click="emit('open')"><i class="icon-[lucide--external-link]" /></button>
+      <button type="button" aria-label="Dispensar" title="Dispensar (o terminal continua)" @click="emit('dismiss')"><i class="icon-[lucide--x]" /></button>
     </header>
-    <p class="hud-activity" :title="lastActivity"><span>&gt;</span> {{ lastActivity }}</p>
+    <p class="hud-activity" :title="lastActivity">{{ lastActivity }}</p>
     <div v-show="!minimized" ref="body" class="hud-body"><pre>{{ lines.join("\n") }}<span v-if="item.running" class="hud-cursor">▋</span></pre></div>
   </section>
 </template>
 
 <style scoped>
-.agent-hud { position: relative; width: 340px; max-width: calc(100vw - 32px); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm); background: #0b0c0e; box-shadow: 0 0 0 1px rgba(219, 88, 42, .08), 0 14px 40px rgba(0, 0, 0, .55), 0 0 24px rgba(219, 88, 42, .08); font-family: var(--font-mono); animation: hud-in .22s var(--ease) backwards; }
-.agent-hud.minimized .hud-activity { padding-bottom: 8px; }
-.agent-hud.hud-ok { box-shadow: 0 0 0 1px rgba(143, 197, 138, .12), 0 14px 40px rgba(0, 0, 0, .55); }
-.agent-hud.hud-fail { box-shadow: 0 0 0 1px rgba(224, 108, 108, .2), 0 14px 40px rgba(0, 0, 0, .55); }
-.hud-corner { position: absolute; width: 9px; height: 9px; border: 1px solid var(--accent); pointer-events: none; }
-.hud-corner.tl { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
-.hud-corner.br { right: -1px; bottom: -1px; border-left: 0; border-top: 0; }
-header { display: flex; align-items: center; gap: 8px; padding: 7px 8px 5px 10px; font-size: 10px; letter-spacing: .04em; color: var(--text-dim); }
-header strong { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-header button { display: grid; width: 22px; height: 22px; flex: none; place-items: center; border: none; color: var(--text-dim); background: transparent; cursor: pointer; font-size: 11px; }
-header button:hover { color: var(--accent-soft); }
-.hud-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); }
-.hud-live .hud-dot { background: var(--accent); animation: hud-pulse 1.2s ease-in-out infinite; }
-.hud-ok .hud-dot { background: #8fc58a; }
-.hud-fail .hud-dot { background: #e06c6c; }
-.hud-state { color: var(--accent-soft); text-transform: uppercase; }
-.hud-time { color: var(--text-faint); }
-.agent-hud.hud-ask { box-shadow: 0 0 0 1px rgba(224, 166, 58, .35), 0 14px 40px rgba(0, 0, 0, .55); }
-.hud-ask .hud-dot { background: var(--warn); animation: hud-pulse .8s ease-in-out infinite; }
-.hud-ask .hud-state { color: var(--warn); }
-.hud-ok .hud-state { color: #8fc58a; }
-.hud-fail .hud-state { color: #e06c6c; }
-.hud-activity { margin: 0; padding: 0 10px 7px; overflow: hidden; color: var(--text); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.hud-activity span { color: var(--accent); }
-.hud-body { max-height: 220px; overflow-y: auto; padding: 8px 10px; border-top: 1px solid var(--hairline); background: rgba(0, 0, 0, .35); }
-.hud-body pre { margin: 0; color: #b9b3aa; font: inherit; font-size: 10.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
-.hud-cursor { color: var(--accent); animation: hud-blink 1s steps(2) infinite; }
+.agent-hud { width: 360px; max-width: calc(100vw - 32px); border: 1px solid var(--hairline-strong); border-radius: var(--r-md); overflow: hidden; box-shadow: 0 8px 24px rgb(0 0 0 / .22); animation: hud-in .2s var(--ease) backwards; }
+.agent-hud.hud-ask { border-color: var(--turn); }
+header { display: flex; align-items: center; gap: 9px; padding: 8px 8px 4px 14px; font-size: 14px; }
+header strong { flex: 1; min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+header button { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: var(--r-xs); color: var(--text-dim); background: none; }
+header button:hover { color: var(--text); background: var(--surface-1); }
+.hud-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.hud-ok .hud-dot { background: var(--ok); }
+.hud-fail .hud-dot { background: var(--danger); }
+.hud-ask .hud-dot { background: var(--turn); }
+.hud-state, .hud-time { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.hud-ask .hud-state { color: var(--turn-text); font-weight: 500; }
+.hud-ok .hud-state { color: var(--ok); }
+.hud-fail .hud-state { color: var(--danger); }
+.hud-activity { margin: 0; padding: 0 14px 10px; overflow: hidden; color: var(--text-dim); font: 13px/1.5 var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.hud-body { max-height: 220px; overflow-y: auto; padding: 10px 14px; border-top: 1px solid var(--hairline); }
+.hud-body pre { margin: 0; color: var(--text-dim); font: 13px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
 @keyframes hud-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes hud-pulse { 50% { opacity: .35; } }
-@keyframes hud-blink { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .agent-hud, .hud-dot, .hud-cursor { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .agent-hud { animation: none; } }
 </style>

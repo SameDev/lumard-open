@@ -1,10 +1,12 @@
 import { modelSelectable, modelPurpose } from "../lib/modelPurpose.js";
 import { computed, ref, type Ref } from "vue";
-import type { ActivityResponse, ActivityStats, LlmProvider, SettingsResponse, UiPreferences } from "@lumard/contracts";
+import { uiThemeSchema } from "@lumard/contracts";
+import type { ActivityResponse, ActivityStats, LlmProvider, SettingsResponse, UiPreferences, UiTheme } from "@lumard/contracts";
 import { request } from "../lib/api.js";
 import { pageError } from "../lib/pageError.js";
 import { activity } from "../lib/activity.js";
 import { confirmDialog } from "../lib/confirm.js";
+import { useTheme } from "./useTheme.js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 type OllamaPullState = { percent: number; status: string; error?: string };
@@ -41,7 +43,8 @@ export interface UseSettingsDeps {
 export function useSettings(deps: UseSettingsDeps) {
   const internetSearchConfigured = ref(false);
   const envFileError = ref<string | null>(null);
-  const uiPreferences = ref<UiPreferences>({ defaultMode: "auto", voiceReplies: false, localControl: false, systemNotifications: false });
+  const uiPreferences = ref<UiPreferences>({ defaultMode: "auto", voiceReplies: false, localControl: false, systemNotifications: false, theme: "system" });
+  const { theme, setTheme } = useTheme();
   const llmProviders = ref<LlmProvider[]>([]);
   const voiceReplies = ref(false);
   const localControl = ref(false);
@@ -103,6 +106,7 @@ export function useSettings(deps: UseSettingsDeps) {
     try {
       const result = await request<SettingsResponse>("/v1/settings");
       uiPreferences.value = result.preferences;
+      setTheme(result.preferences.theme);
       deps.mode.value = result.preferences.defaultMode;
       voiceReplies.value = result.preferences.voiceReplies;
       localControl.value = result.preferences.localControl;
@@ -178,6 +182,24 @@ export function useSettings(deps: UseSettingsDeps) {
     void setDefaultMode((event.target as HTMLSelectElement).value as UiPreferences["defaultMode"]);
   }
 
+  async function chooseTheme(next: UiTheme) {
+    const previous = theme.value;
+    setTheme(next);
+    uiPreferences.value.theme = next;
+    try {
+      await saveSettings();
+    } catch (error: unknown) {
+      setTheme(previous);
+      uiPreferences.value.theme = previous;
+      activity.value.push(error instanceof Error ? error.message : "Não foi possível salvar o tema.");
+    }
+  }
+
+  function onThemeChange(event: Event) {
+    const next = uiThemeSchema.safeParse((event.target as HTMLSelectElement).value);
+    if (next.success) void chooseTheme(next.data);
+  }
+
   async function toggleVoiceReplies() {
     uiPreferences.value.voiceReplies = !uiPreferences.value.voiceReplies;
     if (!voiceReplies.value) {
@@ -237,7 +259,7 @@ export function useSettings(deps: UseSettingsDeps) {
     internetSearchConfigured, envFileError, uiPreferences, llmProviders, voiceReplies, localControl, systemNotifications,
     ollamaPullName, ollamaPulls, ollamaDeleting, activityEntries, activityStats, selectedProvider, modelOptions,
     loadLlmProviders, saveLlmPreference, loadActivity, loadActivityStats, loadSettings, refreshConnections,
-    pullOllamaModel, deleteOllamaModel, saveSettings, setDefaultMode, onDefaultModeChange,
+    pullOllamaModel, deleteOllamaModel, saveSettings, setDefaultMode, onDefaultModeChange, chooseTheme, onThemeChange,
     toggleVoiceReplies, toggleLocalControl, toggleSystemNotifications, notify
   };
 }

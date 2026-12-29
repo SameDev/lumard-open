@@ -30,7 +30,7 @@ function draw(now: number) {
   const points = model.vertices.map((vertex) => perspective(rotate(vertex, seconds * 0.5 + 0.5, seconds * 0.8), dimension * 0.2));
   context.lineWidth = 1.2;
   context.lineCap = "round";
-  context.strokeStyle = style.getPropertyValue("--text-dim").trim() || "#aaa39f";
+  context.strokeStyle = style.getPropertyValue("--text-dim").trim();
   for (const [from, to] of model.edges) {
     const a = points[from]!;
     const b = points[to]!;
@@ -41,7 +41,7 @@ function draw(now: number) {
     context.stroke();
   }
   context.globalAlpha = 1;
-  context.fillStyle = style.getPropertyValue("--accent").trim() || "#db582a";
+  context.fillStyle = style.getPropertyValue("--accent").trim();
   const lead = points[0]!;
   context.beginPath();
   context.arc(lead.x, lead.y, 2.2, 0, Math.PI * 2);

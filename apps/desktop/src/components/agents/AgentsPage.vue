@@ -9,6 +9,7 @@ import { formatElapsed, needsAnswer } from "../../lib/agentReview.js";
 import { request } from "../../lib/api.js";
 import { confirmDialog } from "../../lib/confirm.js";
 import { agentNames, type MissionGroup, type MissionItem } from "../../lib/mission.js";
+import AgentTimeline from "../today/AgentTimeline.vue";
 import AgentHistory from "./AgentHistory.vue";
 import AgentMark from "./AgentMark.vue";
 import PermissionAnswer from "./PermissionAnswer.vue";
@@ -78,11 +79,11 @@ const claudePending = computed(() => pendingHooks.value.find((item) => item.agen
 const codexInstalled = computed(() => hooks.value.some((item) => item.agent === "codex" && item.status === "installed"));
 
 const hooksText: Record<AgentHooks["status"], string> = {
-  installed: "acompanhando",
-  outdated: "precisa atualizar",
-  missing: "só se está aberto",
-  unreadable: "configuração ilegível",
-  absent: "não instalado"
+  installed: "Acompanhando",
+  outdated: "Precisa atualizar",
+  missing: "Só se está aberto",
+  unreadable: "Configuração ilegível",
+  absent: "Não instalado"
 };
 
 async function loadHooks() {
@@ -170,15 +171,13 @@ onUnmounted(() => unlistenPill?.());
 </script>
 
 <template>
-  <div class="log-page agents">
-    <header class="log-head">
-      <div class="log-date"><h1>Agentes</h1><p aria-live="polite">{{ error ? "sem leitura da máquina" : loaded ? summary : "lendo a máquina…" }}</p></div>
-    </header>
+  <div class="agents">
 
+    <AgentTimeline class="agents-band" :local-control="localControl" />
     <div class="log-body">
       <div>
+        <p class="visually-hidden" aria-live="polite">{{ error ? "Sem leitura da máquina" : loaded ? summary : "Lendo a máquina" }}</p>
         <p v-if="error || actionError" class="log-error" role="alert">{{ actionError || error }}</p>
-        <p v-if="loaded && !visible.length && !error" class="log-quiet">Nenhum agente aberto. Abra o Claude Code, Codex, OpenCode ou Antigravity em qualquer terminal e ele aparece aqui.</p>
 
         <section v-for="section in visible" :key="section.group" class="log-section" :class="`group-${section.group}`">
           <header><h2>{{ section.title }}</h2></header>
@@ -196,15 +195,15 @@ onUnmounted(() => unlistenPill?.());
               <div class="side">
                 <time>{{ elapsed(item) }}</time>
                 <div class="actions">
-                  <button v-if="reviewable(item)" type="button" class="log-link" :disabled="!localControl" :aria-expanded="reviewing === item.key" @click="reviewing = reviewing === item.key ? '' : item.key">{{ reviewing === item.key ? "fechar" : "o que mudou" }}</button>
+                  <button v-if="reviewable(item)" type="button" class="action-link" :disabled="!localControl" :aria-expanded="reviewing === item.key" @click="reviewing = reviewing === item.key ? '' : item.key">{{ reviewing === item.key ? "Fechar" : "O que mudou" }}</button>
                   <template v-if="askingRun(item) && quickAnswer(askingRun(item)!)">
-                    <button type="button" class="log-go" :disabled="!localControl || Boolean(busy)" @click="answer(item, askingRun(item)!, 'approve')">GO</button>
-                    <button type="button" class="log-nogo" :disabled="!localControl || Boolean(busy)" @click="answer(item, askingRun(item)!, 'deny')">NO-GO</button>
+                    <button type="button" class="action-primary" :disabled="!localControl || Boolean(busy)" @click="answer(item, askingRun(item)!, 'approve')">Aprovar</button>
+                    <button type="button" class="action-secondary" :disabled="!localControl || Boolean(busy)" @click="answer(item, askingRun(item)!, 'deny')">Recusar</button>
                   </template>
-                  <button v-if="item.source.kind === 'session'" type="button" class="log-link" :disabled="!localControl || Boolean(busy)" @click="focusWindow(item, item.source.session.pid)">ir para a janela</button>
+                  <button v-if="item.source.kind === 'session'" type="button" class="action-link" :disabled="!localControl || Boolean(busy)" @click="focusWindow(item, item.source.session.pid)">Ir para a janela</button>
                   <template v-else>
-                    <button type="button" class="log-link" :disabled="!localControl" @click="emit('open', terminalOf(item))">{{ item.group === "done" ? "revisar" : "abrir" }}</button>
-                    <button v-if="item.group === 'working' || item.source.kind === 'terminal'" type="button" class="log-link" :disabled="!localControl || Boolean(busy)" @click="stop(item)">parar</button>
+                    <button type="button" class="action-link" :disabled="!localControl" @click="emit('open', terminalOf(item))">{{ item.group === "done" ? "Revisar" : "Abrir" }}</button>
+                    <button v-if="item.group === 'working' || item.source.kind === 'terminal'" type="button" class="action-link" :disabled="!localControl || Boolean(busy)" @click="stop(item)">Parar</button>
                   </template>
                 </div>
               </div>
@@ -223,7 +222,7 @@ onUnmounted(() => unlistenPill?.());
           <UsageMeter v-for="item in usage" :key="item.agent" :usage="item" :now="now" />
           <template v-if="claudePending">
             <p>Para ver os limites de 5h e 7d do Claude Code, o Lumard precisa {{ claudePending.status === "outdated" ? "atualizar os hooks dele" : "acompanhar ele" }}.</p>
-            <button type="button" class="log-go" :disabled="!localControl || hooksBusy" @click="changeHooks([claudePending], true)">{{ claudePending.status === "outdated" ? "Atualizar" : "Acompanhar" }}</button>
+            <button type="button" class="action-primary" :disabled="!localControl || hooksBusy" @click="changeHooks([claudePending], true)">{{ claudePending.status === "outdated" ? "Atualizar" : "Acompanhar" }}</button>
           </template>
           <p v-else-if="!usage.length">Aparecem depois da próxima resposta do Claude Code (planos por assinatura) ou do Codex.</p>
         </section>
@@ -231,21 +230,21 @@ onUnmounted(() => unlistenPill?.());
         <section v-if="pillVisible !== null" class="margin-block">
           <h2>Pílula na tela</h2>
           <p>Fica no topo, por cima das janelas, e avisa quando um agente precisa de você.</p>
-          <button type="button" :class="pillVisible ? 'log-nogo' : 'log-go'" @click="togglePill">{{ pillVisible ? "Esconder" : "Mostrar" }}</button>
+          <button type="button" :class="pillVisible ? 'action-secondary' : 'action-primary'" @click="togglePill">{{ pillVisible ? "Esconder" : "Mostrar" }}</button>
         </section>
 
         <section v-if="answersEnabled !== null" class="margin-block">
           <h2>Responder daqui</h2>
           <p v-if="answersEnabled && claudeHooks?.status !== 'installed'">Ligado, mas faltam os hooks atuais do Claude Code. Atualize na lista abaixo.</p>
           <p v-else>{{ answersEnabled ? "Os pedidos de permissão do Claude Code aparecem aqui e na pílula." : "Permita ou negue os pedidos do Claude Code sem ir até o terminal." }}</p>
-          <button type="button" :class="answersEnabled ? 'log-nogo' : 'log-go'" :disabled="!localControl && !answersEnabled" @click="toggleAnswers">{{ answersEnabled ? "Desligar" : "Ligar" }}</button>
+          <button type="button" :class="answersEnabled ? 'action-secondary' : 'action-primary'" :disabled="!localControl && !answersEnabled" @click="toggleAnswers">{{ answersEnabled ? "Desligar" : "Ligar" }}</button>
           <p v-if="answersError" class="log-error" role="alert">{{ answersError }}</p>
         </section>
 
         <section v-if="pulls" class="margin-block">
           <h2>PRs do GitHub</h2>
           <p>{{ pullsText }}</p>
-          <button type="button" :class="pulls.enabled ? 'log-nogo' : 'log-go'" @click="togglePulls">{{ pulls.enabled ? "Desligar" : "Ligar" }}</button>
+          <button type="button" :class="pulls.enabled ? 'action-secondary' : 'action-primary'" @click="togglePulls">{{ pulls.enabled ? "Desligar" : "Ligar" }}</button>
           <p v-if="pullsError" class="log-error" role="alert">{{ pullsError }}</p>
         </section>
 
@@ -255,11 +254,11 @@ onUnmounted(() => unlistenPill?.());
             <li v-for="item in hooks" :key="item.agent">
               <AgentMark :agent="item.agent" :group="item.status === 'installed' ? 'working' : 'open'" class="small" />
               <div><strong>{{ agentNames[item.agent] }}</strong><small>{{ hooksText[item.status] }}</small></div>
-              <button v-if="item.status === 'installed'" type="button" class="log-link" :disabled="!localControl || hooksBusy" @click="changeHooks([item], false)">remover</button>
-              <button v-else-if="item.status === 'missing' || item.status === 'outdated'" type="button" class="log-link" :disabled="!localControl || hooksBusy" @click="changeHooks([item], true)">{{ item.status === "outdated" ? "atualizar" : "acompanhar" }}</button>
+              <button v-if="item.status === 'installed'" type="button" class="action-link" :disabled="!localControl || hooksBusy" @click="changeHooks([item], false)">Remover</button>
+              <button v-else-if="item.status === 'missing' || item.status === 'outdated'" type="button" class="action-link" :disabled="!localControl || hooksBusy" @click="changeHooks([item], true)">{{ item.status === "outdated" ? "Atualizar" : "Acompanhar" }}</button>
             </li>
           </ul>
-          <button v-if="pendingHooks.length > 1" type="button" class="log-go" :disabled="!localControl || hooksBusy" @click="changeHooks(pendingHooks, true)">Acompanhar todos</button>
+          <button v-if="pendingHooks.length > 1" type="button" class="action-primary" :disabled="!localControl || hooksBusy" @click="changeHooks(pendingHooks, true)">Acompanhar todos</button>
           <p v-if="codexInstalled" class="hint">O Codex só roda hooks que você aprovou: digite <code>/hooks</code> nele e confie nos do Lumard.</p>
           <p v-if="hooksNote" role="status">{{ hooksNote }}</p>
           <p v-if="hooksError" class="log-error" role="alert">{{ hooksError }}</p>
@@ -272,32 +271,33 @@ onUnmounted(() => unlistenPill?.());
 </template>
 
 <style scoped>
-.log-section:first-of-type { margin-top: 0; }
+.log-body > div > .log-section:first-of-type { margin-top: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
 li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 16px; padding: 18px 0; border-top: 1px solid var(--rule); }
 .mark { --size: 28px; margin-top: 1px; }
 h3 { margin: 0; overflow-wrap: anywhere; font-size: 18px; font-weight: 500; line-height: 1.35; }
 .text { display: -webkit-box; margin: 4px 0 0; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.group-needsYou .text { color: var(--accent-soft); }
-.detail { margin: 5px 0 0; overflow-wrap: anywhere; color: var(--text-dim); font-size: 13px; line-height: 1.45; }
-pre { max-height: 180px; margin: 10px 0 0; padding: 0 0 0 12px; overflow: auto; border-left: 1px solid var(--hairline-strong); color: var(--text-dim); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.clash { margin: 8px 0 0; overflow-wrap: anywhere; color: var(--danger); font-size: 13px; line-height: 1.45; }
+.group-needsYou h3 { color: var(--turn-text); }
+.log-body { padding: 34px var(--page-x) 48px; }
+.detail { margin: 5px 0 0; overflow-wrap: anywhere; color: var(--text-dim); font-size: 14px; line-height: 1.45; }
+pre { max-height: 180px; margin: 10px 0 0; padding: 0 0 0 12px; overflow: auto; border-left: 1px solid var(--hairline-strong); color: var(--text-dim); font-family: var(--font-mono); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.clash { margin: 8px 0 0; overflow-wrap: anywhere; color: var(--danger); font-size: 14px; line-height: 1.45; }
 .permission { margin-top: 12px; }
 .turn { grid-column: 2 / -1; }
 .side { display: grid; align-content: start; justify-items: end; gap: 10px; padding-top: 5px; }
-time { color: var(--text-faint); font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+time { color: var(--text-faint); font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
-.margin-block p, .off { margin: 0 0 12px; color: var(--text-dim); font-size: 13px; line-height: 1.5; }
+.margin-block p, .off { margin: 0 0 12px; color: var(--text-dim); font-size: 14px; line-height: 1.5; }
 .margin-block .log-error { margin: 12px 0 0; color: var(--danger); }
 .margin-block [role="status"] { margin: 12px 0 0; }
 .hooked { margin-bottom: 16px; }
 .hooked li { grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 9px 0; }
-.hooked li:first-child { border-top: 0; }
+li:first-child { border-top: 0; }
 .hooked strong, .hooked small { display: block; }
-.hooked strong { font-size: 13px; font-weight: 500; }
-.hooked small { color: var(--text-dim); font-size: 12px; }
+.hooked strong { font-size: 14px; font-weight: 500; }
+.hooked small { color: var(--text-dim); font-size: 14px; }
 .margin-block .hint { margin: 14px 0 0; }
-.hint code { color: var(--text); font-family: var(--font-mono); font-size: 12px; }
+.hint code { color: var(--text); font-family: var(--font-mono); font-size: 14px; }
 .small { --size: 16px; }
 .small :deep(i) { display: none; }
 .small.working :deep(svg) { opacity: 1; }

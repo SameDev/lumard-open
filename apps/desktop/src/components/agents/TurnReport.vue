@@ -85,20 +85,20 @@ onMounted(load);
 <style scoped>
 .report { display: grid; gap: 18px; min-width: 0; padding: 14px 0 2px; }
 section { min-width: 0; }
-h4 { margin: 0 0 8px; color: var(--text-dim); font-size: 13px; font-weight: 500; }
+h4 { margin: 0 0 8px; color: var(--text-dim); font-size: 14px; font-weight: 500; }
 ul { margin: 0; padding: 0; list-style: none; }
-p { margin: 0 0 6px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
-code { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+code { font-family: var(--font-mono); font-size: 14px; overflow-wrap: anywhere; }
 .said { max-height: 260px; overflow: auto; font-size: 14px; }
-.check { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 4px 0; font-size: 12px; }
+.check { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 4px 0; font-size: 14px; }
 .check span { flex: none; color: var(--text-dim); }
 .commits { margin-bottom: 8px; }
 .commits li { padding: 3px 0; }
 .file { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 5px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .file:hover code { text-decoration: underline; text-underline-offset: 3px; }
 .file:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.file small { flex: none; color: var(--text-dim); font-size: 12px; }
-.count { flex: none; margin-left: auto; color: var(--text-dim); font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.file small { flex: none; color: var(--text-dim); font-size: 14px; }
+.count { flex: none; margin-left: auto; color: var(--text-dim); font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
 b { font-weight: 400; }
 .quiet { color: var(--text-dim); }
 .report .good { color: var(--ok); }

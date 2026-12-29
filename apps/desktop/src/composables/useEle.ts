@@ -1,14 +1,14 @@
 import { computed, ref } from "vue";
-import { resolveMood, type EnaReaction } from "../lib/ena.js";
-import type { EnaMood } from "../lib/voiceStage.js";
+import { resolveMood, type EleReaction } from "../lib/ele.js";
+import type { EleMood } from "../lib/voiceStage.js";
 
-const reaction = ref<EnaReaction | null>(null);
+const reaction = ref<EleReaction | null>(null);
 const lastActivity = ref(Date.now());
 const clock = ref(Date.now());
 let holdTimer: number | undefined;
 let clockTimer: number | undefined;
 
-function react(next: EnaReaction) {
+function react(next: EleReaction) {
   lastActivity.value = Date.now();
   reaction.value = next;
   if (holdTimer !== undefined) window.clearTimeout(holdTimer);
@@ -28,10 +28,10 @@ function startClock() {
   clockTimer = window.setInterval(() => { clock.value = Date.now(); }, 15_000);
 }
 
-export function useEna() {
+export function useEle() {
   startClock();
   const idleMs = computed(() => Math.max(0, clock.value - lastActivity.value));
   const bubble = computed(() => reaction.value?.bubble ?? "");
-  const moodFor = (base: EnaMood) => resolveMood(base, reaction.value, idleMs.value);
+  const moodFor = (base: EleMood) => resolveMood(base, reaction.value, idleMs.value);
   return { reaction, bubble, moodFor, react, touch };
 }

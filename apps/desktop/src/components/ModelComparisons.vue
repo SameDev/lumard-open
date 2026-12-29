@@ -34,9 +34,9 @@ const labels: Record<string, string> = {
 </template>
 
 <style scoped>
-.comparison p { color: var(--text-muted); font-size: 0.85rem; margin: 0.6rem 0; }
+.comparison p { color: var(--text-dim); font-size: 0.85rem; margin: 0.6rem 0; }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 th, td { text-align: left; padding: 0.6rem; border-bottom: 1px solid var(--border); }
-small { display: block; color: var(--text-muted); }
+small { display: block; color: var(--text-dim); }
 </style>

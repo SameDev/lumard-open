@@ -140,7 +140,7 @@ pnpm build
 
 ## Credits
 
-Lumard's mascot and the pixel art in the CLI are based on **ENA**, a character created by **[Joel G](https://www.youtube.com/@JoelG)**. ENA belongs to Joel G. Lumard is an unofficial project, not affiliated with or endorsed by Joel G or the ENA Team, and the project's license does not cover the character. See [CREDITS.md](CREDITS.md).
+The pixel art in the CLI is based on **ENA**, a character created by **[Joel G](https://www.youtube.com/@JoelG)**. ENA belongs to Joel G. Lumard is an unofficial project, not affiliated with or endorsed by Joel G or the ENA Team, and the project's license does not cover the character. The desktop mascot, Éle, is an original character of this project. See [CREDITS.md](CREDITS.md).
 
 ## License
 

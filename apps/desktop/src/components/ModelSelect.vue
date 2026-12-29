@@ -59,7 +59,7 @@ onBeforeUnmount(() => { document.removeEventListener("pointerdown", onDocumentPo
   <div ref="root" class="model-select" :class="{ disabled, open }" @keydown.esc="open = false">
     <div tabindex="0" role="button" :aria-expanded="open" class="model-select-trigger" @click="toggle" @keydown.enter.prevent="toggle" @keydown.space.prevent="toggle">
       <span>{{ options.find((option) => option.value === modelValue)?.label ?? placeholder ?? "Selecionar modelo" }}</span>
-      <i class="fa-solid fa-chevron-down" />
+      <i class="icon-[lucide--chevron-down]" />
     </div>
     <ul v-if="open" class="model-select-menu" :class="{ 'drop-up': dropUp }">
       <li v-if="!options.length" class="model-select-empty">Nenhum modelo disponível</li>

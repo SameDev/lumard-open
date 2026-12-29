@@ -196,7 +196,7 @@ async function requestMerge() {
       method: "POST",
       body: JSON.stringify({ description: `Mesclar a branch ${props.run.branch ?? ""} (${props.run.project}) na branch atual do repositório`, input: { id: props.run.fullId } })
     });
-    note.value = "Pedido de merge enviado: ele espera o seu GO na lista de confirmações.";
+    note.value = "Pedido de merge enviado: ele espera a sua aprovação na lista de confirmações.";
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : "Não foi possível pedir o merge.";
   } finally {
@@ -227,7 +227,7 @@ onUnmounted(() => { if (timer !== undefined) window.clearInterval(timer); });
     <header>
       <b>Revisão</b>
       <span class="state">{{ runStateText[run.state] }}</span>
-      <span v-if="isolated" class="badge" :title="run.worktreePath ?? ''"><i class="fa-solid fa-code-branch" /> {{ run.branch }}</span>
+      <span v-if="isolated" class="badge" :title="run.worktreePath ?? ''"><i class="icon-[lucide--git-branch]" /> {{ run.branch }}</span>
       <span v-if="run.autonomy === 'auto'" class="badge">auto</span>
       <span v-if="run.handoffFrom" class="badge">continuação</span>
       <span v-if="run.commitApprovalSession" class="badge">commits autorizados nesta sessão</span>
@@ -236,41 +236,41 @@ onUnmounted(() => { if (timer !== undefined) window.clearInterval(timer); });
     </header>
 
     <div v-if="run.limitReached && !reviewed" class="handoff">
-      <p><i class="fa-solid fa-right-left" /> Limite de uso detectado. O trabalho e o worktree foram preservados.</p>
+      <p><i class="icon-[lucide--arrow-left-right]" /> Limite de uso detectado. O trabalho e o worktree foram preservados.</p>
       <div v-if="!run.handoffTo" class="actions">
-        <select v-model="handoffAgent" class="select select-bordered select-sm" aria-label="Continuar com outra CLI">
+        <select v-model="handoffAgent" class="select" aria-label="Continuar com outra CLI">
           <option value="">Continuar com outra CLI…</option>
           <option v-for="target in handoffTargets" :key="target.agent" :value="target.agent">{{ target.label }}</option>
         </select>
-        <button class="panel-action primary-action" type="button" :disabled="busy || !handoffAgent" @click="handoff"><i class="fa-solid fa-play" /> Continuar</button>
+        <button class="panel-action primary-action" type="button" :disabled="busy || !handoffAgent" @click="handoff"><i class="icon-[lucide--play]" /> Continuar</button>
       </div>
       <p v-if="handoffAgent === 'agy'" class="danger-note">Antigravity ignora prompts de permissão; comandos destrutivos podem executar sem confirmação.</p>
       <p v-if="run.handoffTo" class="empty">A tarefa foi passada para outra CLI.</p>
     </div>
 
     <div v-if="needsAnswer(run)" class="ask">
-      <p><i class="fa-solid fa-hand" /> O agente está pedindo permissão ou uma escolha:</p>
+      <p><i class="icon-[lucide--hand]" /> O agente está pedindo permissão ou uma escolha:</p>
       <pre class="prompt-excerpt" :class="{ danger: run.destructivePrompt }">{{ run.promptExcerpt }}</pre>
-      <p v-if="run.commitRequest" class="danger-note"><i class="fa-solid fa-code-commit" /> O agente quer criar um commit. Digite <b>commitar</b> para autorizar.</p>
-      <p v-else-if="run.destructivePrompt" class="danger-note"><i class="fa-solid fa-triangle-exclamation" /> Parece destrutivo. Para aprovar, digite <b>aprovar</b>.</p>
+      <p v-if="run.commitRequest" class="danger-note"><i class="icon-[lucide--git-commit-horizontal]" /> O agente quer criar um commit. Digite <b>commitar</b> para autorizar.</p>
+      <p v-else-if="run.destructivePrompt" class="danger-note"><i class="icon-[lucide--triangle-alert]" /> Parece destrutivo. Para aprovar, digite <b>aprovar</b>.</p>
       <input v-if="run.destructivePrompt || run.commitRequest" v-model="approveWord" type="text" :placeholder="run.commitRequest ? 'commitar' : 'aprovar'" :aria-label="run.commitRequest ? 'Digite commitar para autorizar' : 'Digite aprovar para confirmar'" />
       <div class="actions">
-        <button class="panel-action primary-action" type="button" :disabled="busy || ((run.destructivePrompt === true || run.commitRequest === true) && approveWord.trim() !== (run.commitRequest ? 'commitar' : 'aprovar'))" title="Envia Enter (ou y) ao agente" @click="answer('approve')"><i class="fa-solid fa-check" /> {{ run.commitRequest ? 'Permitir agora' : 'Aprovar' }}</button>
-        <button v-if="run.commitRequest" class="panel-action" type="button" :disabled="busy || approveWord.trim() !== 'commitar'" title="Permite novos pedidos de git commit apenas nesta sessão" @click="answer('allow_session')"><i class="fa-solid fa-check-double" /> Permitir nesta sessão</button>
-        <button class="panel-action" type="button" :disabled="busy" title="Envia Esc (ou n) ao agente" @click="answer('deny')"><i class="fa-solid fa-xmark" /> Negar</button>
+        <button class="panel-action primary-action" type="button" :disabled="busy || ((run.destructivePrompt === true || run.commitRequest === true) && approveWord.trim() !== (run.commitRequest ? 'commitar' : 'aprovar'))" title="Envia Enter (ou y) ao agente" @click="answer('approve')"><i class="icon-[lucide--check]" /> {{ run.commitRequest ? 'Permitir agora' : 'Aprovar' }}</button>
+        <button v-if="run.commitRequest" class="panel-action" type="button" :disabled="busy || approveWord.trim() !== 'commitar'" title="Permite novos pedidos de git commit apenas nesta sessão" @click="answer('allow_session')"><i class="icon-[lucide--check-check]" /> Permitir nesta sessão</button>
+        <button class="panel-action" type="button" :disabled="busy" title="Envia Esc (ou n) ao agente" @click="answer('deny')"><i class="icon-[lucide--x]" /> Negar</button>
       </div>
     </div>
 
     <div v-if="run.conflictResolution && reviewed?.decision === 'accepted' && !run.conflictsApplied" class="handoff">
-      <p><i class="fa-solid fa-code-merge" /> A resolução foi revisada no worktree isolado. Aplique os arquivos na operação original para continuar o merge/rebase.</p>
-      <button class="panel-action primary-action" type="button" :disabled="busy" @click="applyConflictResolution"><i class="fa-solid fa-copy" /> Aplicar resolução</button>
+      <p><i class="icon-[lucide--git-merge]" /> A resolução foi revisada no worktree isolado. Aplique os arquivos na operação original para continuar o merge/rebase.</p>
+      <button class="panel-action primary-action" type="button" :disabled="busy" @click="applyConflictResolution"><i class="icon-[lucide--copy]" /> Aplicar resolução</button>
     </div>
     <p v-else-if="run.inputHint === 'stalled' || run.inputHint === 'turn_done'" class="ask muted">{{ run.stateReason }}</p>
 
     <ul v-if="files.length" class="files">
       <li v-for="file in files" :key="file.path">
         <button type="button" class="file-row" :class="{ open: openPath === file.path }" @click="toggleDiff(file.path)">
-          <i class="fa-solid" :class="openPath === file.path ? 'fa-chevron-down' : 'fa-chevron-right'" />
+          <i :class="openPath === file.path ? 'icon-[lucide--chevron-down]' : 'icon-[lucide--chevron-right]'" />
           <span class="path">{{ file.path }}</span>
           <small v-if="file.preexisting" class="pre" title="Já estava alterado antes do agente">já alterado</small>
           <small v-if="file.added !== null" class="plus">+{{ file.added }}</small>
@@ -285,7 +285,7 @@ onUnmounted(() => { if (timer !== undefined) window.clearInterval(timer); });
     <ul v-if="mismatch.length" class="warnings"><li v-for="item in mismatch" :key="item">{{ item }}</li></ul>
 
     <section v-if="claims" class="claims" aria-label="O que o agente diz que fez">
-      <h4>O agente relatou <small>não verificado — o Git acima é a evidência</small></h4>
+      <h4>O agente relatou <small>Não verificado. A evidência é o Git acima.</small></h4>
       <ul v-if="claims.checks.length"><li v-for="check in claims.checks" :key="check.command"><code>{{ check.command }}</code> → {{ check.result }}</li></ul>
       <p v-else class="empty">Nenhuma verificação relatada.</p>
       <ul v-if="claims.failures.length" class="warnings"><li v-for="failure in claims.failures" :key="failure">{{ failure }}</li></ul>
@@ -303,7 +303,7 @@ onUnmounted(() => { if (timer !== undefined) window.clearInterval(timer); });
 
     <section v-if="run.checks?.length" class="auto-checks" aria-label="Verificações automáticas">
       <h4>Verificações automáticas <small>rodadas quando o agente terminou</small></h4>
-      <ul><li v-for="check in run.checks" :key="check.label" :class="check.timedOut || check.exitCode !== 0 ? 'fail' : 'ok'"><i class="fa-solid" :class="check.timedOut || check.exitCode !== 0 ? 'fa-xmark' : 'fa-check'" /> {{ check.label }}<small v-if="check.timedOut"> · tempo esgotado</small><small v-else-if="check.exitCode !== 0"> · código {{ check.exitCode ?? '?' }}</small></li></ul>
+      <ul><li v-for="check in run.checks" :key="check.label" :class="check.timedOut || check.exitCode !== 0 ? 'fail' : 'ok'"><i :class="check.timedOut || check.exitCode !== 0 ? 'icon-[lucide--x]' : 'icon-[lucide--check]'" /> {{ check.label }}<small v-if="check.timedOut"> · tempo esgotado</small><small v-else-if="check.exitCode !== 0"> · código {{ check.exitCode ?? '?' }}</small></li></ul>
     </section>
     <AgentRunChecks v-if="!active" :run-id="run.fullId" :disabled="busy" />
 
@@ -315,14 +315,14 @@ onUnmounted(() => { if (timer !== undefined) window.clearInterval(timer); });
     <div v-if="!active && !reviewed" class="decision">
       <input v-if="isolated" v-model="commitMessage" type="text" maxlength="300" placeholder="Mensagem do commit na branch (opcional)" aria-label="Mensagem do commit" />
       <div class="actions">
-        <button class="panel-action primary-action" type="button" :disabled="busy" @click="decide('accepted')"><i class="fa-solid fa-check" /> {{ isolated && commitMessage.trim() ? 'Aceitar e commitar' : 'Aceitar' }}</button>
-        <button class="panel-action" type="button" :disabled="busy" @click="decide('discarded')"><i class="fa-solid fa-trash-can" /> Descartar…</button>
+        <button class="panel-action primary-action" type="button" :disabled="busy" @click="decide('accepted')"><i class="icon-[lucide--check]" /> {{ isolated && commitMessage.trim() ? 'Aceitar e commitar' : 'Aceitar' }}</button>
+        <button class="panel-action" type="button" :disabled="busy" @click="decide('discarded')"><i class="icon-[lucide--trash-2]" /> Descartar…</button>
       </div>
     </div>
     <div v-else-if="isolated && reviewed?.decision === 'accepted' && !active" class="actions">
-      <button v-if="!run.mergedAt" class="panel-action primary-action" type="button" :disabled="busy" title="Pede o seu GO antes de mesclar" @click="requestMerge"><i class="fa-solid fa-code-merge" /> Mesclar na branch atual…</button>
-      <span v-else class="badge done"><i class="fa-solid fa-code-merge" /> mesclado</span>
-      <button class="panel-action" type="button" :disabled="busy" title="Remove a pasta do worktree e mantém a branch" @click="release"><i class="fa-solid fa-folder-minus" /> Liberar worktree</button>
+      <button v-if="!run.mergedAt" class="panel-action primary-action" type="button" :disabled="busy" title="Pede a sua aprovação antes de mesclar" @click="requestMerge"><i class="icon-[lucide--git-merge]" /> Mesclar na branch atual…</button>
+      <span v-else class="badge done"><i class="icon-[lucide--git-merge]" /> mesclado</span>
+      <button class="panel-action" type="button" :disabled="busy" title="Remove a pasta do worktree e mantém a branch" @click="release"><i class="icon-[lucide--folder-minus]" /> Liberar worktree</button>
     </div>
     <p v-if="note" class="note">{{ note }}</p>
     <p v-if="error" class="page-error">{{ error }}</p>
@@ -330,51 +330,51 @@ onUnmounted(() => { if (timer !== undefined) window.clearInterval(timer); });
 </template>
 
 <style scoped>
-.run-review { display: grid; gap: 9px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-1); font-size: 12px; }
-.run-review.attention { border-color: var(--warn); box-shadow: 0 0 0 1px rgba(224, 166, 58, .18); }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
-header b { color: var(--text); font-weight: 500; }
+.run-review { display: grid; gap: 14px; margin: 0 0 24px; padding: 18px 0; border-top: 1px solid var(--text); border-bottom: 1px solid var(--rule); }
+.run-review.attention { border-top: 4px solid var(--turn); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+header b { font-size: 17px; font-weight: 600; }
 .state { color: var(--accent-soft); }
-.badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text-dim); letter-spacing: 0; text-transform: none; }
-.badge.done { border-color: #2c4630; color: var(--ok); }
-.split-toggle { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--text-dim); letter-spacing: 0; text-transform: none; cursor: pointer; }
-.ask { display: grid; gap: 8px; margin: 0; color: var(--warn); }
-.handoff { display: grid; gap: 8px; margin: 0; padding: 9px 10px; border-left: 2px solid var(--warn); color: var(--warn); background: var(--surface-2); }
+.badge { display: inline-flex; align-items: center; gap: 6px; color: var(--text-dim); font-size: 14px; }
+.badge.done { color: var(--ok); }
+.split-toggle { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--text-dim); cursor: pointer; }
+.ask { display: grid; gap: 10px; margin: 0; color: var(--turn-text); font-weight: 500; }
+.handoff { display: grid; gap: 8px; margin: 0; padding: 9px 10px; border-left: 2px solid var(--turn); color: var(--text); }
 .handoff p { margin: 0; }
 .handoff .actions { align-items: center; }
 .ask p { margin: 0; }
-.prompt-excerpt { max-height: 220px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); background: var(--bg); color: var(--text); font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; }
+.prompt-excerpt { max-height: 220px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); background: var(--bg); color: var(--text); font-family: var(--font-mono); font-size: 13px; white-space: pre-wrap; }
 .prompt-excerpt.danger { border-color: var(--danger); }
 .danger-note { color: var(--danger); }
-.ask input { padding: 7px 10px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text); background: var(--surface-2); font-size: 12px; }
+.ask input { min-width: 0; flex: 1; }
 .ask.muted { color: var(--text-dim); }
 .files { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.file-row { display: flex; width: 100%; align-items: center; gap: 8px; padding: 5px 6px; border: 0; border-radius: var(--r-xs); color: var(--text-dim); background: transparent; cursor: pointer; font-family: var(--font-mono); font-size: 11px; text-align: left; }
+.file-row { display: flex; width: 100%; align-items: center; gap: 8px; padding: 5px 6px; border: 0; border-radius: var(--r-xs); color: var(--text-dim); background: transparent; cursor: pointer; font-family: var(--font-mono); font-size: 13px; text-align: left; }
 .file-row:hover, .file-row.open { color: var(--text); background: var(--surface-2); }
-.file-row i { width: 10px; font-size: 8px; }
+.file-row i { width: 10px; font-size: 13px; }
 .path { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plus { color: var(--ok); }
 .minus { color: var(--danger); }
 .pre { color: var(--warn); }
 .warnings { margin: 0; padding-left: 16px; color: var(--warn); }
 .claims { display: grid; gap: 4px; }
-.claims h4 { margin: 0; color: var(--text); font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
-.claims h4 small { color: var(--text-faint); letter-spacing: 0; text-transform: none; }
+.claims h4 { margin: 0; color: var(--text); font-size: 15px; font-weight: 600; }
+.claims h4 small { color: var(--text-faint); }
 .claims ul { margin: 0; padding-left: 16px; color: var(--text-dim); }
-.memory-propose { margin-left: 8px; padding: 2px 6px; font-size: 10px; }
+.memory-propose { margin-left: 8px; padding: 2px 6px; font-size: 13px; }
 .memory-draft { display: grid; gap: 6px; margin: 7px 0; }
-.memory-draft input, .memory-draft textarea { width: min(100%, 640px); padding: 6px 8px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text); background: var(--surface-2); font: inherit; }
+.memory-draft input, .memory-draft textarea { width: min(100%, 640px); padding: 6px 8px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text); font: inherit; }
 .memory-saved { margin-left: 8px; color: var(--ok); }
-.claims code { font-family: var(--font-mono); font-size: 11px; }
+.claims code { font-family: var(--font-mono); font-size: 13px; }
 .auto-checks { display: grid; gap: 4px; }
-.auto-checks h4 { margin: 0; color: var(--text); font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
-.auto-checks h4 small { color: var(--text-faint); letter-spacing: 0; text-transform: none; }
-.auto-checks ul { margin: 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: 11px; }
+.auto-checks h4 { margin: 0; color: var(--text); font-size: 15px; font-weight: 600; }
+.auto-checks h4 small { color: var(--text-faint); }
+.auto-checks ul { margin: 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: 13px; }
 .auto-checks li.ok { color: var(--ok); }
 .auto-checks li.fail { color: var(--danger); }
 .empty, .note { margin: 0; color: var(--text-dim); }
 .feedback { display: flex; gap: 8px; }
-.feedback input, .decision input { min-width: 0; flex: 1; padding: 7px 10px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text); background: var(--surface-2); font-size: 12px; }
+.feedback input, .decision input { min-width: 0; flex: 1; }
 .decision { display: grid; gap: 8px; }
 .actions { display: flex; gap: 8px; }
 </style>

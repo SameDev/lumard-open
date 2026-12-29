@@ -112,17 +112,17 @@ watch(() => props.projectId, () => { discovered.value = []; void load(); }, { im
 <template>
   <section class="detail-section">
     <div class="detail-section-heading">
-      <div><h3><i class="fa-solid fa-code-branch h-icon" aria-hidden="true" />Repositórios</h3><p>Repos dentro de {{ projectPath }}. Git, agentes e contexto passam a agir por repositório.</p></div>
-      <button class="panel-action" type="button" :disabled="discovering" @click="discover"><i class="fa-solid fa-magnifying-glass" /> {{ discovering ? 'Procurando…' : 'Detectar repos' }}</button>
+      <div><h3>Repositórios</h3><p>Repos dentro de {{ projectPath }}. Git, agentes e contexto passam a agir por repositório.</p></div>
+      <button class="panel-action" type="button" :disabled="discovering" @click="discover"><i class="icon-[lucide--search]" /> {{ discovering ? 'Procurando…' : 'Detectar repos' }}</button>
     </div>
     <div v-if="repos.length" class="file-list">
       <div v-for="repo in repos" :key="repo.id" class="file-row">
-        <i class="fa-solid fa-code-branch" /><span>{{ repo.name }}<small> · {{ relativePath(repo.path) }}</small></span>
+        <i class="icon-[lucide--git-branch]" /><span>{{ repo.name }}<small> · {{ relativePath(repo.path) }}</small></span>
         <small v-if="statuses[repo.name]">{{ statuses[repo.name]?.branch ?? repo.defaultBranch }} · {{ statuses[repo.name]?.changed ? `${statuses[repo.name]?.changed} alteração(ões)` : 'limpo' }}</small>
         <small v-else-if="repo.defaultBranch">{{ repo.defaultBranch }}</small>
-        <button class="icon-button" type="button" :disabled="!!opening" :aria-label="`Abrir shell em ${repo.name}`" title="Abrir shell neste repo" @click="openTerminal(repo, 'shell')"><i class="fa-solid fa-terminal" /></button>
-        <button class="icon-button" type="button" :disabled="!!opening" :aria-label="`Abrir Claude Code em ${repo.name}`" title="Abrir Claude Code neste repo" @click="openTerminal(repo, 'claude')"><i class="fa-solid fa-code" /></button>
-        <button class="icon-button" type="button" :aria-label="`Remover ${repo.name}`" @click="remove(repo)"><i class="fa-solid fa-xmark" /></button>
+        <button class="icon-button" type="button" :disabled="!!opening" :aria-label="`Abrir shell em ${repo.name}`" title="Abrir shell neste repo" @click="openTerminal(repo, 'shell')"><i class="icon-[lucide--square-terminal]" /></button>
+        <button class="icon-button" type="button" :disabled="!!opening" :aria-label="`Abrir Claude Code em ${repo.name}`" title="Abrir Claude Code neste repo" @click="openTerminal(repo, 'claude')"><i class="icon-[lucide--code]" /></button>
+        <button class="icon-button" type="button" :aria-label="`Remover ${repo.name}`" @click="remove(repo)"><i class="icon-[lucide--x]" /></button>
       </div>
     </div>
     <p v-else-if="!discovered.length" class="empty-hint">Nenhum repositório cadastrado. Sem repos, o projeto usa só a pasta raiz.</p>
@@ -133,7 +133,7 @@ watch(() => props.projectId, () => { discovered.value = []; void load(); }, { im
         <span>{{ repo.name }}<small> · {{ relativePath(repo.path) }}</small></span>
         <small v-if="repo.defaultBranch">{{ repo.defaultBranch }}</small>
       </label>
-      <button v-if="candidates.length" class="panel-action primary-action" type="button" :disabled="saving || !selected.size" @click="addSelected"><i class="fa-solid fa-plus" /> Adicionar {{ selected.size }} selecionado(s)</button>
+      <button v-if="candidates.length" class="panel-action primary-action" type="button" :disabled="saving || !selected.size" @click="addSelected"><i class="icon-[lucide--plus]" /> Adicionar {{ selected.size }} selecionado(s)</button>
     </div>
     <p v-if="error" class="form-error">{{ error }}</p>
   </section>
