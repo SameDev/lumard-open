@@ -133,6 +133,8 @@ Proatividade (`apps/core-rs/src/proactive.rs`, desligável com `LUMARD_PROACTIVE
 
 Com "Responder daqui" ligado na página Agentes (vem desligado e exige o Controle local), os pedidos de permissão do Claude Code aparecem inteiros na página e na pílula, com Permitir e Negar. O terminal continua valendo: conta quem responder primeiro. Cada resposta serve só para aquele pedido, o Lumard nunca responde sozinho, e comandos que apagam, publicam ou fazem commit pedem um segundo clique. Pedidos longos demais, com algum dado sigiloso ou que são uma pergunta aberta continuam só no terminal. É preciso atualizar os hooks do Claude Code.
 
+Quando um agente que você abriu termina, "o que mudou" na página Agentes mostra o que aconteceu desde o seu último pedido: a mensagem final dele (Claude Code e Codex), commits, arquivos com diff e mudanças não commitadas que sumiram. No Claude Code aparecem também os testes, lints e builds que o Lumard viu rodar. Só conta como "passou" quando o código de saída prova isso: `npm test | tail`, por exemplo, fica como não confirmado. O ponto de partida fica só em memória, então reiniciar o Core perde o do pedido em andamento.
+
 Se um agente que você abriu fica 3 minutos esperando a sua resposta, o Lumard avisa uma vez, falando e no Telegram. O aviso diz só o projeto, o agente e o tempo; a pergunta não sai da máquina. Mude o tempo com `LUMARD_AGENT_WAIT_MINUTES` no `.env` (0 desliga). Precisa dos hooks do agente, e o Antigravity só informa as perguntas, não os pedidos de permissão.
 
 Modelos: com `OPENAI_API_KEY`, os modos `auto`, `fast` e `think` usam a nuvem primeiro e o Ollama local como reserva; o modo `private` usa só o Ollama.

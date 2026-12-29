@@ -380,6 +380,14 @@ fn authenticated_routes() -> Router<SharedState> {
             "/v1/agent-sessions/:pid/permission",
             post(routes_agent_sessions::answer_permission),
         )
+        .route(
+            "/v1/agent-sessions/:pid/report",
+            get(routes_agent_sessions::turn_report),
+        )
+        .route(
+            "/v1/agent-sessions/:pid/diff",
+            get(routes_agent_sessions::turn_diff),
+        )
         .route("/v1/agent-usage", get(routes_agent_sessions::usage))
         .route("/v1/agent-hooks", get(routes_agent_sessions::hooks_status))
         .route(

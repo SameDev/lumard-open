@@ -103,6 +103,12 @@ fn parse_stat(raw: &str) -> Option<Process> {
     })
 }
 
+/// Tells a process from a later one with the same pid.
+pub(crate) fn process_start(pid: u32) -> Option<u64> {
+    parse_stat(&std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)
+        .map(|process| process.start_ticks)
+}
+
 fn own_processes() -> HashMap<u32, Process> {
     let uid = unsafe { libc::getuid() };
     let Ok(entries) = std::fs::read_dir("/proc") else {
@@ -189,7 +195,7 @@ fn started_at(process: &Process, boot: u64) -> SystemTime {
 
 /// Messages Claude Code sends itself (a background command ended, a reminder)
 /// also arrive as prompts, but say nothing about what the user asked for.
-fn is_internal_prompt(text: &str) -> bool {
+pub(crate) fn is_internal_prompt(text: &str) -> bool {
     [
         "<task-notification",
         "<system-reminder",

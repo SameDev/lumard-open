@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentRun, AgentSession, TerminalDescriptor } from "@lumard/contracts";
-import { buildMission, missionSummary, permissionHeight, pillHeadline, pillSize, tightestUsage } from "./mission.js";
+import { buildMission, checkText, missionSummary, permissionHeight, pillHeadline, pillSize, tightestUsage } from "./mission.js";
 
 const now = Date.parse("2026-12-28T15:00:00Z");
 
@@ -97,5 +97,10 @@ describe("pill", () => {
     expect(pillSize(true, 6, true, 2, 132).height).toBe(600);
     expect(tightestUsage([])).toBeNull();
     expect(tightestUsage([plan("claude", 20, 41), plan("codex", 60, 5), plan("agy")])?.agent).toBe("codex");
+  });
+
+  it("never calls a check passed when that was not seen", () => {
+    const check = (passed: boolean | null, outdated = false) => checkText({ command: "npm test", passed, outdated });
+    expect([check(true), check(true, true), check(false), check(null)]).toEqual(["passou", "passou, mas há mudança depois", "falhou", "rodou, resultado não confirmado"]);
   });
 });

@@ -1,4 +1,4 @@
-import type { AgentPermission, AgentRun, AgentSession, AgentUsage, TerminalDescriptor } from "@lumard/contracts";
+import type { AgentPermission, AgentRun, AgentSession, AgentTurnReport, AgentUsage, TerminalDescriptor } from "@lumard/contracts";
 import { isRunActive, needsAnswer } from "./agentReview.js";
 
 export type MissionGroup = "needsYou" | "working" | "done" | "open";
@@ -134,4 +134,10 @@ export const usageWarning = 80;
 export function tightestUsage(usage: AgentUsage[]): AgentUsage | null {
   const highest = (item: AgentUsage) => Math.max(...item.windows.map((window) => window.usedPercent));
   return usage.filter((item) => item.windows.length > 0).sort((a, b) => highest(b) - highest(a))[0] ?? null;
+}
+
+export function checkText(check: AgentTurnReport["checks"][number]): string {
+  if (check.passed === null) return "rodou, resultado não confirmado";
+  if (!check.passed) return "falhou";
+  return check.outdated ? "passou, mas há mudança depois" : "passou";
 }

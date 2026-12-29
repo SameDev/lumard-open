@@ -10,6 +10,7 @@ import { confirmDialog } from "../../lib/confirm.js";
 import { agentNames, type MissionGroup, type MissionItem } from "../../lib/mission.js";
 import AgentMark from "./AgentMark.vue";
 import PermissionAnswer from "./PermissionAnswer.vue";
+import TurnReport from "./TurnReport.vue";
 import UsageMeter from "./UsageMeter.vue";
 
 const props = defineProps<{ localControl: boolean }>();
@@ -26,6 +27,8 @@ const sections: Array<{ group: MissionGroup; title: string }> = [
 const visible = computed(() => sections.filter((section) => mission.value[section.group].length > 0));
 
 const busy = ref("");
+const reviewing = ref("");
+const reviewable = (item: MissionItem) => item.source.kind === "session" && item.group === "done";
 const actionError = ref("");
 
 const sincePrefix: Record<MissionGroup, string> = { needsYou: "esperando há", working: "há", done: "terminou há", open: "aberto há" };
@@ -92,7 +95,7 @@ async function changeHooks(targets: AgentHooks[], install: boolean) {
   const names = targets.map((item) => agentNames[item.agent] ?? item.agent).join(", ");
   const paths = targets.map((item) => item.path).join(", ");
   const confirmed = await confirmDialog(install
-    ? { title: `Acompanhar ${names}?`, message: `O Lumard adiciona hooks em ${paths}, sem mexer nos seus, e guarda antes uma cópia do que já existir. Eles anotam só nesta máquina, em memória, quando cada sessão começa, trabalha, pergunta e termina, com o texto do seu último pedido.${targets.some((item) => item.agent === "claude") ? " No Claude Code, a sua status line passa por um comando do Lumard que lê os limites de 5h e 7d; o que ela mostra não muda. Os pedidos de permissão só passam pelo Lumard se você ligar Responder daqui." : ""} Os hooks não enviam nada para a rede. Se o Telegram estiver conectado, o Lumard avisa por lá quando um agente espera demais, só com o projeto, o agente e o tempo.`, confirmLabel: "Acompanhar" }
+    ? { title: `Acompanhar ${names}?`, message: `O Lumard adiciona hooks em ${paths}, sem mexer nos seus, e guarda antes uma cópia do que já existir. Eles anotam só nesta máquina, em memória, quando cada sessão começa, trabalha, pergunta e termina, com o texto do seu último pedido, a mensagem final do agente e, no Claude Code, os comandos que ele roda.${targets.some((item) => item.agent === "claude") ? " No Claude Code, a sua status line passa por um comando do Lumard que lê os limites de 5h e 7d; o que ela mostra não muda. Os pedidos de permissão só passam pelo Lumard se você ligar Responder daqui." : ""} Os hooks não enviam nada para a rede. Se o Telegram estiver conectado, o Lumard avisa por lá quando um agente espera demais, só com o projeto, o agente e o tempo.`, confirmLabel: "Acompanhar" }
     : { title: `Parar de acompanhar ${names}?`, message: `Só os hooks do Lumard saem de ${paths}. As sessões continuam aparecendo, sem detalhe do que estão fazendo.`, confirmLabel: "Remover", danger: true });
   if (!confirmed) return;
   hooksBusy.value = true;
@@ -175,6 +178,7 @@ onUnmounted(() => unlistenPill?.());
               <div class="side">
                 <time>{{ elapsed(item) }}</time>
                 <div class="actions">
+                  <button v-if="reviewable(item)" type="button" class="log-link" :disabled="!localControl" :aria-expanded="reviewing === item.key" @click="reviewing = reviewing === item.key ? '' : item.key">{{ reviewing === item.key ? "fechar" : "o que mudou" }}</button>
                   <template v-if="askingRun(item) && quickAnswer(askingRun(item)!)">
                     <button type="button" class="log-go" :disabled="!localControl || Boolean(busy)" @click="answer(item, askingRun(item)!, 'approve')">GO</button>
                     <button type="button" class="log-nogo" :disabled="!localControl || Boolean(busy)" @click="answer(item, askingRun(item)!, 'deny')">NO-GO</button>
@@ -186,6 +190,7 @@ onUnmounted(() => unlistenPill?.());
                   </template>
                 </div>
               </div>
+              <TurnReport v-if="reviewing === item.key && reviewable(item) && item.source.kind === 'session'" :key="item.since ?? item.key" class="turn" :pid="item.source.session.pid" />
             </li>
           </ul>
         </section>
@@ -249,6 +254,7 @@ h3 { margin: 0; overflow-wrap: anywhere; font-size: 18px; font-weight: 500; line
 .detail { margin: 5px 0 0; overflow-wrap: anywhere; color: var(--text-dim); font-size: 13px; line-height: 1.45; }
 pre { max-height: 180px; margin: 10px 0 0; padding: 0 0 0 12px; overflow: auto; border-left: 1px solid var(--hairline-strong); color: var(--text-dim); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .permission { margin-top: 12px; }
+.turn { grid-column: 2 / -1; }
 .side { display: grid; align-content: start; justify-items: end; gap: 10px; padding-top: 5px; }
 time { color: var(--text-faint); font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }

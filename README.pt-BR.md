@@ -22,6 +22,8 @@ O mesmo resumo fica em uma pílula pequena por cima das janelas, que ganha uma b
 
 O Lumard sabe o que cada sessão está fazendo por meio de hooks na configuração daquele agente. Você instala e remove pela página Agentes, e os seus hooks ficam como estão. Os do Lumard gravam arquivos pequenos em memória, na sua máquina, e não enviam nada pela rede.
 
+Quando um agente termina, a página mostra o que mudou desde o seu último pedido: a mensagem final dele (Claude Code e Codex), commits, arquivos e diffs. No Claude Code ela também lista os testes que o Lumard viu rodar, e só diz que passaram quando o código de saída prova isso.
+
 Também dá para responder aos pedidos de permissão do Claude Code pela pílula ou pela página. Isso vem desligado. O comando aparece inteiro, com Permitir e Negar, cada resposta vale só para aquele pedido, e comandos que apagam ou publicam algo pedem um segundo clique. O pedido continua aberto no terminal, e vale quem responder primeiro.
 
 Se um agente fica 3 minutos esperando você, o Lumard avisa por voz e no Telegram, se estiverem configurados. O aviso diz o projeto, o agente e o tempo, nunca a pergunta. Mude o tempo com `LUMARD_AGENT_WAIT_MINUTES` (0 desliga).

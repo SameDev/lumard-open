@@ -1,16 +1,18 @@
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::error::ApiError;
+use super::routes_agent_runs::DiffQuery;
 use super::routes_terminals::enabled;
 use super::routes_tools::execute_audited_tool;
 use super::{publish_event, SharedState};
 use crate::agent_hooks::{HookError, HookedAgent};
 use crate::agent_permissions;
 use crate::agent_sessions;
+use crate::agent_turns::{self, TurnReport};
 use crate::agent_usage;
 use crate::events::bus::LumardEvent;
 use crate::tool_sdk::ToolOutcome;
@@ -100,6 +102,44 @@ pub async fn answer_permission(
         ),
     );
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn listed(pid: u32) -> Result<std::path::PathBuf, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        agent_sessions::session_folder(pid).and(agent_sessions::signal_dir())
+    })
+    .await
+    .ok()
+    .flatten()
+    .ok_or_else(|| {
+        ApiError::not_found(
+            "SESSION_NOT_FOUND",
+            "Essa sessão de agente já não está aberta.",
+        )
+    })
+}
+
+/// What the session did since the user's last request.
+pub async fn turn_report(
+    State(state): State<SharedState>,
+    Path(pid): Path<u32>,
+) -> Result<Json<TurnReport>, ApiError> {
+    enabled(&state)?;
+    let dir = listed(pid).await?;
+    Ok(Json(agent_turns::report(dir, pid).await))
+}
+
+pub async fn turn_diff(
+    State(state): State<SharedState>,
+    Path(pid): Path<u32>,
+    Query(query): Query<DiffQuery>,
+) -> Result<Json<Value>, ApiError> {
+    enabled(&state)?;
+    listed(pid).await?;
+    agent_turns::file_diff(pid, &query.path)
+        .await
+        .map(|diff| Json(json!(diff)))
+        .map_err(|message| ApiError::bad_request("DIFF_UNAVAILABLE", &message))
 }
 
 /// Brings the window of a session to the front, through the same audited tool

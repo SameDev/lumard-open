@@ -650,6 +650,19 @@ export const agentSessionSchema = z.object({
 });
 export type AgentSession = z.infer<typeof agentSessionSchema>;
 export const agentSessionsResponseSchema = z.object({ sessions: z.array(agentSessionSchema) });
+export const agentTurnReportSchema = z.object({
+  message: z.string().nullable(),
+  since: z.string().nullable(),
+  compared: z.boolean(),
+  branch: z.string(),
+  branchChanged: z.boolean(),
+  commits: z.array(z.string()),
+  files: z.array(z.object({ path: z.string(), added: z.number().nullable(), deleted: z.number().nullable(), wasDirty: z.boolean() })),
+  hiddenFiles: z.number().int().nonnegative(),
+  reverted: z.array(z.string()),
+  checks: z.array(z.object({ command: z.string(), passed: z.boolean().nullable(), outdated: z.boolean() }))
+});
+export type AgentTurnReport = z.infer<typeof agentTurnReportSchema>;
 export const agentUsageSchema = z.object({
   agent: z.string(),
   windows: z.array(z.object({ label: z.enum(["5h", "7d"]), usedPercent: z.number(), resetsAt: z.string() })),
