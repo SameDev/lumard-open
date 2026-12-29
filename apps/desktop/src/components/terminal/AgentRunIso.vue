@@ -38,11 +38,11 @@ const nodes = computed(() => [
 
 const box = computed(() => {
   const bounds = nodes.value.map((node) => node.faces.bounds);
-  const minX = Math.min(...bounds.map((item) => item.minX)) - 40;
-  const maxX = Math.max(...bounds.map((item) => item.maxX)) + 40;
+  const first = nodes.value[0]!.faces.center.x;
+  const step = nodes.value[1]!.faces.center.x - first;
   const minY = Math.min(...bounds.map((item) => item.minY)) - 10;
-  const maxY = Math.max(...bounds.map((item) => item.maxY)) + 44;
-  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+  const maxY = Math.max(...bounds.map((item) => item.maxY)) + 10;
+  return { x: first - step / 2, y: minY, width: step * nodes.value.length, height: maxY - minY };
 });
 
 const edges = computed(() => nodes.value.slice(1).map((node, index) => {
@@ -66,13 +66,13 @@ const stamp = computed(() => new Date(props.run.startedAt).toLocaleTimeString("p
         <polygon class="face-right" :points="node.faces.right" />
         <polygon class="face-top" :points="node.faces.top" />
       </g>
-      <g class="labels">
-        <text v-for="node in nodes" :key="node.key" :x="node.faces.center.x" :y="node.faces.bounds.maxY + 14" text-anchor="middle">
-          <tspan class="label-title" :x="node.faces.center.x">{{ node.label }}</tspan>
-          <tspan class="label-sub" :x="node.faces.center.x" dy="12">{{ node.sub.length > 24 ? `${node.sub.slice(0, 23)}…` : node.sub }}</tspan>
-        </text>
-      </g>
     </svg>
+    <ul>
+      <li v-for="node in nodes" :key="node.key">
+        <b>{{ node.label }}</b>
+        <span :title="node.sub">{{ node.sub }}</span>
+      </li>
+    </ul>
   </figure>
 </template>
 
@@ -102,11 +102,10 @@ figcaption span {
 }
 
 svg {
+  display: block;
   width: 100%;
   max-width: 520px;
-  max-height: 220px;
   margin-top: 4px;
-  overflow: visible;
 }
 
 .cube { animation: iso-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
@@ -145,18 +144,33 @@ svg {
   animation: iso-flow 0.9s linear infinite;
 }
 
-.label-title {
-  fill: var(--text);
-  font-family: var(--font-mono);
-  font-size: 13px;
-
-
+ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 520px;
+  margin: 0;
+  padding: 0 0 10px;
+  list-style: none;
 }
 
-.label-sub {
-  fill: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 13px;
+li {
+  padding: 0 8px;
+  text-align: center;
+}
+
+li b {
+  display: block;
+  font-weight: 600;
+}
+
+li span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 @keyframes iso-in {
