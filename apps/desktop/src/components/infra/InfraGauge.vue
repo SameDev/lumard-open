@@ -14,10 +14,6 @@ onMounted(() => requestAnimationFrame(() => { shown.value = true; }));
 const fraction = computed(() => (shown.value && props.percent !== null ? props.percent / 100 : 0));
 const dash = computed(() => `${circumference * sweep * fraction.value} ${circumference}`);
 const critical = computed(() => (props.percent ?? 0) >= 90);
-const ticks = [0, 25, 50, 75, 100].map((value) => {
-  const angle = ((135 + (value / 100) * 270) * Math.PI) / 180;
-  return { value, x: 60 + 62 * Math.cos(angle), y: 60.5 + 62 * Math.sin(angle) };
-});
 const limitAngle = ((135 + 0.9 * 270) * Math.PI) / 180;
 const limit = {
   x1: 60 + 40 * Math.cos(limitAngle),
@@ -38,7 +34,6 @@ const numeral = computed(() => (props.percent === null ? "—" : String(Math.rou
         <circle class="arc" cx="60" cy="60" :r="radius" :stroke-dasharray="dash" />
       </g>
       <line class="limit" :x1="limit.x1" :y1="limit.y1" :x2="limit.x2" :y2="limit.y2" />
-      <text v-for="tick in ticks" :key="tick.value" class="cota" :x="tick.x" :y="tick.y" text-anchor="middle" dominant-baseline="middle">{{ tick.value }}</text>
     </svg>
     <div class="reading">
       <strong>{{ numeral }}<small v-if="percent !== null">%</small></strong>
@@ -66,12 +61,6 @@ svg {
 .dial {
   transform: rotate(135deg);
   transform-origin: 60px 60px;
-}
-
-.cota {
-  fill: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 7px;
 }
 
 .limit {
@@ -119,7 +108,7 @@ circle {
 .reading strong {
   font-family: var(--font-display);
   font-size: 30px;
-  font-weight: 300;
+  font-weight: 600;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
@@ -127,7 +116,7 @@ circle {
 .reading small {
   margin-left: 1px;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
 }
 
@@ -139,15 +128,13 @@ figcaption {
 }
 
 figcaption b {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-size: 15px;
+  font-weight: 500;
 }
 
 figcaption span {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 

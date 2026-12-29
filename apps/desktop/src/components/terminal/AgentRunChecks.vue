@@ -47,7 +47,7 @@ onMounted(load);
     <ul>
       <li v-for="check in checks" :key="check.id">
         <button type="button" class="panel-action" :disabled="disabled || Boolean(running)" @click="run(check.id)">
-          <i class="fa-solid" :class="running === check.id ? 'fa-spinner fa-spin' : 'fa-play'" /> {{ check.label }}
+          <i :class="running === check.id ? 'icon-[lucide--loader-circle] spin' : 'icon-[lucide--play]'" /> {{ check.label }}
         </button>
         <span v-if="results[check.id]" class="result" :class="tone(results[check.id])">{{ outcome(results[check.id]!) }} · {{ Math.round(results[check.id]!.durationMs / 1000) }} s</span>
         <pre v-if="results[check.id] && results[check.id]!.exitCode !== 0" class="out">{{ results[check.id]!.output }}</pre>
@@ -59,13 +59,13 @@ onMounted(load);
 
 <style scoped>
 .checks { display: grid; gap: 6px; }
-h4 { margin: 0; color: var(--text); font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+h4 { margin: 0; color: var(--text); font-family: var(--font-mono); font-size: 13px; font-weight: 500; }
 h4 small { color: var(--text-faint); letter-spacing: 0; text-transform: none; }
 ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.panel-action { font-family: var(--font-mono); font-size: 11px; }
-.result { font-family: var(--font-mono); font-size: 11px; }
+.panel-action { font-family: var(--font-mono); font-size: 13px; }
+.result { font-family: var(--font-mono); font-size: 13px; }
 .result.ok { color: var(--ok); }
 .result.fail { color: var(--danger); }
-.out { width: 100%; max-height: 200px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--hairline); border-radius: var(--r-xs); background: var(--bg); color: var(--text-dim); font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; }
+.out { width: 100%; max-height: 200px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--hairline); border-radius: var(--r-xs); background: var(--bg); color: var(--text-dim); font-family: var(--font-mono); font-size: 13px; white-space: pre-wrap; }
 </style>

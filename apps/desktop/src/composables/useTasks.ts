@@ -37,7 +37,7 @@ export function useTasks(deps: UseTasksDeps) {
     const end = new Date(start);
     end.setDate(start.getDate() + 6);
     end.setHours(23, 59, 59, 999);
-    return { start, end, label: `${formatTaskDate(start)} — ${formatTaskDate(end)}` };
+    return { start, end, label: `${formatTaskDate(start)} a ${formatTaskDate(end)}` };
   });
   const taskActivityDate = (task: Task): Date => new Date(task.updatedAt || task.createdAt);
   const taskIsInSprint = (task: Task): boolean => {
@@ -63,14 +63,14 @@ export function useTasks(deps: UseTasksDeps) {
   const taskBoardColumns = computed<TaskBoardColumn[]>(() => {
     if (taskBoardGroup.value === "priority") {
       return [
-        { key: "high", label: "Alta prioridade", icon: "fa-fire", tone: "high", tasks: visibleTasks.value.filter((task) => task.priority === "high") },
-        { key: "normal", label: "Prioridade normal", icon: "fa-minus", tone: "normal", tasks: visibleTasks.value.filter((task) => task.priority === "normal") },
-        { key: "low", label: "Baixa prioridade", icon: "fa-feather", tone: "low", tasks: visibleTasks.value.filter((task) => task.priority === "low") }
+        { key: "high", label: "Alta prioridade", icon: "icon-[lucide--flame]", tone: "high", tasks: visibleTasks.value.filter((task) => task.priority === "high") },
+        { key: "normal", label: "Prioridade normal", icon: "icon-[lucide--minus]", tone: "normal", tasks: visibleTasks.value.filter((task) => task.priority === "normal") },
+        { key: "low", label: "Baixa prioridade", icon: "icon-[lucide--feather]", tone: "low", tasks: visibleTasks.value.filter((task) => task.priority === "low") }
       ];
     }
     return [
-      { key: "open", label: "A fazer", icon: "fa-inbox", tone: "open", tasks: visibleTasks.value.filter((task) => task.status === "open") },
-      { key: "completed", label: "Concluídas", icon: "fa-circle-check", tone: "completed", tasks: visibleTasks.value.filter((task) => task.status === "completed") }
+      { key: "open", label: "A fazer", icon: "icon-[lucide--inbox]", tone: "open", tasks: visibleTasks.value.filter((task) => task.status === "open") },
+      { key: "completed", label: "Concluídas", icon: "icon-[lucide--circle-check]", tone: "completed", tasks: visibleTasks.value.filter((task) => task.status === "completed") }
     ];
   });
 

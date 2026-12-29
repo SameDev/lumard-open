@@ -16,7 +16,7 @@ const lines = computed(() => asciiSpectrum(props.live ? props.levels : [], props
   margin: 0;
   color: var(--stone);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.05;
   letter-spacing: 0.05em;
   white-space: pre;

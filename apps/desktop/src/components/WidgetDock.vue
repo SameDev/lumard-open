@@ -1,32 +1,37 @@
 <script setup lang="ts">
 import type { Confirmation } from "@lumard/contracts";
-import EnaMask from "./voice/EnaMask.vue";
+import { readDecision } from "../lib/decision.js";
 import type { HudTerminal } from "../composables/useTerminalHud.js";
 
 defineProps<{ pending: Confirmation[]; agents: HudTerminal[] }>();
 const emit = defineEmits<{ confirm: [id: string]; reject: [id: string]; openApp: [] }>();
 
+function decisionLine(item: Confirmation): string {
+  const { title, warning, fields } = readDecision(item.description, item.toolName);
+  return [warning, title, fields.map((field) => `${field.name}: ${field.value}`).join(", ")].filter(Boolean).join(" ");
+}
+
 function agentState(item: HudTerminal): { label: string; tone: string } {
-  if (item.running) return { label: "trabalhando", tone: "live" };
-  return item.exitCode === 0 ? { label: "concluído", tone: "ok" } : { label: "falhou", tone: "fail" };
+  if (item.running) return { label: "Trabalhando", tone: "live" };
+  return item.exitCode === 0 ? { label: "Concluído", tone: "ok" } : { label: "Falhou", tone: "fail" };
 }
 </script>
 
 <template>
   <div v-if="pending.length || agents.length" class="widget-dock">
     <section v-for="item in pending.slice(0, 2)" :key="item.id" class="dock-confirm">
-      <p><EnaMask stage="alert" :size="22" :look="false" /> {{ item.description }}</p>
+      <p>{{ decisionLine(item) }}</p>
       <div v-if="item.risk === 'dangerous'" class="dock-actions">
         <small>Ação sensível: confirme no app.</small>
         <button type="button" @click="emit('openApp')">Abrir</button>
-        <button type="button" @click="emit('reject', item.id)">Rejeitar</button>
+        <button type="button" @click="emit('reject', item.id)">Recusar</button>
       </div>
       <div v-else class="dock-actions">
-        <button type="button" @click="emit('reject', item.id)">Rejeitar</button>
-        <button type="button" class="dock-go" @click="emit('confirm', item.id)">Confirmar</button>
+        <button type="button" @click="emit('reject', item.id)">Recusar</button>
+        <button type="button" class="dock-go" @click="emit('confirm', item.id)">Aprovar</button>
       </div>
     </section>
-    <p v-if="pending.length > 2" class="dock-more">+ {{ pending.length - 2 }} aguardando no app</p>
+    <p v-if="pending.length > 2" class="dock-more">+ {{ pending.length - 2 }} esperando no app</p>
     <div v-for="agent in agents" :key="agent.id" class="dock-agent">
       <span class="dock-dot" :class="`dock-${agentState(agent).tone}`" aria-hidden="true" />
       <strong>{{ agent.title }}</strong>
@@ -36,26 +41,21 @@ function agentState(item: HudTerminal): { label: string; tone: string } {
 </template>
 
 <style scoped>
-.widget-dock { display: grid; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--hairline); background: var(--surface-1); }
-.dock-confirm { display: grid; gap: 6px; padding: 8px 9px; border: 1px solid #5a3a14; border-radius: var(--r-xs); background: #1a1209; }
-.dock-confirm p { margin: 0; color: #e8d6b8; font-size: 11px; line-height: 1.4; }
-.dock-confirm svg { float: left; margin: 0 8px 2px 0; }
-.dock-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.dock-actions small { flex: 1; color: var(--text-dim); font-size: 10.5px; }
-.dock-actions button { padding: 4px 9px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text-dim); background: transparent; cursor: pointer; font-size: 11px; }
-.dock-actions button:hover { color: var(--text); border-color: var(--text-dim); }
-.dock-actions .dock-go { border-color: var(--accent-dim); color: var(--accent-soft); background: #1a0f09; }
-.dock-more { margin: 0; color: var(--text-faint); font-family: var(--font-mono); font-size: 10.5px; }
-.dock-agent { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 11px; }
-.dock-agent strong { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.dock-agent small { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; }
-.dock-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--text-faint); }
-.dock-live { color: var(--accent-soft); }
-.dock-ok { color: #8fc58a; }
-.dock-fail { color: #e06c6c; }
-.dock-dot.dock-live { background: var(--accent); animation: dock-pulse 1.2s ease-in-out infinite; }
-.dock-dot.dock-ok { background: #8fc58a; }
-.dock-dot.dock-fail { background: #e06c6c; }
-@keyframes dock-pulse { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .dock-dot.dock-live { animation: none; } }
+.widget-dock { display: grid; border-bottom: 1px solid var(--hairline); }
+.dock-confirm { display: grid; gap: 10px; padding: 12px 14px; color: var(--turn-ink); background: var(--turn); }
+.dock-confirm + .dock-confirm { border-top: 1px solid var(--turn-ink); }
+.dock-confirm p { display: -webkit-box; margin: 0; overflow: hidden; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.dock-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.dock-actions small { flex: 1; font-size: 14px; }
+.dock-actions button { min-height: 32px; padding: 0 12px; border: 1px solid var(--turn-ink); border-radius: var(--r-xs); color: inherit; background: none; font-weight: 500; }
+.dock-actions .dock-go { color: #fff; background: var(--turn-ink); }
+.dock-confirm :focus-visible { outline-color: var(--turn-ink); }
+.dock-more { margin: 0; padding: 8px 14px; color: var(--text-dim); }
+.dock-agent { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 14px; }
+.dock-agent + .dock-agent { border-top: 1px solid var(--rule); }
+.dock-agent strong { flex: 1; min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.dock-agent small { font-size: 14px; }
+.dock-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: currentColor; }
+.dock-ok { color: var(--ok); }
+.dock-fail { color: var(--danger); }
 </style>

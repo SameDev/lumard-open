@@ -51,7 +51,7 @@ function submit() {
         <div class="routine-actions">
           <button class="panel-action" type="button" :disabled="busy" @click="emit('toggle', alert)">{{ alert.enabled ? "Desligar" : "Ligar" }}</button>
           <button class="panel-action" type="button" :disabled="busy || !alert.enabled" @click="emit('skip', alert.id, !isSkippedToday(alert, new Date()))">{{ isSkippedToday(alert, new Date()) ? "Voltar hoje" : "Pular hoje" }}</button>
-          <button class="panel-action" type="button" :disabled="busy" :aria-label="`Excluir aviso das ${alert.timeOfDay}`" @click="emit('remove', alert.id)"><i class="fa-solid fa-trash" /></button>
+          <button class="panel-action" type="button" :disabled="busy" :aria-label="`Excluir aviso das ${alert.timeOfDay}`" @click="emit('remove', alert.id)"><i class="icon-[lucide--trash-2]" /></button>
         </div>
       </li>
     </ul>
@@ -68,7 +68,7 @@ function submit() {
       <div class="focus-field wide"><span>Dias</span>
         <div class="routine-days" role="group" aria-label="Dias da semana"><button v-for="day in weekdays" :key="day.key" type="button" :class="['routine-day', { selected: form.weekdays.includes(day.key) }]" :aria-pressed="form.weekdays.includes(day.key)" @click="toggleDay(day.key)">{{ day.label }}</button></div>
       </div>
-      <div class="focus-form-actions"><button class="panel-action primary-action" type="submit" :disabled="busy || !form.message.trim() || !form.weekdays.length"><i class="fa-solid fa-plus" /> Adicionar aviso</button><small>Chega só com o Lumard rodando, até 15 min depois do horário. Dia ruim? "Pular hoje" mantém a regra.</small></div>
+      <div class="focus-form-actions"><button class="panel-action primary-action" type="submit" :disabled="busy || !form.message.trim() || !form.weekdays.length"><i class="icon-[lucide--plus]" /> Adicionar aviso</button><small>Chega só com o Lumard rodando, até 15 min depois do horário. Dia ruim? "Pular hoje" mantém a regra.</small></div>
     </form>
   </section>
 </template>

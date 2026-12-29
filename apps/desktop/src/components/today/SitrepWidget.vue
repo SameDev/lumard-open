@@ -42,17 +42,17 @@ onUnmounted(stop);
 </script>
 
 <template>
-  <section class="margin-block sitrep" aria-label="Situação e protocolos">
-    <h2>
-      <span class="h-title"><i class="fa-solid fa-satellite-dish h-icon" aria-hidden="true" />Situação</span>
-      <button type="button" class="log-link" :disabled="loading || briefing || runningProtocol" @click="triggerVoiceBriefing">
-        <i class="fa-solid" :class="briefing ? 'fa-volume-high fa-beat-fade' : 'fa-volume-low'" aria-hidden="true" /> {{ briefing ? "falando…" : "ouvir" }}
+  <section class="ruled sitrep" aria-label="Situação e protocolos">
+    <header>
+      <h2>Situação</h2>
+      <button type="button" class="action-link" :disabled="loading || briefing || runningProtocol" @click="triggerVoiceBriefing">
+        <i :class="briefing ? 'icon-[lucide--volume-2] pulse' : 'icon-[lucide--volume-1]'" aria-hidden="true" /> {{ briefing ? "Falando…" : "Ouvir" }}
       </button>
-    </h2>
+    </header>
 
     <dl v-if="sitrep" class="sitrep-rows">
       <div class="sitrep-row">
-        <dt>git</dt>
+        <dt>Git</dt>
         <dd>
           <span class="sitrep-dot" :class="{ open: !dirtyProjects.length }" aria-hidden="true" />
           <span>{{ gitProjectsSummary(dirtyProjects).label }}</span>
@@ -60,7 +60,7 @@ onUnmounted(stop);
         </dd>
       </div>
       <div class="sitrep-row">
-        <dt>docker</dt>
+        <dt>Docker</dt>
         <dd>
           <span class="sitrep-dot" :class="{ open: !dockerContainers.length }" aria-hidden="true" />
           <span>{{ dockerSummary(dockerContainers).label }}</span>
@@ -68,14 +68,14 @@ onUnmounted(stop);
         </dd>
       </div>
       <div class="sitrep-row">
-        <dt>máquina</dt>
+        <dt>Máquina</dt>
         <dd>
           <span>{{ freeRamLabel }} livres · {{ memoryUsedPercent }}% em uso</span>
           <small>CPU {{ cpuLoadLabel }}{{ cpuHigh ? " · carga alta" : "" }} · ligada há {{ uptime }}</small>
         </dd>
       </div>
       <div class="sitrep-row">
-        <dt>aberto</dt>
+        <dt>Aberto</dt>
         <dd>
           <span>{{ pendingLabel }}</span>
         </dd>
@@ -84,22 +84,22 @@ onUnmounted(stop);
     <p v-else-if="!error" class="log-quiet">Lendo o estado da máquina…</p>
 
     <div class="sitrep-protocols" role="group" aria-label="Protocolos de ambiente">
-      <button type="button" class="log-link" title="Retoma o Spotify e prepara o ambiente" :disabled="runningProtocol" @click="runProtocol('focus')">protocolo foco</button>
-      <button type="button" class="log-link" title="Pausa o som, e audita o git" :disabled="runningProtocol" @click="runProtocol('end_of_day')">encerrar o dia</button>
-      <button v-for="protocol in customProtocols" :key="protocol.id" type="button" class="log-link" :title="`Diga: ${protocol.phrases[0] ?? protocol.name}`" :disabled="runningProtocol" @click="runCustomProtocol(protocol.id)">{{ protocol.name.toLowerCase() }}</button>
-      <button type="button" class="log-link" title="Containers, CPU, memória e disco" @click="emit('open-infra')">ver infra</button>
+      <button type="button" class="action-link" title="Retoma o Spotify e prepara o ambiente" :disabled="runningProtocol" @click="runProtocol('focus')">Protocolo foco</button>
+      <button type="button" class="action-link" title="Pausa o som, e audita o git" :disabled="runningProtocol" @click="runProtocol('end_of_day')">Encerrar o dia</button>
+      <button v-for="protocol in customProtocols" :key="protocol.id" type="button" class="action-link" :title="`Diga: ${protocol.phrases[0] ?? protocol.name}`" :disabled="runningProtocol" @click="runCustomProtocol(protocol.id)">{{ protocol.name }}</button>
+      <button type="button" class="action-link" title="Containers, CPU, memória e disco" @click="emit('open-infra')">Ver infra</button>
     </div>
     <p v-if="runningProtocol" class="sitrep-reply" role="status">Executando…</p>
     <p v-else-if="protocolReply" class="sitrep-reply" role="status">
-      {{ protocolReply }}<template v-if="pendingGo"> Aguardando seu GO: {{ pendingGo }}.</template>
+      {{ protocolReply }}<template v-if="pendingGo"> Esperando sua aprovação: {{ pendingGo }}.</template>
     </p>
 
     <p v-if="error" class="log-error" role="status">{{ error }}</p>
 
     <footer v-if="updatedAt || spokenBriefing" class="sitrep-foot">
       <time v-if="updatedAt">{{ clockLabel(updatedAt.toISOString()) }}</time>
-      <button v-if="spokenBriefing" type="button" class="log-link" :aria-expanded="showBriefing" @click="showBriefing = !showBriefing">
-        {{ showBriefing ? "ocultar briefing" : "ver briefing" }}
+      <button v-if="spokenBriefing" type="button" class="action-link" :aria-expanded="showBriefing" @click="showBriefing = !showBriefing">
+        {{ showBriefing ? "Ocultar briefing" : "Ver briefing" }}
       </button>
     </footer>
     <p v-if="showBriefing && spokenBriefing" class="sitrep-reply">{{ spokenBriefing }}</p>
@@ -108,12 +108,7 @@ onUnmounted(stop);
 
 <style scoped>
 .sitrep {
-  margin-top: 34px;
-}
-
-.sitrep h2 .log-link {
-  font-family: var(--font-ui);
-  font-weight: 400;
+  min-width: 0;
 }
 
 .sitrep-rows {
@@ -121,9 +116,13 @@ onUnmounted(stop);
   margin: 0 0 14px;
 }
 
+.sitrep-row:first-child {
+  border-top: 0;
+}
+
 .sitrep-row {
   display: grid;
-  grid-template-columns: 62px minmax(0, 1fr);
+  grid-template-columns: 76px minmax(0, 1fr);
   gap: 10px;
   padding: 9px 0;
   border-top: 1px solid var(--rule);
@@ -136,8 +135,7 @@ onUnmounted(stop);
 .sitrep-row dt {
   padding-top: 2px;
   color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .sitrep-row dd {
@@ -146,7 +144,7 @@ onUnmounted(stop);
   column-gap: 8px;
   align-items: baseline;
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.4;
 }
 
@@ -158,7 +156,7 @@ onUnmounted(stop);
   grid-column: 2;
   overflow-wrap: anywhere;
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .sitrep-row dd:not(:has(.sitrep-dot)) > span,
@@ -187,7 +185,7 @@ onUnmounted(stop);
 .sitrep-reply {
   margin: 10px 0 0;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.45;
 }
 
@@ -201,7 +199,7 @@ onUnmounted(stop);
 .sitrep-foot time {
   color: var(--text-faint);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 </style>

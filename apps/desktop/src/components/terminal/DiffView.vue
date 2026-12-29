@@ -39,11 +39,11 @@ const unifiedCode = (line: string, index: number) => {
 </template>
 
 <style scoped>
-.diff { max-height: 320px; margin: 2px 0 6px; overflow: auto; border: 1px solid var(--hairline); border-radius: var(--r-xs); background: var(--bg); font-family: var(--font-mono); font-size: 11px; line-height: 1.5; }
+.diff { max-height: 320px; margin: 2px 0 6px; overflow: auto; border: 1px solid var(--hairline); border-radius: var(--r-xs); background: var(--bg); font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
 .unified { padding: 8px 10px; white-space: pre; }
 .unified span { display: block; }
-.d-add { color: var(--ok); background: rgba(125, 180, 138, .08); }
-.d-del { color: var(--danger); background: rgba(217, 80, 63, .08); }
+.d-add { color: var(--ok); background: var(--ok-wash); }
+.d-del { color: var(--danger); background: var(--danger-wash); }
 .d-hunk { color: var(--accent-soft); }
 .split { display: grid; padding: 4px 0; }
 .hunk, .meta { padding: 1px 10px; color: var(--accent-soft); white-space: pre; }
@@ -51,10 +51,10 @@ const unifiedCode = (line: string, index: number) => {
 .pair { display: grid; grid-template-columns: 1fr 1fr; }
 .side { min-width: 0; padding: 0 10px; overflow: hidden; color: var(--text-dim); text-overflow: ellipsis; white-space: pre; }
 .side:first-child { border-right: 1px solid var(--hairline); }
-.side.del { color: var(--danger); background: rgba(217, 80, 63, .1); }
-.side.add { color: var(--ok); background: rgba(125, 180, 138, .1); }
+.side.del { color: var(--danger); background: var(--danger-wash); }
+.side.add { color: var(--ok); background: var(--ok-wash); }
 b { font-weight: 400; opacity: .7; }
-.drop { margin-left: 12px; padding: 0 6px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text-dim); background: var(--surface-1); cursor: pointer; font: inherit; font-size: 10px; }
+.drop { margin-left: 12px; padding: 0 6px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text-dim); background: var(--surface-1); cursor: pointer; font: inherit; font-size: 13px; }
 .drop:hover { border-color: var(--danger); color: var(--danger); }
 em { padding: 4px 10px; color: var(--text-faint); }
 </style>

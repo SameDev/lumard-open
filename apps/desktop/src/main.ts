@@ -2,15 +2,15 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import App from "./App.vue";
 import AgentPill from "./components/agents/AgentPill.vue";
-import "@fortawesome/fontawesome-free/css/all.min.css";
-import "@fontsource-variable/space-grotesk";
-import "@fontsource/fira-sans/400.css";
-import "@fontsource/fira-sans/500.css";
-import "@fontsource/fira-sans/600.css";
-import "@fontsource/space-mono/400.css";
-import "@fontsource/space-mono/700.css";
+import { startTheme } from "./composables/useTheme.js";
+import "@fontsource-variable/geist";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "./theme.css";
 import "./style.css";
 import "./pages.css";
+
+startTheme();
 
 const isPill = new URLSearchParams(window.location.search).get("mode") === "pill";
 

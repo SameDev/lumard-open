@@ -80,15 +80,15 @@ onUnmounted(() => window.clearInterval(timer));
     <header>
       <h2>{{ title }}</h2>
       <nav v-if="day?.enabled || day?.turns.length" aria-label="Dia do histórico">
-        <button type="button" class="log-link" @click="move(-1)">dia anterior</button>
-        <button v-if="!isToday" type="button" class="log-link" @click="move(1)">dia seguinte</button>
+        <button type="button" class="action-link" @click="move(-1)">Dia anterior</button>
+        <button v-if="!isToday" type="button" class="action-link" @click="move(1)">Dia seguinte</button>
       </nav>
     </header>
     <p v-if="error" class="log-error" role="alert">{{ error }}</p>
     <template v-if="day">
       <template v-if="!day.enabled">
         <p class="quiet">Guarde o que cada agente fez, para lembrar no fim do dia ou contar na daily.</p>
-        <button type="button" class="log-go" @click="setEnabled(true)">Guardar histórico</button>
+        <button type="button" class="action-primary" @click="setEnabled(true)">Guardar histórico</button>
       </template>
       <p v-if="day.enabled || day.turns.length" class="quiet" aria-live="polite">{{ daySummary(day.turns) }}</p>
       <ol v-if="day.turns.length">
@@ -102,9 +102,9 @@ onUnmounted(() => window.clearInterval(timer));
         </li>
       </ol>
       <footer v-if="day.enabled || day.turns.length">
-        <button v-if="day.turns.length" type="button" class="log-link" @click="copy">{{ copied ? "copiado" : "copiar resumo" }}</button>
-        <button v-if="day.enabled" type="button" class="log-link" @click="setEnabled(false)">parar de guardar</button>
-        <button type="button" class="log-link" @click="clear">apagar tudo</button>
+        <button v-if="day.turns.length" type="button" class="action-link" @click="copy">{{ copied ? "Copiado" : "Copiar resumo" }}</button>
+        <button v-if="day.enabled" type="button" class="action-link" @click="setEnabled(false)">Parar de guardar</button>
+        <button type="button" class="action-link" @click="clear">Apagar tudo</button>
       </footer>
     </template>
   </section>
@@ -113,16 +113,16 @@ onUnmounted(() => window.clearInterval(timer));
 <style scoped>
 ol { margin: 14px 0 0; padding: 0; list-style: none; }
 li { display: grid; grid-template-columns: 44px 18px minmax(0, 1fr); column-gap: 14px; align-items: start; padding: 11px 0; border-top: 1px solid var(--rule); }
-time { padding-top: 2px; color: var(--text-dim); font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+time { padding-top: 2px; color: var(--text-dim); font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
 .mark { --size: 18px; margin-top: 1px; }
 .mark :deep(i) { display: none; }
 .mark :deep(svg) { opacity: 1; }
 p { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 li p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 strong { margin-right: 6px; font-weight: 500; }
-small { display: block; margin-top: 3px; color: var(--text-dim); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
-.quiet { color: var(--text-dim); font-size: 13px; }
-.quiet + .log-go { margin-top: 12px; }
+small { display: block; margin-top: 3px; color: var(--text-dim); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.quiet { color: var(--text-dim); font-size: 14px; }
+.quiet + .action-primary { margin-top: 12px; }
 nav, footer { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 footer { margin-top: 12px; }
 </style>

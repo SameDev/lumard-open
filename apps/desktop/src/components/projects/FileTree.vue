@@ -73,11 +73,11 @@ watch(() => [props.projectId, props.repo], () => void loadDirectory(""), { immed
         <template v-for="(crumb, index) in crumbs" :key="`${crumb}-${index}`">
           <span>/</span><button type="button" :disabled="loading" @click="loadDirectory(crumbs.slice(0, index + 1).join('/'))">{{ crumb }}</button>
         </template>
-        <button v-if="currentPath" type="button" class="file-tree-up" :disabled="loading" aria-label="Pasta acima" @click="goUp"><i class="fa-solid fa-arrow-up" /></button>
+        <button v-if="currentPath" type="button" class="file-tree-up" :disabled="loading" aria-label="Pasta acima" @click="goUp"><i class="icon-[lucide--arrow-up]" /></button>
       </div>
       <p v-if="loading" class="empty-hint">Carregando pasta…</p>
       <button v-for="entry in entries" :key="entry.path" type="button" class="file-tree-entry" :class="{ selected: selectedPath === entry.path }" :disabled="entry.kind === 'link' || loading" @click="openEntry(entry)">
-        <i :class="entry.kind === 'directory' ? 'fa-solid fa-folder' : entry.kind === 'link' ? 'fa-solid fa-link' : 'fa-regular fa-file-lines'" />
+        <i :class="entry.kind === 'directory' ? 'icon-[lucide--folder]' : entry.kind === 'link' ? 'icon-[lucide--link]' : 'icon-[lucide--file-text]'" />
         <span class="file-tree-name">{{ entry.name }}</span>
         <span v-if="entry.status !== 'clean'" class="file-tree-status" :class="entry.status">{{ entry.status === 'modified' ? 'M' : entry.status === 'new' ? 'U' : 'I' }}</span>
       </button>
@@ -98,21 +98,21 @@ watch(() => [props.projectId, props.repo], () => void loadDirectory(""), { immed
 <style scoped>
 .file-tree { display: grid; grid-template-columns: minmax(220px, 0.7fr) minmax(0, 1.3fr); min-height: 260px; border: 1px solid var(--hairline); border-radius: var(--r-sm); overflow: hidden; }
 .file-tree-list { max-height: 520px; overflow: auto; border-right: 1px solid var(--hairline); }
-.file-tree-crumbs { position: sticky; top: 0; display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 4px 8px; color: var(--text-faint); background: var(--surface-1); font-size: 11px; }
+.file-tree-crumbs { position: sticky; top: 0; display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 4px 8px; color: var(--text-faint); background: var(--surface-1); font-size: 13px; }
 .file-tree-crumbs button { max-width: 120px; overflow: hidden; border: 0; color: var(--text-dim); background: transparent; cursor: pointer; font: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .file-tree-crumbs button:disabled { cursor: default; }
 .file-tree-crumbs .file-tree-up { margin-left: auto; }
 .file-tree-entry { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 10px; border: 0; color: var(--text); background: transparent; cursor: pointer; font: inherit; text-align: left; }
 .file-tree-entry:hover, .file-tree-entry.selected { background: var(--surface-1); }
 .file-tree-entry:disabled { cursor: default; opacity: .65; }
-.file-tree-name { min-width: 0; overflow: hidden; font-family: var(--font-mono); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.file-tree-status { margin-left: auto; color: var(--text-faint); font: 11px var(--font-mono); }
-.file-tree-status.modified { color: var(--warning, #d89d35); }
+.file-tree-name { min-width: 0; overflow: hidden; font-family: var(--font-mono); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.file-tree-status { margin-left: auto; color: var(--text-faint); font: 13px var(--font-mono); }
+.file-tree-status.modified { color: var(--warn); }
 .file-tree-status.new { color: var(--accent-soft); }
 .file-tree-status.ignored { color: var(--text-faint); }
 .file-tree-preview { min-width: 0; max-height: 560px; overflow: auto; }
-.file-tree-preview-heading { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-bottom: 1px solid var(--hairline); font: 12px var(--font-mono); }
+.file-tree-preview-heading { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-bottom: 1px solid var(--hairline); font: 13px var(--font-mono); }
 .file-tree-preview-heading small { color: var(--text-faint); font-family: var(--font-sans); }
-.file-tree-preview pre { margin: 0; padding: 10px; overflow: auto; color: var(--text); font: 12px/1.5 var(--font-mono); white-space: pre; }
+.file-tree-preview pre { margin: 0; padding: 10px; overflow: auto; color: var(--text); font: 13px/1.5 var(--font-mono); white-space: pre; }
 @media (max-width: 760px) { .file-tree { grid-template-columns: minmax(0, 1fr); } .file-tree-list { max-height: 260px; border-right: 0; border-bottom: 1px solid var(--hairline); } }
 </style>

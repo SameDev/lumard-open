@@ -48,7 +48,7 @@ function onKeydown(event: KeyboardEvent) {
   <section class="question-dock" tabindex="-1" aria-label="Pergunta do Lumard" @keydown="onKeydown">
     <header>
       <span class="question-step">{{ question?.header ?? "Pergunta" }} · {{ step + 1 }}/{{ questions.length }}</span>
-      <button type="button" class="question-close" aria-label="Dispensar perguntas" title="Dispensar (Esc)" @click="emit('dismiss')"><i class="fa-solid fa-xmark" /></button>
+      <button type="button" class="question-close" aria-label="Dispensar perguntas" title="Dispensar (Esc)" @click="emit('dismiss')"><i class="icon-[lucide--x]" /></button>
     </header>
     <p class="question-text">{{ question?.question }}</p>
     <div class="question-options">

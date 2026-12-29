@@ -33,27 +33,28 @@ async function open(pull: PullRequest) {
           <p class="title" :title="pull.title">{{ pull.title }}</p>
           <p class="state" :class="pullTone(pull)">{{ pullState(pull) }}</p>
         </div>
-        <button type="button" class="log-link" :disabled="!localControl" :aria-label="`Abrir o PR ${pull.number} de ${shortName(pull)} no navegador`" @click="open(pull)">abrir</button>
+        <button type="button" class="action-link" :disabled="!localControl" :aria-label="`Abrir o PR ${pull.number} de ${shortName(pull)} no navegador`" @click="open(pull)">Abrir</button>
       </li>
     </ul>
-    <button v-if="sorted.length > firstRows" type="button" class="log-link more" :aria-expanded="all" @click="all = !all">{{ all ? "mostrar menos" : `mostrar todos (${sorted.length})` }}</button>
+    <button v-if="sorted.length > firstRows" type="button" class="action-link more" :aria-expanded="all" @click="all = !all">{{ all ? "Mostrar menos" : `Mostrar todos (${sorted.length})` }}</button>
   </section>
 </template>
 
 <style scoped>
 ul { margin: 0; padding: 0; list-style: none; }
 li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 16px; align-items: start; padding: 16px 0; border-top: 1px solid var(--rule); }
+li:first-child { border-top: 0; }
 i { justify-self: center; width: 9px; height: 9px; margin-top: 8px; border-radius: 50%; background: var(--text-faint); }
 i.bad { background: var(--danger); }
 i.running { background: var(--accent); }
 i.good { background: var(--ok); }
 h3 { margin: 0; overflow-wrap: anywhere; font-size: 16px; font-weight: 500; line-height: 1.4; }
-h3 span { color: var(--text-dim); font-family: var(--font-mono); font-size: 13px; font-weight: 400; }
+h3 span { color: var(--text-dim); font-family: var(--font-mono); font-size: 14px; font-weight: 400; }
 p { margin: 3px 0 0; overflow-wrap: anywhere; line-height: 1.45; }
 .title { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
-.state { color: var(--text-dim); font-size: 13px; }
+.state { color: var(--text-dim); font-size: 14px; }
 .state.bad { color: var(--danger); }
-.log-link { margin-top: 3px; }
+.action-link { margin-top: 3px; }
 .more { margin: 6px 0 0 44px; }
 button:disabled { cursor: default; opacity: .5; }
 </style>

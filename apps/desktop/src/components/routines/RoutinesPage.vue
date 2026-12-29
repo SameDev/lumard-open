@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import EnaMask from "../voice/EnaMask.vue";
+import Ele from "../mascot/Ele.vue";
 import type { Routine, RoutineEventTrigger } from "@lumard/contracts";
 import { pageError } from "../../lib/pageError.js";
 
@@ -43,9 +43,9 @@ function eventTriggerLabel(trigger: string | null): string {
 </script>
 
 <template>
-  <div class="section-heading"><h1><i class="fa-solid fa-arrows-rotate h-icon" aria-hidden="true" />Rotinas</h1><p>Guarde instruções reutilizáveis. "Preparar conversa" deixa pronta pra você revisar e enviar. Dê um horário diário ou um evento pra rotina rodar sozinha — se ela decidir que vale a pena, te avisa direto.</p></div>
+  <div class="section-heading"><p>Guarde instruções reutilizáveis. "Preparar conversa" deixa pronta para você revisar e enviar. Dê um horário diário ou um evento e a rotina roda sozinha. Se achar que vale a pena, ela avisa você.</p></div>
   <form class="workspace-form routine-form" @submit.prevent="emit('save')">
-    <input v-model="routineForm.name" required maxlength="100" placeholder="Nome da rotina — ex.: Briefing matinã" />
+    <input v-model="routineForm.name" required maxlength="100" placeholder="Nome da rotina, como Briefing da manhã" />
     <textarea v-model="routineForm.prompt" required maxlength="8000" rows="4" placeholder="O que o Lumard deve fazer quando esta rotina rodar?" />
     <label class="routine-schedule-field"><span>Horário diário (opcional)</span><input v-model="routineForm.dailyAt" type="time" /></label>
     <label class="routine-schedule-field"><span>Ou rodar quando (opcional)</span>
@@ -54,7 +54,7 @@ function eventTriggerLabel(trigger: string | null): string {
         <option v-for="[value, label] in eventTriggerOptions" :key="value" :value="value">{{ label }}</option>
       </select>
     </label>
-    <button class="panel-action primary-action" type="submit"><i class="fa-solid fa-plus" /> Guardar rotina</button>
+    <button class="panel-action primary-action" type="submit"><i class="icon-[lucide--plus]" /> Guardar rotina</button>
   </form>
   <p v-if="pageError" class="page-error">{{ pageError }}</p>
   <div v-if="routines.length" class="routine-list">
@@ -74,10 +74,10 @@ function eventTriggerLabel(trigger: string | null): string {
           </select>
         </label>
         <span v-if="routine.dailyAt || routine.eventTrigger" class="routine-toggle"><span>Ativa</span><button type="button" :class="['toggle-control', { on: routine.enabled }]" :aria-pressed="routine.enabled" :aria-label="`${routine.enabled ? 'Desativar' : 'Ativar'} execução automática de ${routine.name}`" @click="emit('toggle-enabled', routine)"><span /></button></span>
-        <button class="panel-action primary-action" type="button" @click="emit('use', routine)"><i class="fa-solid fa-play" /> Preparar conversa</button>
-        <button class="quiet-icon danger" type="button" :aria-label="`Apagar ${routine.name}`" @click="emit('delete', routine)"><i class="fa-solid fa-trash" /></button>
+        <button class="panel-action primary-action" type="button" @click="emit('use', routine)"><i class="icon-[lucide--play]" /> Preparar conversa</button>
+        <button class="quiet-icon danger" type="button" :aria-label="`Apagar ${routine.name}`" @click="emit('delete', routine)"><i class="icon-[lucide--trash-2]" /></button>
       </div>
     </article>
   </div>
-  <div v-else class="empty-panel page-empty"><EnaMask stage="curious" :size="56" /><strong>Nenhuma rotina guardada</strong><span>Crie checklists ou prompts que você repete com frequência — com horário, eles rodam sozinhos.</span></div>
+  <div v-else class="empty-panel page-empty"><Ele mood="curious" :size="56" /><strong>Nenhuma rotina guardada</strong><span>Crie checklists ou prompts que você repete com frequência. Com horário, eles rodam sozinhos.</span></div>
 </template>

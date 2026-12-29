@@ -9,7 +9,7 @@ web
 
 ## Stack
 
-delegated: existing codebase — Vue 3 + Vite + Tauri 2, Tailwind + daisyui currently installed (daisyui may be dropped if the new visual direction doesn't need a component kit), Pinia for state.
+delegated: existing codebase — Vue 3 + Vite + Tauri 2, Tailwind (utilities and icons only; the look comes from the tokens in `src/theme.css`), Pinia for state.
 
 ## Users
 
@@ -44,8 +44,8 @@ The user runs this as a native desktop app (Tauri) on Linux, likely alongside a 
 
 ## Brand Commitments
 
-- Name: **Lumard**. Mark: `src/assets/lumard-mark.svg` — the "Carimbo": an L inside a small-cornered frame with the orange GO dot (`#db582a`) at the top right; frame and L in bone on ink. It replaced the earlier signal-trace stroke in Nov 2026 (brand audit: evolution, not rebrand). Spec, reductions and the symbol hierarchy (Carimbo = Lumard, Ena = mascot, Prisma = sub-brand) live in DESIGN.md "Marca: Carimbo".
-- Voice/personality (from `LUMARD_SYSTEM_PROMPT.md`, runtime persona — informs UI tone, not copy to imitate literally): direct, precise, a counterpoint rather than an echo, no generic AI-product aesthetic, no purple/blue auto-gradients, no corporate filler language, no gratuitous emoji; the only mascot is Ena, a mask drawn in Penpot, which now lives across the app (see DESIGN.md "Voice Stage" and "Ena em todo o app"). Explicit stated aesthetic affinities: instruments, terminals, files, archives/libraries, observatories, architecture, modernism, elegant brutalism, analog science fiction. Symbols must be explicable in one sentence or they're decoration.
+- Name: **Lumard**. Mark: `src/components/BrandMark.vue`, an L followed by an orange slash (`#db582a`). App icon in `src-tauri/icons/`. Spec in DESIGN.md.
+- Voice/personality (from `LUMARD_SYSTEM_PROMPT.md`, runtime persona — informs UI tone, not copy to imitate literally): direct, precise, a counterpoint rather than an echo, no generic AI-product aesthetic, no purple/blue auto-gradients, no corporate filler language, no gratuitous emoji; the only desktop mascot is Éle, a small pixel-art animal (see DESIGN.md). The CLI has its own pixel art, which is intentional and separate. Explicit stated aesthetic affinities: instruments, terminals, files, archives/libraries, observatories, architecture, modernism, elegant brutalism, analog science fiction. Symbols must be explicable in one sentence or they're decoration.
 
 ## Evidence on Hand
 
@@ -56,7 +56,7 @@ The user runs this as a native desktop app (Tauri) on Linux, likely alongside a 
 
 1. Legibility and density beat spectacle — this is a daily-driver operate tool for one demanding user, not a marketing surface; atmosphere must never cost scan speed on tasks/memory/activity lists.
 2. Make the security/capability model visible, not decorative — risk tiers, confirmation state, and audit trail are real product truth and deserve real visual weight.
-3. One honest mark, no invented mascot mythology — the existing analog-signal glyph is the only symbol commitment; new motifs must be explicable in a sentence (e.g., "an orbit/scope pattern because state is a signal being read," not "space because it looks cool").
+3. One mark and one mascot. The L/ identifies the product; Éle shows state. New motifs must be explicable in a sentence.
 4. Reversible over risky where the two tie — this app has no confirmation engine yet for write/dangerous actions; the UI should never visually imply an action completed that didn't.
 
 ## Accessibility & Inclusion

@@ -140,7 +140,7 @@ O [`AGENTS.md`](AGENTS.md) descreve a arquitetura e o modelo de segurança.
 
 ## Créditos
 
-O mascote do Lumard e a pixel art do CLI são baseados na **ENA**, personagem criada por **[Joel G](https://www.youtube.com/@JoelG)**. A ENA pertence ao Joel G. O Lumard é um projeto não oficial, sem vínculo com o Joel G ou a ENA Team nem endosso deles, e a licença do projeto não cobre a personagem. Veja [CREDITS.md](CREDITS.md).
+A pixel art do CLI é baseada na **ENA**, personagem criada por **[Joel G](https://www.youtube.com/@JoelG)**. A ENA pertence ao Joel G. O Lumard é um projeto não oficial, sem vínculo com o Joel G ou a ENA Team nem endosso deles, e a licença do projeto não cobre a personagem. O mascote do desktop, Éle, é um personagem original deste projeto. Veja [CREDITS.md](CREDITS.md).
 
 ## Licença
 

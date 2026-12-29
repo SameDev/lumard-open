@@ -56,8 +56,8 @@ const stamp = computed(() => new Date(props.run.startedAt).toLocaleTimeString("p
 <template>
   <figure class="iso" :class="`state-${run.state}`">
     <figcaption>
-      <b>Linha de pensamento</b>
-      <span>{{ run.project }} · {{ stamp }} · {{ run.stateReason }}</span>
+      <b>Agente mais recente</b>
+      <span>{{ run.project }}, {{ stamp }}. {{ run.stateReason }}</span>
     </figcaption>
     <svg :viewBox="`${box.x} ${box.y} ${box.width} ${box.height}`" role="img" :aria-label="`${run.agent}: ${stateText[run.state]}`">
       <line v-for="edge in edges" :key="edge.key" class="edge" :class="{ pulse: edge.active }" :x1="edge.x1" :y1="edge.y1" :x2="edge.x2" :y2="edge.y2" />
@@ -88,13 +88,12 @@ figcaption {
   display: flex;
   gap: 14px;
   align-items: baseline;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
+  color: var(--text);
 }
 
 figcaption b {
-  text-transform: uppercase;
+  font-size: 17px;
+  font-weight: 600;
 }
 
 figcaption span {
@@ -111,7 +110,7 @@ svg {
 }
 
 .cube { animation: iso-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-.cube.burning { animation: iso-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, iso-bob 2.2s ease-in-out 0.6s infinite; filter: drop-shadow(0 0 8px rgba(219, 88, 42, 0.45)); }
+.cube.burning { animation: iso-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 
 .cube polygon {
   stroke: var(--text-dim);
@@ -149,23 +148,19 @@ svg {
 .label-title {
   fill: var(--text);
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 13px;
+
+
 }
 
 .label-sub {
   fill: var(--text-faint);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 13px;
 }
 
 @keyframes iso-in {
   from { opacity: 0; transform: translateY(10px); }
-}
-
-@keyframes iso-bob {
-  50% { transform: translateY(-3px); }
 }
 
 @keyframes iso-flow {

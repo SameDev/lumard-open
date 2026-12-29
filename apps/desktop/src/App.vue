@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { modelPurpose, modelSelectable } from "./lib/modelPurpose.js";
 import { confirmDialog } from "./lib/confirm.js";
-import EnaMask from "./components/voice/EnaMask.vue";
+import Ele from "./components/mascot/Ele.vue";
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import type { ActivityResponse, Confirmation, LlmProvider, Memory, Message, Project, Session, SettingsResponse, Task, UiPreferences } from "@lumard/contracts";
 import { invoke } from "@tauri-apps/api/core";
@@ -27,14 +27,19 @@ import { useEarState } from "./composables/useEarState.js";
 import { clockLabel, useToday } from "./composables/useToday.js";
 import { confirmationForMessage } from "./lib/confirmationStamp.js";
 import { useConfirmations } from "./composables/useConfirmations.js";
-import EnaCompanion from "./components/voice/EnaCompanion.vue";
-import { useEna } from "./composables/useEna.js";
-import { confirmationReactions, reactionForEvent } from "./lib/ena.js";
+import EleCompanion from "./components/mascot/EleCompanion.vue";
+import { useTheme } from "./composables/useTheme.js";
+import AppSidebar, { type NavItem } from "./components/shell/AppSidebar.vue";
+import DecisionBand from "./components/shell/DecisionBand.vue";
+import ConversationHistory from "./components/chat/ConversationHistory.vue";
+import BrandMark from "./components/BrandMark.vue";
+import { useEle } from "./composables/useEle.js";
+import { confirmationReactions, reactionForEvent } from "./lib/ele.js";
 import type { ChatCubeMode } from "./lib/wire.js";
 import AsciiSpinner from "./components/AsciiSpinner.vue";
 import AgentHud from "./components/terminal/AgentHud.vue";
 import { useTerminalHud } from "./composables/useTerminalHud.js";
-import type { EnaMood, VoiceStageName } from "./lib/voiceStage.js";
+import type { EleMood, VoiceStageName } from "./lib/voiceStage.js";
 import ConfirmationsModal from "./components/confirmations/ConfirmationsModal.vue";
 import { useProjects } from "./composables/useProjects.js";
 import WidgetDock from "./components/WidgetDock.vue";
@@ -67,11 +72,6 @@ const FocusPage = defineAsyncComponent(() => import("./components/focus/FocusPag
 const RoutineAlertsPanel = defineAsyncComponent(() => import("./components/focus/RoutineAlertsPanel.vue"));
 const VoiceStage = defineAsyncComponent(() => import("./components/voice/VoiceStage.vue"));
 
-/** `new URL(...).href` resolves at build time, no separate `?import` module fetch — a bare
- * `import x from "./x.svg"` triggers a WebKitGTK MIME-type bug in the Tauri dev webview
- * where the module request comes back as `image/svg+xml` instead of `text/javascript`,
- * crashing the whole module graph before Vue ever mounts. */
-const lumardMark = new URL("./assets/lumard-mark.svg", import.meta.url).href;
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 type SpeechRecognitionResultLike = ArrayLike<{ transcript: string }>;
 interface SpeechRecognitionLike {
@@ -102,8 +102,9 @@ const quickCaptureKind = ref<QuickCaptureKind>("task");
 const quickCaptureText = ref("");
 const quickCaptureDetails = ref("");
 const sidebarCollapsed = ref(false);
-const moreNavOpen = ref(false);
+const historyOpen = ref(false);
 const showActivity = ref(false);
+const { resolvedTheme } = useTheme();
 const expandedImageUrl = ref<string | null>(null);
 const settingsOpen = ref(false);
 const settingsTab = ref("preferencias");
@@ -198,7 +199,7 @@ const {
   internetSearchConfigured, envFileError, uiPreferences, llmProviders, voiceReplies, localControl, systemNotifications,
   ollamaPullName, ollamaPulls, ollamaDeleting, activityEntries, activityStats, selectedProvider, modelOptions,
   loadLlmProviders, saveLlmPreference, loadActivity, loadActivityStats, loadSettings, refreshConnections,
-  pullOllamaModel, deleteOllamaModel, saveSettings, setDefaultMode, onDefaultModeChange,
+  pullOllamaModel, deleteOllamaModel, saveSettings, onDefaultModeChange, chooseTheme, onThemeChange,
   toggleVoiceReplies, toggleLocalControl, toggleSystemNotifications, notify
 } = useSettings({
   mode,
@@ -307,26 +308,34 @@ let openWhisprDraftBefore = "";
 let openWhisprTranscriptTimeout: number | undefined;
 let openWhisprAutoSendTimeout: number | undefined;
 let currentSpeechAudio: HTMLAudioElement | undefined;
-const navItems: Array<{ key: string; icon: string; disabled?: boolean }> = [
-  { key: "Hoje", icon: "fa-solid fa-sun" },
-  { key: "Agentes", icon: "fa-solid fa-tower-broadcast" },
-  { key: "Conversas", icon: "fa-solid fa-comments" },
-  { key: "Tarefas", icon: "fa-solid fa-list-check" }
-];
-const secondaryNavItems: Array<{ key: string; icon: string }> = [
-  { key: "Revisão", icon: "fa-solid fa-clipboard-check" },
-  { key: "Foco", icon: "fa-solid fa-bullseye" },
-  { key: "Rotinas", icon: "fa-solid fa-arrows-rotate" },
-  { key: "Infra", icon: "fa-solid fa-server" },
-  { key: "Terminal", icon: "fa-solid fa-terminal" }
-];
+const navItems = computed<NavItem[]>(() => [
+  { key: "Hoje", icon: "icon-[lucide--sun]", count: pendingConfirmations.value.length, urgent: true },
+  { key: "Agentes", icon: "icon-[lucide--activity]" },
+  { key: "Conversas", icon: "icon-[lucide--message-square]" },
+  { key: "Tarefas", icon: "icon-[lucide--list-checks]", count: todayStats.value.open },
+  { key: "Projetos", icon: "icon-[lucide--folder]" },
+  { key: "Foco", icon: "icon-[lucide--target]" },
+  { key: "Rotinas", icon: "icon-[lucide--repeat]" },
+  { key: "Revisão", icon: "icon-[lucide--clipboard-check]" },
+  { key: "Infra", icon: "icon-[lucide--server]" },
+  { key: "Terminal", icon: "icon-[lucide--square-terminal]" }
+]);
+const pageTitle = computed(() => {
+  if (activeNav.value === "Hoje") {
+    const label = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date()).replace("-feira", "");
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }
+  if (activeNav.value === "Conversas") return session.value?.title ?? "Nova conversa";
+  if (activeNav.value === "Projetos") return activeProject.value?.name ?? "Projetos";
+  return activeNav.value;
+});
 const settingsTabs: Array<{ key: string; label: string; icon: string }> = [
-  { key: "preferencias", label: "Preferências", icon: "fa-sliders" },
-  { key: "memoria", label: "Memória", icon: "fa-brain" },
-  { key: "auditoria", label: "Auditoria", icon: "fa-clipboard-list" },
-  { key: "conexoes", label: "Conexões", icon: "fa-plug" },
-  { key: "uso", label: "Uso", icon: "fa-gauge-high" },
-  { key: "capacidades", label: "Capacidades", icon: "fa-wand-magic-sparkles" }
+  { key: "preferencias", label: "Preferências", icon: "icon-[lucide--sliders-horizontal]" },
+  { key: "memoria", label: "Memória", icon: "icon-[lucide--brain]" },
+  { key: "auditoria", label: "Auditoria", icon: "icon-[lucide--clipboard-list]" },
+  { key: "conexoes", label: "Conexões", icon: "icon-[lucide--plug]" },
+  { key: "uso", label: "Uso", icon: "icon-[lucide--gauge]" },
+  { key: "capacidades", label: "Capacidades", icon: "icon-[lucide--wand-sparkles]" }
 ];
 const { connect: connectEvents, disconnect: disconnectEvents, connected, on: onCoreEvent } = useCoreEvents();
 const { summary: todaySummary, error: todayError, load: loadToday, media: todayMedia, rateAlert: rateTodayAlert, start: startToday, stop: stopToday } = useToday();
@@ -403,7 +412,8 @@ const chatCubeMode = computed<ChatCubeMode>(() => {
   if (thinking.value) return thinkingLabel.value === "Pensando…" ? "thinking" : "tool";
   return draft.value.trim() ? "typing" : "idle";
 });
-const chatEnaBase = computed<EnaMood>(() => {
+const sidebarMood = computed<EleMood>(() => (pendingConfirmations.value.length ? "alert" : chatEleBase.value));
+const chatEleBase = computed<EleMood>(() => {
   if (chatCubeMode.value === "streaming") return "responding";
   if (chatCubeMode.value === "thinking") return "thinking";
   if (chatCubeMode.value === "tool") return "working";
@@ -434,7 +444,7 @@ const voiceStageHint = computed(() => {
   if (!earOnline.value) return "O lumard-ear não está respondendo · systemctl --user status lumard-ear";
   if (earState.value === "muted") return "Toque no microfone para voltar a ouvir";
   if (earFollowUp.value && earState.value === "listening") return "Pode continuar falando sem dizer Lumard";
-  return "Toque no rosto para falar ou interromper · Esc para sair";
+  return "Clique no Éle para falar ou interromper. Esc para sair.";
 });
 const voiceStageOpen = computed(() => hudOpen.value || voiceOverlayOpen.value);
 function closeVoiceStage() {
@@ -493,7 +503,7 @@ function isInCurrentWeek(value: string): boolean {
 }
 const reviewWeekLabel = computed(() => {
   const range = currentWeekRange();
-  return `${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(range.start).replace(".", "")} — ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(range.end).replace(".", "")}`;
+  return `${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(range.start).replace(".", "")} a ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(range.end).replace(".", "")}`;
 });
 const reviewCompletedTasks = computed(() => tasks.value.filter((task) => task.status === "completed" && isInCurrentWeek(task.updatedAt)).sort((left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime()).slice(0, 8));
 const reviewAttentionTasks = computed(() => tasks.value.filter((task) => task.status === "open").sort((left, right) => todayPriorityRank[left.priority] - todayPriorityRank[right.priority] || new Date(left.updatedAt).getTime() - new Date(right.updatedAt).getTime()).slice(0, 8));
@@ -516,7 +526,7 @@ const selectedModelOption = computed<string>({
 });
 
 watch(draft, (value) => {
-  ena.touch();
+  ele.touch();
   if (!awaitingOpenWhisprTranscript.value || value === openWhisprDraftBefore) return;
   if (openWhisprTranscriptTimeout !== undefined) window.clearTimeout(openWhisprTranscriptTimeout);
   if (openWhisprAutoSendTimeout !== undefined) window.clearTimeout(openWhisprAutoSendTimeout);
@@ -677,7 +687,7 @@ async function toggleDictation() {
       if (isListening.value) {
         openWhisprDraftBefore = draft.value;
         awaitingOpenWhisprTranscript.value = false;
-        speechStatus.value = "OpenWhispr ouvindo — clique novamente para encerrar.";
+        speechStatus.value = "OpenWhispr ouvindo. Clique novamente para encerrar.";
       } else {
         awaitingOpenWhisprTranscript.value = true;
         speechStatus.value = "OpenWhispr transcrevendo; o texto será inserido aqui.";
@@ -821,16 +831,18 @@ function interruptVoice() {
 }
 
 
-const ena = useEna();
+const ele = useEle();
+/** Short requests read as the title of their turn; long ones stay at reading size. */
+const isHeadline = (message: Message) => message.role === "user" && message.content.length <= 140 && !message.content.includes("\n");
 watch(() => pendingConfirmations.value.length, (count, previous) => {
-  if (count > previous) ena.react(confirmationReactions.pending(count));
-  else if (count < previous) ena.react(confirmationReactions.resolved);
+  if (count > previous) ele.react(confirmationReactions.pending(count));
+  else if (count < previous) ele.react(confirmationReactions.resolved);
 });
 
 // Confirmations and Sessions subscribe to their own slice of this stream.
 onCoreEvent((event) => {
   const reaction = reactionForEvent(event);
-  if (reaction) ena.react(reaction);
+  if (reaction) ele.react(reaction);
   if (event.type === "project.changed" || (event.type === "tool.completed" && event.payload.tool === "project.update_path")) {
     void loadProjects();
     if (activeProjectId.value) void loadProjectResume(activeProjectId.value);
@@ -927,7 +939,6 @@ async function retryCoreConnection() {
 
 function selectNav(item: string) {
   activeNav.value = item;
-  if (secondaryNavItems.some((entry) => entry.key === item)) moreNavOpen.value = true;
   pageError.value = "";
   if (item === "Hoje") { void loadTasks(); void loadMemories(); }
   if (item === "Conversas") void loadGeneralSessions();
@@ -1083,13 +1094,13 @@ onUnmounted(() => {
 <template>
   <main v-if="isLauncher" class="launcher-shell" :class="{ 'launcher-captioned': launcherExpanded }">
     <p v-if="earCaption" class="launcher-caption" aria-live="polite">{{ earCaption }}</p>
-    <button class="launcher-button" :class="`launcher-${earState}`" type="button" :aria-label="`Abrir mini chat do Lumard · ${earStateLabel}`" :title="`${earStateLabel} · clique para abrir · arraste para mover`" @pointerdown="launcherPointerDown" @pointermove="launcherPointerMove" @pointerup="launcherPointerUp" @pointercancel="launcherPointerUp" @click="launcherClick"><EnaCompanion :base="earState" :size="32" :reactive="false" /></button>
+    <button class="launcher-button" :class="`launcher-${earState}`" type="button" :aria-label="`Abrir mini chat do Lumard · ${earStateLabel}`" :title="`${earStateLabel} · clique para abrir · arraste para mover`" @pointerdown="launcherPointerDown" @pointermove="launcherPointerMove" @pointerup="launcherPointerUp" @pointercancel="launcherPointerUp" @click="launcherClick"><EleCompanion :base="earState" :size="32" :reactive="false" /></button>
   </main>
 
   <main v-else-if="isWidget" class="widget-shell" :class="{ 'widget-opening': widgetOpening, 'widget-origin-left': widgetExpandOrigin === 'left', 'widget-origin-right': widgetExpandOrigin === 'right' }">
     <header class="widget-header" title="Arraste para mover" @pointerdown="startWidgetDrag">
-      <div class="widget-brand"><img class="widget-mark" :src="lumardMark" alt="" /><div><strong>Lumard</strong><small class="widget-voice" :class="`voice-${voiceStage}`"><i class="widget-voice-dot" aria-hidden="true" />{{ connected ? voiceStageLabel : 'Conversa local' }}</small></div></div>
-      <div class="widget-header-actions"><button type="button" @click="openMainWindow">Abrir Lumard</button><button class="icon-button" type="button" aria-label="Fechar mini chat" @click="hideWidget"><i class="fa-solid fa-xmark" /></button></div>
+      <div class="widget-brand"><BrandMark class="widget-mark" /><div><strong>Lumard</strong><small class="widget-voice" :class="`voice-${voiceStage}`"><i class="widget-voice-dot" aria-hidden="true" />{{ connected ? voiceStageLabel : 'Conversa local' }}</small></div></div>
+      <div class="widget-header-actions"><button type="button" @click="openMainWindow">Abrir Lumard</button><button class="icon-button" type="button" aria-label="Fechar mini chat" @click="hideWidget"><i class="icon-[lucide--x]" /></button></div>
     </header>
     <WidgetDock :pending="pendingConfirmations" :agents="hudTerminals" @confirm="confirmPendingAction($event)" @reject="rejectPendingAction($event)" @open-app="openMainWindow" />
     <div class="widget-messages">
@@ -1104,66 +1115,32 @@ onUnmounted(() => {
       <article v-if="streaming" class="widget-message"><span class="role">Lumard</span><MarkdownContent :content="splitQuestions(streaming).text" streaming /></article>
       <article v-if="thinking" class="widget-message thinking-message"><span class="role">Lumard</span><p class="thinking-indicator"><AsciiSpinner />{{ thinkingLabel }}</p></article>
     </div>
-    <form class="widget-composer" @submit.prevent="send"><textarea v-model="draft" placeholder="Fale com o Lumard…" @keydown.enter.exact.prevent="send" /><button type="submit" aria-label="Enviar mensagem" :disabled="!draft.trim() || !coreReady"><i class="fa-solid fa-arrow-up" /></button></form>
+    <form class="widget-composer" @submit.prevent="send"><textarea v-model="draft" placeholder="Fale com o Lumard…" @keydown.enter.exact.prevent="send" /><button type="submit" aria-label="Enviar mensagem" :disabled="!draft.trim() || !coreReady"><i class="icon-[lucide--arrow-up]" /></button></form>
   </main>
 
   <main v-else class="app-shell">
-    <aside class="sidebar" :class="{ collapsed: sidebarCollapsed }">
-      <div class="sidebar-top">
-        <div class="brand"><img class="brand-mark" :src="lumardMark" alt="" /><span v-if="!sidebarCollapsed" class="brand-name">Lumard</span></div>
-        <button class="icon-button sidebar-collapse-toggle" type="button" :aria-label="sidebarCollapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'" @click="toggleSidebar"><i class="fa-solid" :class="sidebarCollapsed ? 'fa-angles-right' : 'fa-angles-left'" /></button>
-      </div>
-
-      <div class="sidebar-scroll">
-        <nav class="navigation sidebar-block" aria-label="Navegação principal">
-          <button v-for="item in navItems" :key="item.key" type="button" :disabled="item.disabled" :class="['nav-item', { active: activeNav === item.key, disabled: item.disabled }]" :aria-current="activeNav === item.key ? 'page' : undefined" :title="item.disabled ? `${item.key} — em breve` : item.key" @click="selectNav(item.key)"><span class="nav-icon"><i :class="item.icon" /></span><span v-if="!sidebarCollapsed">{{ item.key }}<small v-if="item.disabled" class="soon-tag">em breve</small></span></button>
-          <button type="button" class="nav-item nav-more" :aria-expanded="moreNavOpen" :title="moreNavOpen ? 'Ocultar outras áreas' : 'Mostrar outras áreas'" @click="moreNavOpen = !moreNavOpen"><span class="nav-icon"><i class="fa-solid fa-ellipsis" /></span><span v-if="!sidebarCollapsed">Mais áreas</span><i v-if="!sidebarCollapsed" class="fa-solid fa-chevron-down nav-more-chevron" :class="{ open: moreNavOpen }" /></button>
-          <div v-if="moreNavOpen" class="navigation-secondary">
-            <button v-for="item in secondaryNavItems" :key="item.key" type="button" :class="['nav-item', { active: activeNav === item.key }]" :aria-current="activeNav === item.key ? 'page' : undefined" :title="item.key" @click="selectNav(item.key)"><span class="nav-icon"><i :class="item.icon" /></span><span v-if="!sidebarCollapsed">{{ item.key }}</span></button>
-          </div>
-        </nav>
-
-        <section class="sidebar-block missions" aria-label="Projetos">
-          <div v-if="!sidebarCollapsed" class="history-heading"><h2><i class="fa-solid fa-folder h-icon" aria-hidden="true" />Projetos</h2><button class="icon-button" type="button" aria-label="Novo projeto" title="Novo projeto" @click="openNewProject()"><i class="fa-solid fa-plus" /></button></div>
-          <div class="mission-list">
-            <MissionTree v-if="!sidebarCollapsed" :groups="missionTree.groups" :projects="missionTree.projects" :active-project-id="activeNav === 'Projetos' ? activeProjectId : ''" :collapsed-paths="collapsedGroups" :depth="0" @select="selectProject" @toggle="toggleGroup" @move="moveMission" @rename-project="renameProject" @rename-group="renameGroup" />
-            <MissionContextMenu :projects="projects" :collapsed-paths="collapsedGroups" @open="selectProject" @conversation="startProjectConversation" @edit="openEditProject" @delete="deleteProject" @ungroup-project="ungroupProject" @new-in-group="openNewProject" @toggle-group="toggleGroup" @ungroup-folder="ungroupFolder" />
-            <button v-for="project in sidebarCollapsed ? projects : []" :key="project.id" type="button" :class="['mission-item', { active: activeNav === 'Projetos' && activeProjectId === project.id }]" :title="project.name" @click="selectProject(project.id)"><code>{{ missionCode(project.name) }}</code></button>
-            <p v-if="!projects.length && !sidebarCollapsed" class="empty-hint">Nenhum projeto ainda.</p>
-          </div>
-        </section>
-
-        <div class="sidebar-block">
-          <div v-if="!sidebarCollapsed" class="history-heading"><div><h2><i class="fa-solid fa-comments h-icon" aria-hidden="true" />Conversas</h2></div><div class="history-heading-actions"><button class="icon-button" type="button" :class="{ active: selectingSessions }" :aria-pressed="selectingSessions" aria-label="Selecionar conversas" title="Selecionar conversas" @click="toggleSessionSelection"><i class="fa-solid fa-square-check" /></button></div></div>
-          <button class="new-conversation btn btn-sm" type="button" @click="newConversation()"><span class="plus"><i class="fa-solid fa-plus" /></span><span v-if="!sidebarCollapsed">Nova conversa</span></button>
-          <template v-if="!sidebarCollapsed">
-            <div v-if="selectingSessions" class="history-selection-bar"><button type="button" class="history-select-all" @click="toggleSelectAllSessions">{{ selectedSessionIds.size === sessions.length && sessions.length ? 'Limpar seleção' : 'Selecionar tudo' }}</button><span>{{ selectedSessionIds.size }} selecionada{{ selectedSessionIds.size === 1 ? '' : 's' }}</span><button class="panel-action" type="button" :disabled="!selectedSessionIds.size" @click="deleteSelectedSessions"><i class="fa-solid fa-trash" /> Excluir</button></div>
-            <div v-if="sessions.length" class="history-list">
-              <div v-for="item in sessions" :key="item.id" :class="['history-row', { active: session?.id === item.id && activeNav === 'Conversas' && !selectingSessions, checked: selectedSessionIds.has(item.id) }]">
-                <button type="button" class="history-item" @click="selectingSessions ? toggleSessionChecked(item.id) : openSession(item)"><span v-if="selectingSessions" :class="['history-checkbox', { checked: selectedSessionIds.has(item.id) }]"><i v-if="selectedSessionIds.has(item.id)" class="fa-solid fa-check" /></span><span v-else class="history-icon"><i class="fa-solid fa-message" /></span><span><strong>{{ item.title }}</strong><small v-if="item.summary && item.summary !== item.title">{{ item.summary }}</small></span><time>{{ compactDate(item.startedAt) }}</time></button>
-                <button v-if="!selectingSessions" type="button" class="history-item-delete" :aria-label="`Excluir ${item.title}`" title="Excluir conversa" @click.stop="deleteSession(item)"><i class="fa-solid fa-trash" /></button>
-              </div>
-            </div>
-            <div v-else class="empty-hint">Nenhuma conversa geral ainda.</div>
-          </template>
-        </div>
-      </div>
-    </aside>
+    <AppSidebar :items="navItems" :active="activeNav" :collapsed="sidebarCollapsed" :local-control="localControl" :connected="connected" :retrying="retryingCore" :mood="sidebarMood" :mascot="!(activeNav === 'Hoje' && pendingConfirmations.length)" @select="selectNav" @toggle="toggleSidebar" @retry="retryCoreConnection" />
 
     <section class="main-area">
       <ConfigAlert :message="envFileError" />
-      <header class="topbar"><button class="command-search" type="button" @click="openCommandPalette"><span class="search-icon"><i class="fa-solid fa-magnifying-glass" /></span><span>Buscar em projetos, sessões e memória</span><kbd>⌘ K</kbd></button><div class="topbar-actions"><span class="status" :class="{ online: connected }"><i class="status-dot fa-solid fa-circle" />{{ connected ? 'conectado' : retryingCore ? 'reconectando…' : 'desconectado' }}</span><button v-if="!connected" class="connection-refresh" type="button" :disabled="retryingCore" :aria-label="retryingCore ? 'Reconectando ao Core' : 'Tentar reconectar ao Core'" :title="retryingCore ? 'Reconectando ao Core…' : 'Tentar reconectar ao Core'" @click="retryCoreConnection"><i class="fa-solid fa-rotate" :class="{ 'fa-spin': retryingCore }" /></button><button class="icon-button" type="button" aria-label="Confirmações pendentes" title="Confirmações pendentes" @click="confirmationsOpen = true"><i class="fa-solid fa-bell" /><span v-if="pendingConfirmations.length" class="badge-count">{{ pendingConfirmations.length }}</span></button><button class="icon-button" type="button" aria-label="Configurações" title="Configurações" @click="openSettings('preferencias')"><i class="fa-solid fa-gear" /></button><span class="avatar"><i class="fa-solid fa-user" aria-hidden="true" /></span></div></header>
+      <header class="topbar">
+        <button v-if="activeNav === 'Conversas'" type="button" class="tool history-toggle" aria-label="Abrir histórico de conversas" :aria-expanded="historyOpen" @click="historyOpen = !historyOpen"><i class="icon-[lucide--panel-left-open]" aria-hidden="true" /></button>
+        <h1 :title="pageTitle">{{ pageTitle }}</h1>
+        <button type="button" class="tool" aria-label="Buscar em projetos, conversas e memória" @click="openCommandPalette"><i class="icon-[lucide--search]" aria-hidden="true" /><span>Buscar</span><kbd>Ctrl K</kbd></button>
+        <button v-if="pendingConfirmations.length" type="button" class="tool pending" @click="confirmationsOpen = true"><i class="icon-[lucide--bell]" aria-hidden="true" />{{ pendingConfirmations.length }}<span>{{ pendingConfirmations.length === 1 ? "decisão" : "decisões" }}</span></button>
+        <button type="button" class="tool" :aria-label="resolvedTheme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'" @click="chooseTheme(resolvedTheme === 'dark' ? 'light' : 'dark')"><i :class="resolvedTheme === 'dark' ? 'icon-[lucide--sun]' : 'icon-[lucide--moon]'" aria-hidden="true" /></button>
+        <button type="button" class="tool" aria-label="Configurações" @click="openSettings('preferencias')"><i class="icon-[lucide--settings]" aria-hidden="true" /></button>
+      </header>
 
-      <div v-if="activeNav === 'Hoje'" class="section-view page-view today-view">
+
+      <div v-if="activeNav === 'Hoje'" class="section-view">
         <TodayPage
-          :today-label="todayLabel"
-          :today-stats="todayStats"
           :open-tasks="todayOpenTasks"
           :completed-today="todayCompletedTasks"
           :projects="projects"
           :task-form="taskForm"
           :task-project-name="taskProjectName"
-          :task-priority-label="taskPriorityLabel"
+          :local-control="localControl"
           :session-date="sessionDate"
           :quick-capture-kind="quickCaptureKind"
           :quick-capture-text="quickCaptureText"
@@ -1189,6 +1166,8 @@ onUnmounted(() => {
           @open-tasks="selectNav('Tarefas')"
           @open-infra="selectNav('Infra')"
           @open-hud="hudOpen = true"
+          @open-agents="selectNav('Agentes')"
+          @see-decisions="confirmationsOpen = true"
         />
       </div>
 
@@ -1229,8 +1208,17 @@ onUnmounted(() => {
         />
       </div>
 
-      <div v-else-if="activeNav === 'Projetos'" class="section-view page-view projects-view">
-        <ProjectDetailPage
+      <div v-else-if="activeNav === 'Projetos'" class="split-page">
+        <aside class="project-index" aria-label="Lista de projetos">
+          <header><h2>Projetos</h2><button type="button" class="action-primary" @click="openNewProject()">Novo</button></header>
+          <div class="mission-list">
+            <MissionTree :groups="missionTree.groups" :projects="missionTree.projects" :active-project-id="activeProjectId" :collapsed-paths="collapsedGroups" :depth="0" @select="selectProject" @toggle="toggleGroup" @move="moveMission" @rename-project="renameProject" @rename-group="renameGroup" />
+            <MissionContextMenu :projects="projects" :collapsed-paths="collapsedGroups" @open="selectProject" @conversation="startProjectConversation" @edit="openEditProject" @delete="deleteProject" @ungroup-project="ungroupProject" @new-in-group="openNewProject" @toggle-group="toggleGroup" @ungroup-folder="ungroupFolder" />
+            <p v-if="!projects.length" class="quiet">Nenhum projeto ainda.</p>
+          </div>
+        </aside>
+        <div class="section-view page-view">
+        <ProjectDetailPage v-if="activeProject"
                 :active-project="activeProject"
                 :project-files="projectFiles"
           :resume="projectResume"
@@ -1247,6 +1235,8 @@ onUnmounted(() => {
                 @open-session="openSession"
                 @toggle-task="toggleTask"
               />
+        <div v-else class="page-empty"><Ele mood="curious" :size="56" /><strong>{{ projects.length ? "Escolha um projeto" : "Cadastre o primeiro projeto" }}</strong><span>{{ projects.length ? "O resumo, as tarefas e o Git dele aparecem aqui." : "O Lumard lê o Git e o contexto da pasta que você indicar." }}</span></div>
+        </div>
       </div>
 
       <div v-else-if="activeNav === 'Tarefas'" class="section-view page-view tasks-view">
@@ -1283,7 +1273,7 @@ onUnmounted(() => {
         <RoutinesPage :routines="routines" :routine-form="routineForm" @save="saveRoutine" @use="useRoutine" @delete="deleteRoutine" @toggle-enabled="toggleRoutineEnabled" @set-schedule="setRoutineSchedule" @set-event-trigger="setRoutineEventTrigger" />
       </div>
 
-      <div v-else-if="activeNav === 'Agentes'" class="section-view page-view agents-view">
+      <div v-else-if="activeNav === 'Agentes'" class="section-view">
         <AgentsPage :local-control="localControl" @open="activeTerminalId = $event; activeNav = 'Terminal'" />
       </div>
 
@@ -1295,31 +1285,61 @@ onUnmounted(() => {
         <TerminalPanel :core-url="coreUrl" :token="token" :enabled="localControl" :projects="projects" :project-id="activeProjectId" :focus-terminal-id="activeTerminalId" />
       </div>
 
-      <div v-else-if="activeNav === 'Conversas'" class="conversation-page" :class="{ 'with-activity': showActivity }">
-        <div class="conversation conversation-panel" :class="{ busy: thinking || Boolean(streaming) }">
-          <div class="conversation-header"><div><h1>{{ session?.title ?? 'Nova conversa' }}</h1><p v-if="session?.summary && session.summary !== session.title" class="conversation-summary">{{ session.summary }}</p></div><div class="conversation-header-actions"><button type="button" class="log-link" :aria-pressed="showActivity" @click="showActivity = !showActivity">{{ showActivity ? 'ocultar atividade' : 'ver atividade' }}</button><span class="header-ena-stage" :class="{ 'media-generating': generatingMedia }"><EnaCompanion class="header-ena" :base="generatingMedia ? 'working' : chatEnaBase" :size="52" cube side="left" /></span></div></div>
+      <div v-else-if="activeNav === 'Conversas'" class="split-page">
+        <ConversationHistory :sessions="sessions" :active-id="session?.id ?? ''" :selecting="selectingSessions" :selected-ids="selectedSessionIds" :open="historyOpen" @select="openSession($event); historyOpen = false" @check="toggleSessionChecked" @create="newConversation(); historyOpen = false" @delete="deleteSession" @toggle-selecting="toggleSessionSelection" @toggle-all="toggleSelectAllSessions" @delete-selected="deleteSelectedSessions" @close="historyOpen = false" />
+        <div class="conversation" :class="{ busy: thinking || Boolean(streaming) }">
           <div class="messages">
-            <div v-if="!messages.length && !streaming" class="welcome"><img class="welcome-mark" :src="lumardMark" alt="" /><h2>{{ welcomeMessage.heading }}</h2><p>{{ welcomeMessage.body }}</p></div>
-            <article v-for="message in messages" :key="message.id" :class="['message', message.role]"><div class="message-head"><span :class="['role', { 'role-prisma': message.agent === 'prisma' }]" :aria-label="message.agent === 'prisma' ? 'Prisma, tutora de matemática' : undefined"><svg v-if="message.agent === 'prisma'" class="prisma-glyph" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1 19 18H1L10 1Zm0 4.2L4.6 15h10.8L10 5.2Zm0 0V15" /></svg>{{ message.agent === 'prisma' ? 'Prisma' : (message.role === 'user' ? 'Você' : 'Lumard') }}</span><time>{{ clockLabel(message.createdAt) }}</time><button type="button" :class="['message-speak', { speaking: speakingMessageId === message.id }]" :aria-label="speakingMessageId === message.id ? 'Parar leitura' : 'Ler em voz alta'" :title="speakingMessageId === message.id ? 'Parar leitura' : 'Ler em voz alta'" @click="toggleSpeakMessage(message)"><i class="fa-solid" :class="speakingMessageId === message.id ? 'fa-stop' : 'fa-volume-high'" /></button><div v-if="message.role === 'assistant'" class="message-feedback"><button type="button" :class="{ selected: message.feedback === 'useful' }" :aria-pressed="message.feedback === 'useful'" aria-label="Resposta útil" title="Resposta útil" @click="rateMessage(message, 'useful')"><i class="fa-regular fa-thumbs-up" /></button><button type="button" :class="{ selected: message.feedback === 'incorrect' }" :aria-pressed="message.feedback === 'incorrect'" aria-label="Resposta incorreta" title="Resposta incorreta" @click="rateMessage(message, 'incorrect')"><i class="fa-regular fa-thumbs-down" /></button></div></div><div v-if="message.attachments?.length" class="chat-image-attachments"><img v-for="attachment in message.attachments" :key="`${message.id}-${attachment.fileName}`" :src="attachment.data" :alt="attachment.fileName" loading="lazy" /></div><MarkdownContent :content="visibleText(message)" /><p v-if="message.role === 'assistant' && goStamp(message)" :class="['message-go', goStamp(message)?.status]"><template v-if="goStamp(message)?.status === 'pending'"><span>Aguardando confirmação</span><button type="button" class="log-go" @click="confirmFromToday(goStamp(message)!)">Confirmar</button><button type="button" class="log-nogo" @click="rejectFromToday(goStamp(message)!.id)">Cancelar</button></template><template v-else-if="goStamp(message)?.status === 'confirmed'">Confirmado {{ clockLabel(goStamp(message)?.confirmedAt) }}</template><template v-else-if="goStamp(message)?.status === 'rejected'">Cancelado {{ clockLabel(goStamp(message)?.rejectedAt) }}</template><template v-else>Confirmação expirada</template></p><div :id="`generated-media-slot-${message.id}`" class="generated-media-slot" /><small v-if="message.provider">{{ message.provider }} · {{ message.model }}<template v-if="message.modelDurationMs != null && message.turnDurationMs != null"> · Pensou {{ formatResponseDuration(message.modelDurationMs) }} · respondeu em {{ formatResponseDuration(message.turnDurationMs) }}</template><template v-else-if="message.turnDurationMs != null"> · respondeu em {{ formatResponseDuration(message.turnDurationMs) }}</template></small></article>
+            <div v-if="!messages.length && !streaming" class="welcome"><Ele mood="curious" :size="84" talk /><h2>{{ welcomeMessage.heading }}</h2><p>{{ welcomeMessage.body }}</p></div>
+            <article v-for="message in messages" :key="message.id" :class="['message', message.role, { headline: isHeadline(message) }]">
+              <div class="message-head">
+                <span :class="{ prisma: message.agent === 'prisma' }">{{ message.agent === 'prisma' ? 'Prisma, tutora de matemática' : message.role === 'user' ? 'Você' : 'Lumard' }}</span><time>{{ clockLabel(message.createdAt) }}</time>
+                <span class="message-tools">
+                  <button type="button" class="icon-button" :aria-label="speakingMessageId === message.id ? 'Parar leitura' : 'Ler em voz alta'" :title="speakingMessageId === message.id ? 'Parar leitura' : 'Ler em voz alta'" @click="toggleSpeakMessage(message)"><i :class="speakingMessageId === message.id ? 'icon-[lucide--square]' : 'icon-[lucide--volume-2]'" /></button>
+                  <template v-if="message.role === 'assistant'">
+                    <button type="button" class="icon-button" :aria-pressed="message.feedback === 'useful'" aria-label="Resposta útil" title="Resposta útil" @click="rateMessage(message, 'useful')"><i class="icon-[lucide--thumbs-up]" /></button>
+                    <button type="button" class="icon-button" :aria-pressed="message.feedback === 'incorrect'" aria-label="Resposta incorreta" title="Resposta incorreta" @click="rateMessage(message, 'incorrect')"><i class="icon-[lucide--thumbs-down]" /></button>
+                  </template>
+                </span>
+              </div>
+              <div v-if="message.attachments?.length" class="chat-image-attachments"><img v-for="attachment in message.attachments" :key="`${message.id}-${attachment.fileName}`" :src="attachment.data" :alt="attachment.fileName" loading="lazy" /></div>
+              <MarkdownContent :content="visibleText(message)" />
+              <template v-if="message.role === 'assistant' && goStamp(message)">
+                <DecisionBand v-if="goStamp(message)?.status === 'pending'" compact :pending="[goStamp(message)!]" @confirm="confirmFromToday($event)" @reject="rejectFromToday($event)" />
+                <p v-else :class="['message-decision', goStamp(message)?.status]"><code>{{ goStamp(message)?.toolName }}</code><b>{{ goStamp(message)?.status === 'confirmed' ? `Aprovado por você às ${clockLabel(goStamp(message)?.confirmedAt)}` : goStamp(message)?.status === 'rejected' ? `Recusado por você às ${clockLabel(goStamp(message)?.rejectedAt)}` : 'O prazo acabou, nada foi executado' }}</b></p>
+              </template>
+              <div :id="`generated-media-slot-${message.id}`" class="generated-media-slot" />
+              <small v-if="message.provider" class="message-source">{{ message.provider }}, {{ message.model }}<template v-if="message.modelDurationMs != null && message.turnDurationMs != null">. Pensou {{ formatResponseDuration(message.modelDurationMs) }}, respondeu em {{ formatResponseDuration(message.turnDurationMs) }}</template><template v-else-if="message.turnDurationMs != null">. Respondeu em {{ formatResponseDuration(message.turnDurationMs) }}</template></small>
+            </article>
             <GeneratedMediaPanel v-if="session" :session-id="session.id" :messages="messages" @generating-change="generatingMedia = $event" />
-            <article v-if="streaming" class="message assistant"><span :class="['role', { 'role-prisma': activeAgent === 'prisma' }]">{{ activeAgent === 'prisma' ? 'Prisma' : 'Lumard' }}</span><MarkdownContent :content="splitQuestions(streaming).text" streaming /></article>
-            <article v-if="thinking" class="message assistant thinking-message"><span :class="['role', { 'role-prisma': activeAgent === 'prisma' }]">{{ activeAgent === 'prisma' ? 'Prisma' : 'Lumard' }}</span><p class="thinking-indicator"><AsciiSpinner />{{ thinkingLabel }}</p></article>
-            <div v-for="item in sessionFinishedAgents" :key="`done-${item.terminalId}`" class="agent-finished"><span><i class="fa-solid fa-flag-checkered" /> {{ item.title }} {{ item.reason === 'exited' ? 'encerrou' : 'parou de produzir saída' }}. Quer que eu resuma?</span><button type="button" class="panel-action primary-action" @click="summarizeFinishedAgent(item)">Resumir</button><button type="button" class="panel-action" @click="dismissFinishedAgent(item.terminalId)">Dispensar</button></div>
+            <article v-if="streaming" class="message assistant"><div class="message-head"><span>{{ activeAgent === 'prisma' ? 'Prisma' : 'Lumard' }}</span></div><MarkdownContent :content="splitQuestions(streaming).text" streaming /></article>
+            <div v-if="thinking" class="thinking" role="status"><EleCompanion :base="chatEleBase" :size="56" side="right" /><p>{{ thinkingLabel }}</p></div>
+            <div v-for="item in sessionFinishedAgents" :key="`done-${item.terminalId}`" class="agent-finished"><span><i class="icon-[lucide--flag]" /> {{ item.title }} {{ item.reason === 'exited' ? 'encerrou' : 'parou de produzir saída' }}. Quer que eu resuma?</span><button type="button" class="panel-action primary-action" @click="summarizeFinishedAgent(item)">Resumir</button><button type="button" class="panel-action" @click="dismissFinishedAgent(item.terminalId)">Dispensar</button></div>
             <LiveTerminal v-for="item in sessionTerminals" :key="item.id" :core-url="coreUrl" :token="token" :terminal-id="item.id" :title="item.title" @dismiss="dismissAgentTerminal(item.id)" @open-in-terminal="activeTerminalId = item.id; activeNav = 'Terminal'" />
           </div>
-          <div class="chat-model-controls">
-            <ModelSelect aria-label="Modelo" v-model="selectedModelOption" :options="modelOptions" :disabled="!modelOptions.length" placeholder="Nenhum modelo conectado" />
-            <select class="select select-bordered select-sm" v-model="mode" aria-label="Modo do modelo"><option value="auto">Auto</option><option value="private">Privado</option><option value="fast">Rápido</option><option value="think">Pensar</option></select>
-          </div>
-          <div v-if="pendingImageAttachments.length" class="chat-image-preview-list"><div v-for="attachment in pendingImageAttachments" :key="attachment.id" class="chat-image-preview"><button type="button" class="chat-image-expand" :aria-label="`Ampliar ${attachment.name}`" @click="expandedImageUrl = attachment.previewUrl"><img :src="attachment.previewUrl" :alt="attachment.name" /></button><span><strong>{{ attachment.name }}</strong><small>{{ formatBytes(attachment.sizeBytes) }}</small></span><button type="button" :aria-label="`Remover ${attachment.name}`" title="Remover imagem" @click="removeChatImageAttachment(attachment.id); expandedImageUrl = null"><i class="fa-solid fa-xmark" /></button></div></div>
-          <div v-if="expandedImageUrl" class="chat-capture-overlay" role="dialog" aria-modal="true" aria-label="Prévia da captura" @click.self="expandedImageUrl = null"><div class="chat-capture-dialog"><button type="button" aria-label="Fechar prévia" @click="expandedImageUrl = null"><i class="fa-solid fa-xmark" /></button><img :src="expandedImageUrl" alt="Prévia ampliada da captura antes do envio" /></div></div>
+          <div v-if="pendingImageAttachments.length" class="chat-image-preview-list"><div v-for="attachment in pendingImageAttachments" :key="attachment.id" class="chat-image-preview"><button type="button" class="chat-image-expand" :aria-label="`Ampliar ${attachment.name}`" @click="expandedImageUrl = attachment.previewUrl"><img :src="attachment.previewUrl" :alt="attachment.name" /></button><span><strong>{{ attachment.name }}</strong><small>{{ formatBytes(attachment.sizeBytes) }}</small></span><button type="button" :aria-label="`Remover ${attachment.name}`" title="Remover imagem" @click="removeChatImageAttachment(attachment.id); expandedImageUrl = null"><i class="icon-[lucide--x]" /></button></div></div>
+          <div v-if="expandedImageUrl" class="chat-capture-overlay" role="dialog" aria-modal="true" aria-label="Prévia da captura" @click.self="expandedImageUrl = null"><div class="chat-capture-dialog"><button type="button" aria-label="Fechar prévia" @click="expandedImageUrl = null"><i class="icon-[lucide--x]" /></button><img :src="expandedImageUrl" alt="Prévia ampliada da captura antes do envio" /></div></div>
           <QuestionDock v-if="pendingQuestions" :key="pendingQuestions.id" :questions="pendingQuestions.questions" @submit="answerQuestions" @dismiss="dismissedQuestionsId = pendingQuestions.id" />
-          <div v-if="pendingSkill" class="attachment-chips"><span><i class="fa-solid fa-wand-magic-sparkles" />{{ pendingSkill.name }}<button type="button" :aria-label="`Remover habilidade ${pendingSkill.name}`" @click="clearSkill"><i class="fa-solid fa-xmark" /></button></span></div>
-          <div v-if="pendingAttachments.length" class="attachment-chips"><span v-for="attachment in pendingAttachments" :key="attachment.id"><i class="fa-solid fa-file-lines" />{{ attachment.name }}<small v-if="attachment.truncated">trecho</small><button type="button" :aria-label="`Remover ${attachment.name}`" @click="removeAttachment(attachment.id)"><i class="fa-solid fa-xmark" /></button></span></div>
-          <form class="composer" :class="{ 'has-image-attachment': pendingImageAttachments.length, busy: thinking || Boolean(streaming) }" @submit.prevent="send" @dragover.prevent @drop.prevent="handleChatDrop"><div class="composer-row"><span class="composer-prefix"><i class="fa-solid fa-chevron-right" /></span><textarea v-model="draft" placeholder="Diga ao Lumard o que deve acontecer… (Ctrl+V para colar imagem)" @paste="handleChatPaste" @keydown.enter.exact.prevent="send" /></div><div class="composer-actions"><div class="composer-tools"><div class="attachment-menu-wrap"><button class="composer-tool-button" type="button" aria-label="Anexar arquivo ou habilidade" :aria-expanded="showPlusMenu" title="Anexos e habilidades" @click="toggleAttachmentMenu"><i class="fa-solid fa-plus" /></button><div v-if="showPlusMenu" class="attachment-menu"><button type="button" @click="attachmentsInput?.click(); showPlusMenu = false"><i class="fa-solid fa-paperclip" /> Anexar arquivo</button><button type="button" @click="captureChatScreenRegion"><i class="fa-solid fa-crop-simple" /> Capturar região da tela</button><button v-if="!skillsMenuOpen" type="button" @click="openSkillsMenu"><i class="fa-solid fa-wand-magic-sparkles" /> Habilidades <small><i class="fa-solid fa-chevron-right" /></small></button><template v-else><input v-model="skillQuery" class="skill-search" type="search" placeholder="Buscar habilidade…" aria-label="Buscar habilidade" @input="onSkillQueryInput"><div class="skill-list"><button v-for="skill in skillOptions" :key="skill.name" type="button" :title="skill.description" @click="chooseSkill(skill)"><span>{{ skill.name }}</span><small v-if="!skill.trusted">externa</small></button><p v-if="!skillOptions.length" class="skill-empty">Nenhuma habilidade encontrada.</p></div></template></div><input ref="attachmentsInput" class="visually-hidden" type="file" multiple accept="image/*,.txt,.md,.markdown,.json,.csv,.yaml,.yml,.toml,.xml,.html,.css,.js,.jsx,.ts,.tsx,.vue,.py,.rs,.go,.sql,.sh,.log,text/*" @change="onChatFilesSelected" /></div><button class="composer-tool-button" :class="{ listening: isListening }" type="button" :disabled="voiceReplies" :aria-label="isListening ? 'Parar ditado' : 'Ditado por voz'" :title="voiceReplies ? 'Desative o modo voz para usar o ditado' : (isListening ? 'Parar ditado' : 'Ditado por voz')" @click="toggleDictation"><i class="fa-solid" :class="isListening ? 'fa-stop' : 'fa-microphone'" /></button><button class="composer-tool-button live-voice-button" :class="{ active: voiceReplies }" type="button" :aria-pressed="voiceReplies" aria-label="Ativar ou desativar modo voz" :title="voiceReplies ? 'Modo voz ativado' : 'Modo voz: acompanhar o ouvido do Lumard'" @click="toggleVoiceReplies"><i class="fa-solid fa-headset" /></button></div><span v-if="speechStatus" class="speech-status" :title="speechStatus"><i class="fa-solid fa-circle-info" /> {{ speechStatus }}</span><span class="composer-hint">{{ readingAttachments ? 'Lendo anexos…' : pendingImageAttachments.length ? `${pendingImageAttachments.length} imagem(ns) pronta(s) · Enter para enviar` : 'Enter para enviar' }}</span><button v-if="streaming || thinking" type="button" class="secondary" @click="cancel">Interromper</button><button type="submit" :disabled="(!draft.trim() && !pendingAttachments.length && !pendingImageAttachments.length) || !coreReady || readingAttachments" aria-label="Enviar mensagem"><i class="fa-solid fa-arrow-up" /></button></div></form>
-          <div class="project-context"><select class="select select-bordered select-sm" :value="session?.projectId ?? selectedProjectId" aria-label="Projeto da conversa" @change="selectedProjectId = ($event.target as HTMLSelectElement).value; void changeProjectContext()"><option value="">Conversa geral</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select></div>
+          <div v-if="pendingSkill" class="attachment-chips"><span><i class="icon-[lucide--wand-sparkles]" />{{ pendingSkill.name }}<button type="button" :aria-label="`Remover habilidade ${pendingSkill.name}`" @click="clearSkill"><i class="icon-[lucide--x]" /></button></span></div>
+          <div v-if="pendingAttachments.length" class="attachment-chips"><span v-for="attachment in pendingAttachments" :key="attachment.id"><i class="icon-[lucide--file-text]" />{{ attachment.name }}<small v-if="attachment.truncated">trecho</small><button type="button" :aria-label="`Remover ${attachment.name}`" @click="removeAttachment(attachment.id)"><i class="icon-[lucide--x]" /></button></span></div>
+          <form class="composer" :class="{ busy: thinking || Boolean(streaming) }" @submit.prevent="send" @dragover.prevent @drop.prevent="handleChatDrop">
+            <div class="composer-row">
+              <textarea v-model="draft" rows="1" aria-label="Mensagem" placeholder="Pergunte ou peça uma ação" @paste="handleChatPaste" @keydown.enter.exact.prevent="send" />
+              <button v-if="streaming || thinking" type="button" class="action-secondary" @click="cancel">Interromper</button>
+              <button type="submit" class="action-primary" :disabled="(!draft.trim() && !pendingAttachments.length && !pendingImageAttachments.length) || !coreReady || readingAttachments">Enviar</button>
+            </div>
+            <div class="composer-options">
+              <label>Projeto<select :value="session?.projectId ?? selectedProjectId" @change="selectedProjectId = ($event.target as HTMLSelectElement).value; void changeProjectContext()"><option value="">Sem projeto</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select></label>
+              <span class="model-option">Modelo<ModelSelect aria-label="Modelo" v-model="selectedModelOption" :options="modelOptions" :disabled="!modelOptions.length" placeholder="Nenhum conectado" /></span>
+              <label>Modo<select v-model="mode"><option value="auto">Auto</option><option value="private">Privado</option><option value="fast">Rápido</option><option value="think">Pensar</option></select></label>
+              <span class="composer-status" role="status">{{ speechStatus || (readingAttachments ? "Lendo anexos…" : "") }}</span>
+              <div class="attachment-menu-wrap"><button class="option" type="button" :aria-expanded="showPlusMenu" @click="toggleAttachmentMenu"><i class="icon-[lucide--paperclip]" aria-hidden="true" />Anexar</button><div v-if="showPlusMenu" class="attachment-menu"><button type="button" @click="attachmentsInput?.click(); showPlusMenu = false"><i class="icon-[lucide--paperclip]" /> Anexar arquivo</button><button type="button" @click="captureChatScreenRegion"><i class="icon-[lucide--crop]" /> Capturar região da tela</button><button v-if="!skillsMenuOpen" type="button" @click="openSkillsMenu"><i class="icon-[lucide--wand-sparkles]" /> Habilidades <small><i class="icon-[lucide--chevron-right]" /></small></button><template v-else><input v-model="skillQuery" class="skill-search" type="search" placeholder="Buscar habilidade…" aria-label="Buscar habilidade" @input="onSkillQueryInput"><div class="skill-list"><button v-for="skill in skillOptions" :key="skill.name" type="button" :title="skill.description" @click="chooseSkill(skill)"><span>{{ skill.name }}</span><small v-if="!skill.trusted">externa</small></button><p v-if="!skillOptions.length" class="skill-empty">Nenhuma habilidade encontrada.</p></div></template></div><input ref="attachmentsInput" class="visually-hidden" type="file" multiple accept="image/*,.txt,.md,.markdown,.json,.csv,.yaml,.yml,.toml,.xml,.html,.css,.js,.jsx,.ts,.tsx,.vue,.py,.rs,.go,.sql,.sh,.log,text/*" @change="onChatFilesSelected" /></div>
+              <button class="option" :class="{ listening: isListening }" type="button" :disabled="voiceReplies" :title="voiceReplies ? 'Desative o modo voz para usar o ditado' : undefined" @click="toggleDictation"><i :class="isListening ? 'icon-[lucide--square]' : 'icon-[lucide--mic]'" aria-hidden="true" />{{ isListening ? "Parar ditado" : "Ditar" }}</button>
+              <button class="option" type="button" :aria-pressed="voiceReplies" title="Acompanhar o ouvido do Lumard e falar as respostas" @click="toggleVoiceReplies"><i class="icon-[lucide--headset]" aria-hidden="true" />Voz</button>
+              <button class="option" type="button" :aria-pressed="showActivity" @click="showActivity = !showActivity"><i class="icon-[lucide--activity]" aria-hidden="true" />Atividade</button>
+            </div>
+          </form>
         </div>
-        <aside v-if="showActivity" class="activity"><div class="aside-title"><span>Atividade</span><span class="live"><i /> AO VIVO</span></div><div class="activity-list"><p v-if="!activity.length" class="muted">As ações do núcleo aparecerão aqui.</p><p v-for="(item, index) in activity" :key="index" class="activity-item"><span class="activity-marker">{{ index === activity.length - 1 ? '●' : '·' }}</span><span class="activity-text">{{ item }}</span></p></div></aside>
+        <aside v-if="showActivity" class="activity ruled" aria-label="Atividade ao vivo"><header><h2>Atividade</h2><button type="button" class="icon-button" aria-label="Fechar atividade" @click="showActivity = false"><i class="icon-[lucide--x]" /></button></header><p v-if="!activity.length" class="quiet">As ações do Core aparecem aqui.</p><p v-for="(item, index) in activity" :key="index">{{ item }}</p></aside>
       </div>
     </section>
 
@@ -1339,23 +1359,24 @@ onUnmounted(() => {
     <div v-if="settingsOpen" class="modal-backdrop" @click.self="closeSettings">
       <div class="settings-modal">
         <aside class="settings-sidebar">
-          <div class="settings-sidebar-top"><button class="icon-button" type="button" aria-label="Fechar" @click="closeSettings"><i class="fa-solid fa-xmark" /></button><h2>Configurações</h2></div>
+          <div class="settings-sidebar-top"><button class="icon-button" type="button" aria-label="Fechar" @click="closeSettings"><i class="icon-[lucide--x]" /></button><h2>Configurações</h2></div>
           <nav class="settings-nav">
-            <button v-for="tab in settingsTabs" :key="tab.key" type="button" :class="['settings-nav-item', { active: settingsTab === tab.key }]" @click="openSettings(tab.key)"><i class="fa-solid" :class="tab.icon" />{{ tab.label }}</button>
+            <button v-for="tab in settingsTabs" :key="tab.key" type="button" :class="['settings-nav-item', { active: settingsTab === tab.key }]" @click="openSettings(tab.key)"><i :class="tab.icon" />{{ tab.label }}</button>
           </nav>
         </aside>
         <div class="settings-modal-body">
           <p v-if="pageError" class="page-error">{{ pageError }}</p>
 
           <template v-if="settingsTab === 'preferencias'">
-            <div class="section-heading"><h1><i class="fa-solid fa-sliders h-icon" aria-hidden="true" />Preferências</h1><p>Preferências locais da conversa e privacidade.</p></div>
+            <div class="section-heading"><h1>Preferências</h1><p>Preferências locais da conversa e privacidade.</p></div>
+            <section class="settings-section"><div><h2>Tema</h2><p>Automático segue o tema do sistema.</p></div><select :value="uiPreferences.theme" aria-label="Tema" @change="onThemeChange"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></section>
             <section class="settings-section"><div><h2>Modo padrão</h2><p>O modo selecionado será usado em novas mensagens. Pode ser alterado no chat.</p></div><select class="select select-bordered" :value="uiPreferences.defaultMode" @change="onDefaultModeChange"><option value="auto">Auto</option><option value="private">Privado</option><option value="fast">Rápido</option><option value="think">Pensar</option></select></section>
-            <section class="settings-section"><div><h2><i class="fa-solid fa-headset h-icon" aria-hidden="true" />Modo voz</h2><p>Mostra o ouvido do Lumard (lumard-ear) em tela cheia, com o que ele ouviu e respondeu, e fala as respostas do chat. A escuta em si é sempre do lumard-ear: diga “Lumard” ou use o atalho “Lumard: falar”.</p></div><button type="button" :class="['toggle-control', { on: voiceReplies }]" :aria-pressed="voiceReplies" @click="toggleVoiceReplies"><span /></button></section>
+            <section class="settings-section"><div><h2>Modo voz</h2><p>Mostra o ouvido do Lumard (lumard-ear) em tela cheia, com o que ele ouviu e respondeu, e fala as respostas do chat. A escuta em si é sempre do lumard-ear: diga “Lumard” ou use o atalho “Lumard: falar”.</p></div><button type="button" :class="['toggle-control', { on: voiceReplies }]" :aria-pressed="voiceReplies" @click="toggleVoiceReplies"><span /></button></section>
             <section class="settings-section"><div><h2>Ditado OpenWhispr</h2><p>O microfone aciona o atalho Dictation do OpenWhispr pelo KDE e mantém o campo de conversa pronto para receber o texto.</p></div><span class="provider-status" :class="{ configured: openWhisprAvailable }">{{ openWhisprAvailable ? 'Conectado' : nativeWindowLabel ? 'Não detectado' : 'Navegador' }}</span></section>
             <section class="settings-section"><div><h2>Controle local</h2><p>Permite abrir aplicativos, iniciar Claude Code/Codex/OpenCode em projetos cadastrados e usar shells interativos neste computador. Desativar encerra os terminais abertos.</p></div><button type="button" :class="['toggle-control', { on: localControl }]" :aria-pressed="localControl" @click="toggleLocalControl"><span /></button></section>
             <section class="settings-section"><div><h2>Notificações do sistema</h2><p>Avisa quando o Lumard responde com a janela fora de foco, ou quando uma ação fica aguardando confirmação.</p></div><button type="button" :class="['toggle-control', { on: systemNotifications }]" :aria-pressed="systemNotifications" @click="toggleSystemNotifications"><span /></button></section>
             <section class="settings-section"><div><h2>Pesquisa na internet</h2><p>{{ internetSearchConfigured ? 'O Lumard pesquisa usando um Chromium local. A pesquisa continua desligada no modo Privado.' : 'Instale o Chromium (ou defina CHROMIUM_PATH no .env) e reinicie o Core para habilitar.' }}</p></div><span class="provider-status" :class="{ configured: internetSearchConfigured }">{{ internetSearchConfigured ? 'Configurada' : 'Desligada' }}</span></section>
-            <div class="note-panel"><i class="fa-solid fa-microphone" /><p>No KDE com OpenWhispr ativo, clique para começar e clique novamente para encerrar. Com o modo voz ligado, o texto ditado é enviado automaticamente e a resposta é falada.</p></div>
+            <div class="note-panel"><i class="icon-[lucide--mic]" /><p>No KDE com OpenWhispr ativo, clique para começar e clique novamente para encerrar. Com o modo voz ligado, o texto ditado é enviado automaticamente e a resposta é falada.</p></div>
           </template>
 
           <template v-else-if="settingsTab === 'memoria'">
@@ -1363,7 +1384,7 @@ onUnmounted(() => {
           </template>
 
           <template v-else-if="settingsTab === 'auditoria'">
-            <div class="section-heading page-heading"><div><h1><i class="fa-solid fa-clipboard-list h-icon" aria-hidden="true" />Auditoria</h1><p>Histórico recente de respostas e consultas do Core.</p></div><button class="panel-action" type="button" @click="loadActivity(); loadActivityStats()"><i class="fa-solid fa-rotate" /> Atualizar</button></div>
+            <div class="section-heading page-heading"><div><h1>Auditoria</h1><p>Histórico recente de respostas e consultas do Core.</p></div><button class="panel-action" type="button" @click="loadActivity(); loadActivityStats()"><i class="icon-[lucide--refresh-cw]" /> Atualizar</button></div>
             <div v-if="activityStats" class="activity-stats-grid">
               <article class="activity-stat-tile"><span class="activity-stat-value">{{ formatCount(activityStats.totalCalls) }}</span><span class="activity-stat-label">chamadas em {{ activityStats.rangeDays }} dias</span></article>
               <article class="activity-stat-tile"><span class="activity-stat-value">{{ formatCount(activityStats.completed) }}</span><span class="activity-stat-label">concluídas</span></article>
@@ -1375,42 +1396,42 @@ onUnmounted(() => {
             <div v-if="activityStats?.recentTraces.length" class="activity-breakdown activity-traces"><h3>Etapas recentes por turno</h3><article v-for="trace in activityStats.recentTraces" :key="trace.turnId"><div><strong>{{ trace.requestType ?? 'resposta' }} · {{ trace.channel ?? 'canal desconhecido' }}</strong><span>{{ trace.provider ?? 'provedor desconhecido' }} · {{ trace.model ?? 'modelo desconhecido' }} · {{ trace.turnDurationMs === null ? 'duração indisponível' : `${(trace.turnDurationMs / 1000).toFixed(1)} s` }}</span></div><small>{{ activityDate(trace.startedAt) }} · {{ trace.requestedMode ?? 'modo indisponível' }} → {{ trace.resolvedMode ?? 'modo indisponível' }}<template v-if="trace.feedback"> · voto: {{ trace.feedback }}</template></small><ul v-if="trace.tools.length"><li v-for="(tool, index) in trace.tools" :key="`${trace.turnId}:${index}`"><strong>{{ tool.name }}</strong><span>{{ tool.status }}<template v-if="tool.durationMs !== null"> · {{ tool.durationMs }} ms</template></span></li></ul><small v-else>Sem chamadas de ferramenta</small></article></div>
             <div v-if="activityStats && activityStats.byModel.length" class="activity-breakdown"><h3>Respostas por modelo (7 dias)</h3><ul><li v-for="model in activityStats.byModel" :key="`${model.provider}:${model.model}`"><strong>{{ model.provider }} · {{ model.model }}</strong><span>{{ model.replies }} respostas · {{ model.useful }} úteis · {{ model.incorrect }} incorretas · {{ Math.round(model.durationMs / Math.max(model.llmCalls, 1)) }} ms/chamada</span></li></ul></div>
             <div v-if="activityStats && activityStats.recentFailures.length" class="activity-breakdown"><h3>Falhas recentes</h3><ul><li v-for="failure in activityStats.recentFailures" :key="failure.id"><strong>{{ failure.toolName }}</strong><span>{{ failure.summary ?? 'sem detalhe' }}</span><small>{{ activityDate(failure.startedAt) }}</small></li></ul></div>
-            <div v-if="activityEntries.length" class="activity-timeline"><article v-for="entry in activityEntries" :key="entry.id"><span class="activity-record-icon"><i :class="['fa-solid', entry.kind === 'tool' ? 'fa-wrench' : 'fa-bolt']" /></span><div class="activity-record-copy"><div><strong>{{ entry.title }}</strong><span class="activity-state" :class="entry.status">{{ entry.status }}</span></div><p v-if="entry.detail">{{ entry.detail }}</p><small>{{ activityDate(entry.createdAt) }}</small></div></article></div>
-            <div v-else class="empty-panel page-empty"><EnaMask stage="curious" :size="56" /><strong>Sem atividade registrada</strong><span>As execuções e respostas aparecerão aqui.</span></div>
+            <div v-if="activityEntries.length" class="activity-timeline"><article v-for="entry in activityEntries" :key="entry.id"><span class="activity-record-icon"><i :class="[entry.kind === 'tool' ? 'icon-[lucide--wrench]' : 'icon-[lucide--zap]']" /></span><div class="activity-record-copy"><div><strong>{{ entry.title }}</strong><span class="activity-state" :class="entry.status">{{ entry.status }}</span></div><p v-if="entry.detail">{{ entry.detail }}</p><small>{{ activityDate(entry.createdAt) }}</small></div></article></div>
+            <div v-else class="empty-panel page-empty"><Ele mood="curious" :size="56" /><strong>Sem atividade registrada</strong><span>As execuções e respostas aparecerão aqui.</span></div>
           </template>
 
           <template v-else-if="settingsTab === 'conexoes'">
-            <div class="section-heading page-heading"><div><h1><i class="fa-solid fa-plug h-icon" aria-hidden="true" />Conexões</h1><p>Provedores e modelos disponíveis para o Lumard.</p></div><button class="panel-action" type="button" @click="refreshConnections"><i class="fa-solid fa-rotate" /> Descobrir modelos</button></div>
+            <div class="section-heading page-heading"><div><h1>Conexões</h1><p>Provedores e modelos disponíveis para o Lumard.</p></div><button class="panel-action" type="button" @click="refreshConnections"><i class="icon-[lucide--refresh-cw]" /> Descobrir modelos</button></div>
             <IntegrationsPanel />
-            <div class="connection-selection"><label>Modelo ativo<ModelSelect v-model="selectedModelOption" :options="modelOptions" :disabled="!modelOptions.length" placeholder="Nenhum modelo disponível" /></label><span v-if="selectedProvider" class="connection-current"><i class="fa-solid fa-circle-check" /> {{ selectedProvider.label }} · {{ selectedModel }}</span></div>
+            <div class="connection-selection"><label>Modelo ativo<ModelSelect v-model="selectedModelOption" :options="modelOptions" :disabled="!modelOptions.length" placeholder="Nenhum modelo disponível" /></label><span v-if="selectedProvider" class="connection-current"><i class="icon-[lucide--circle-check]" /> {{ selectedProvider.label }} · {{ selectedModel }}</span></div>
             <div class="connection-list">
               <article v-for="provider in llmProviders" :key="provider.id" class="connection-card">
-                <div class="connection-card-heading"><span class="connection-symbol"><i class="fa-solid" :class="provider.kind === 'ollama' ? 'fa-computer' : 'fa-cloud'" /></span><div><h2>{{ provider.label }}</h2><small>{{ provider.kind === 'ollama' ? 'Modelo local' : 'Provedor remoto' }}</small><small class="environment-name">{{ providerEnvironmentName(provider.id) }}</small></div><span class="provider-status" :class="{ configured: provider.configured }">{{ provider.configured ? 'Conectado' : 'Não configurado' }}</span></div>
+                <div class="connection-card-heading"><span class="connection-symbol"><i :class="provider.kind === 'ollama' ? 'icon-[lucide--monitor]' : 'icon-[lucide--cloud]'" /></span><div><h2>{{ provider.label }}</h2><small>{{ provider.kind === 'ollama' ? 'Modelo local' : 'Provedor remoto' }}</small><small class="environment-name">{{ providerEnvironmentName(provider.id) }}</small></div><span class="provider-status" :class="{ configured: provider.configured }">{{ provider.configured ? 'Conectado' : 'Não configurado' }}</span></div>
                 <div v-if="provider.models.length" class="model-list">
                   <span v-for="modelName in provider.models" :key="modelName" :class="['model-pill', { selected: selectedProviderId === provider.id && selectedModel === modelName }]">
-                    <button type="button" class="model-pill-select" :disabled="!modelSelectable(modelName)" @click="selectedModelOption = `${provider.id}:${modelName}`"><i class="fa-solid fa-microchip" />{{ modelName }}<small class="model-purpose" :title="modelPurpose(modelName).detail">{{ modelPurpose(modelName).label }}</small></button>
-                    <button v-if="provider.kind === 'ollama'" type="button" class="model-pill-remove" title="Excluir modelo" :disabled="ollamaDeleting[modelName]" @click.stop="deleteOllamaModel(modelName)"><i class="fa-solid" :class="ollamaDeleting[modelName] ? 'fa-spinner fa-spin' : 'fa-trash'" /></button>
+                    <button type="button" class="model-pill-select" :disabled="!modelSelectable(modelName)" @click="selectedModelOption = `${provider.id}:${modelName}`"><i class="icon-[lucide--cpu]" />{{ modelName }}<small class="model-purpose" :title="modelPurpose(modelName).detail">{{ modelPurpose(modelName).label }}</small></button>
+                    <button v-if="provider.kind === 'ollama'" type="button" class="model-pill-remove" title="Excluir modelo" :disabled="ollamaDeleting[modelName]" @click.stop="deleteOllamaModel(modelName)"><i :class="ollamaDeleting[modelName] ? 'icon-[lucide--loader-circle] spin' : 'icon-[lucide--trash-2]'" /></button>
                   </span>
                 </div>
                 <p v-else class="empty-hint">{{ provider.configured ? 'Nenhum modelo encontrado; atualize a lista.' : 'Configure as variáveis acima no .env local e reinicie o Core.' }}</p>
                 <div v-if="provider.kind === 'ollama'" class="ollama-manage">
                   <div v-for="(pull, name) in ollamaPulls" :key="name" class="ollama-pull-progress"><span>Baixando {{ name }}… {{ pull.status }}</span><div class="usage-bar-track"><div class="usage-bar-fill" :style="{ width: pull.percent + '%' }" /></div></div>
-                  <form class="ollama-pull-form" @submit.prevent="pullOllamaModel"><input v-model="ollamaPullName" type="text" placeholder="ex: qwen2.5:7b" /><button type="submit" :disabled="!ollamaPullName.trim()"><i class="fa-solid fa-download" /> Baixar modelo</button></form>
+                  <form class="ollama-pull-form" @submit.prevent="pullOllamaModel"><input v-model="ollamaPullName" type="text" placeholder="ex: qwen2.5:7b" /><button type="submit" :disabled="!ollamaPullName.trim()"><i class="icon-[lucide--download]" /> Baixar modelo</button></form>
                 </div>
               </article>
             </div>
-            <article class="connection-card search-connection"><div class="connection-card-heading"><span class="connection-symbol"><i class="fa-solid fa-magnifying-glass" /></span><div><h2>Busca na web (Chromium)</h2><small>Chromium headless local; somente a consulta é enviada ao DuckDuckGo.</small><small class="environment-name">CHROMIUM_PATH</small></div><span class="provider-status" :class="{ configured: internetSearchConfigured }">{{ internetSearchConfigured ? 'Conectado' : 'Não configurado' }}</span></div><p class="empty-hint">{{ internetSearchConfigured ? 'A ferramenta fica desligada no modo Privado.' : 'Instale o Chromium ou defina a variável no .env local e reinicie o Core.' }}</p></article>
-            <div class="note-panel"><i class="fa-solid fa-lock" /><p>As credenciais são lidas do ambiente local e nunca exibidas nesta tela. Não cole chaves aqui nem em uma conversa.</p></div>
+            <article class="connection-card search-connection"><div class="connection-card-heading"><span class="connection-symbol"><i class="icon-[lucide--search]" /></span><div><h2>Busca na web (Chromium)</h2><small>Chromium headless local; somente a consulta é enviada ao DuckDuckGo.</small><small class="environment-name">CHROMIUM_PATH</small></div><span class="provider-status" :class="{ configured: internetSearchConfigured }">{{ internetSearchConfigured ? 'Conectado' : 'Não configurado' }}</span></div><p class="empty-hint">{{ internetSearchConfigured ? 'A ferramenta fica desligada no modo Privado.' : 'Instale o Chromium ou defina a variável no .env local e reinicie o Core.' }}</p></article>
+            <div class="note-panel"><i class="icon-[lucide--lock]" /><p>As credenciais são lidas do ambiente local e nunca exibidas nesta tela. Não cole chaves aqui nem em uma conversa.</p></div>
           </template>
 
           <template v-else-if="settingsTab === 'uso'">
-            <div class="section-heading page-heading"><div><h1><i class="fa-solid fa-gauge-high h-icon" aria-hidden="true" />Uso</h1><p>Limite de requisições e tokens por provedor. OpenAI e Anthropic expõem isso nos cabeçalhos da própria resposta — atualiza a cada mensagem real, não é uma consulta ao vivo. Gemini e Ollama não expõem esse dado.</p></div><button class="panel-action" type="button" @click="refreshConnections"><i class="fa-solid fa-rotate" /> Atualizar</button></div>
+            <div class="section-heading page-heading"><div><h1>Uso</h1><p>Limite de requisições e tokens por provedor. OpenAI e Anthropic expõem isso nos cabeçalhos da própria resposta. O número atualiza a cada mensagem real, não é uma consulta ao vivo. Gemini e Ollama não expõem esse dado.</p></div><button class="panel-action" type="button" @click="refreshConnections"><i class="icon-[lucide--refresh-cw]" /> Atualizar</button></div>
             <div class="usage-list">
               <article v-for="provider in llmProviders" :key="provider.id" class="usage-card">
-                <div class="usage-card-heading"><span class="connection-symbol"><i class="fa-solid" :class="provider.kind === 'ollama' ? 'fa-computer' : 'fa-cloud'" /></span><div><h2>{{ provider.label }}</h2><small v-if="provider.usage">Última consulta: {{ activityDate(provider.usage.capturedAt) }}</small></div></div>
+                <div class="usage-card-heading"><span class="connection-symbol"><i :class="provider.kind === 'ollama' ? 'icon-[lucide--monitor]' : 'icon-[lucide--cloud]'" /></span><div><h2>{{ provider.label }}</h2><small v-if="provider.usage">Última consulta: {{ activityDate(provider.usage.capturedAt) }}</small></div></div>
                 <p v-if="provider.kind === 'ollama'" class="empty-hint">Local, sem limite de uso.</p>
                 <p v-else-if="!provider.configured" class="empty-hint">Não configurado.</p>
-                <p v-else-if="!provider.usage" class="empty-hint">Ainda sem dados — envie uma mensagem por este provedor para capturar o limite.</p>
+                <p v-else-if="!provider.usage" class="empty-hint">Ainda sem dados. Envie uma mensagem por este provedor para capturar o limite.</p>
                 <div v-else class="usage-bars">
                   <div v-if="provider.usage.requestsLimit !== undefined" class="usage-bar"><div class="usage-bar-label"><span>Requisições</span><span>{{ formatCount(provider.usage.requestsRemaining) }} / {{ formatCount(provider.usage.requestsLimit) }}</span></div><div class="usage-bar-track"><div class="usage-bar-fill" :style="{ width: usagePercent(provider.usage.requestsRemaining, provider.usage.requestsLimit) + '%' }" /></div></div>
                   <div v-if="provider.usage.tokensLimit !== undefined" class="usage-bar"><div class="usage-bar-label"><span>Tokens</span><span>{{ formatCount(provider.usage.tokensRemaining) }} / {{ formatCount(provider.usage.tokensLimit) }}</span></div><div class="usage-bar-track"><div class="usage-bar-fill" :style="{ width: usagePercent(provider.usage.tokensRemaining, provider.usage.tokensLimit) + '%' }" /></div></div>

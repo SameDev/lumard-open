@@ -26,7 +26,7 @@ onMounted(async () => {
     fontFamily: "'Space Mono', 'SFMono-Regular', Consolas, monospace",
     fontSize: 12,
     scrollback: 2_000,
-    theme: { background: "#07080a", foreground: "#e7e2d9", cursor: "#db582a", selectionBackground: "#3a2313" }
+    theme: { background: "#161616", foreground: "#f0efed", cursor: "#f0efed", selectionBackground: "#45413f" }
   });
   const fit = new FitAddon();
   instance.loadAddon(fit);
@@ -60,10 +60,10 @@ onUnmounted(() => {
 <template>
   <section class="live-terminal" aria-label="Terminal ao vivo">
     <header>
-      <span><i class="fa-solid fa-terminal" /> {{ title }}</span>
-      <span class="live-terminal-status" :class="{ live: status === 'Ao vivo' }"><i class="fa-solid fa-circle" /> {{ status }}</span>
-      <button type="button" class="icon-button" title="Abrir na página Terminal" aria-label="Abrir na página Terminal" @click="emit('openInTerminal')"><i class="fa-solid fa-up-right-from-square" /></button>
-      <button type="button" class="icon-button" title="Ocultar (o terminal continua rodando)" aria-label="Ocultar terminal" @click="emit('dismiss')"><i class="fa-solid fa-xmark" /></button>
+      <span><i class="icon-[lucide--square-terminal]" /> {{ title }}</span>
+      <span class="live-terminal-status" :class="{ live: status === 'Ao vivo' }"><i class="icon-[lucide--circle]" /> {{ status }}</span>
+      <button type="button" class="icon-button" title="Abrir na página Terminal" aria-label="Abrir na página Terminal" @click="emit('openInTerminal')"><i class="icon-[lucide--external-link]" /></button>
+      <button type="button" class="icon-button" title="Ocultar (o terminal continua rodando)" aria-label="Ocultar terminal" @click="emit('dismiss')"><i class="icon-[lucide--x]" /></button>
     </header>
     <div ref="host" class="live-terminal-host" />
   </section>
@@ -71,7 +71,7 @@ onUnmounted(() => {
 
 <style scoped>
 .live-terminal { margin: 14px 0; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--bg); }
-.live-terminal header { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-bottom: 1px solid var(--hairline); color: var(--text-dim); font-family: var(--font-mono); font-size: 10px; }
+.live-terminal header { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-bottom: 1px solid var(--hairline); color: var(--text-dim); font-family: var(--font-mono); font-size: 13px; }
 .live-terminal header > span:first-child { flex: 1; }
 .live-terminal-status { color: var(--text-faint); }
 .live-terminal-status.live { color: var(--ok); }

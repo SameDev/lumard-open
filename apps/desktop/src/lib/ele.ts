@@ -1,8 +1,8 @@
 import type { LumardEvent } from "@lumard/contracts";
-import type { EnaMood } from "./voiceStage.js";
+import type { EleMood } from "./voiceStage.js";
 
-export interface EnaReaction {
-  mood: EnaMood;
+export interface EleReaction {
+  mood: EleMood;
   bubble?: string;
   holdMs: number;
 }
@@ -12,7 +12,7 @@ const short = (value: unknown, fallback: string) => {
   return (text || fallback).slice(0, 72);
 };
 
-export function reactionForEvent(event: LumardEvent): EnaReaction | null {
+export function reactionForEvent(event: LumardEvent): EleReaction | null {
   const payload = event.payload;
   switch (event.type) {
     case "tool.started":
@@ -50,13 +50,13 @@ export function reactionForEvent(event: LumardEvent): EnaReaction | null {
 }
 
 export const confirmationReactions = {
-  pending: (count: number): EnaReaction => ({ mood: "alert", bubble: count === 1 ? "Esperando seu GO." : `${count} ações esperando seu GO.`, holdMs: 6000 }),
-  resolved: { mood: "happy", bubble: "Pendência resolvida.", holdMs: 2500 } satisfies EnaReaction
+  pending: (count: number): EleReaction => ({ mood: "alert", bubble: count === 1 ? "Uma decisão espera você." : `${count} decisões esperam você.`, holdMs: 6000 }),
+  resolved: { mood: "happy", bubble: "Pendência resolvida.", holdMs: 2500 } satisfies EleReaction
 };
 
 export const sleepAfterMs = 3 * 60_000;
 
-export function resolveMood(base: EnaMood, reaction: EnaReaction | null, idleMs: number): EnaMood {
+export function resolveMood(base: EleMood, reaction: EleReaction | null, idleMs: number): EleMood {
   if (base === "offline" || base === "muted") return base;
   if (reaction) return reaction.mood;
   if (base === "idle" && idleMs >= sleepAfterMs) return "sleeping";

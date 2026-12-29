@@ -46,7 +46,7 @@ const when = (value: string) => new Date(value).toLocaleString("pt-BR", { day: "
 
 <template>
   <details class="history" @toggle="($event.target as HTMLDetailsElement).open && load()">
-    <summary><i class="fa-solid fa-clock-rotate-left" /> Histórico e limpeza dos agentes</summary>
+    <summary><i class="icon-[lucide--history]" /> Histórico e limpeza dos agentes <i class="summary-chevron icon-[lucide--chevron-right]" /></summary>
     <div class="body">
       <ul v-if="runs.length" class="runs">
         <li v-for="run in runs" :key="run.fullId">
@@ -80,18 +80,18 @@ const when = (value: string) => new Date(value).toLocaleString("pt-BR", { day: "
 </template>
 
 <style scoped>
-.history { margin: 0 0 14px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-1); }
-summary { padding: 10px 14px; color: var(--text-dim); cursor: pointer; font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; }
-summary:hover { color: var(--accent-soft); }
-.body { display: grid; gap: 10px; padding: 0 14px 14px; font-size: 12px; }
+.history { border-bottom: 1px solid var(--rule); }
+summary { padding: 14px 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; cursor: pointer; }
+summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+.body { display: grid; gap: 10px; padding: 0 0 20px; }
 .runs, .orphans ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.runs button { display: grid; width: 100%; grid-template-columns: 92px 76px minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 5px 6px; border: 0; border-radius: var(--r-xs); color: var(--text-dim); background: transparent; cursor: pointer; font-family: var(--font-mono); font-size: 11px; text-align: left; }
+.runs button { display: grid; width: 100%; grid-template-columns: 92px 76px minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 5px 6px; border: 0; border-radius: var(--r-xs); color: var(--text-dim); background: transparent; cursor: pointer; font-size: 14px; text-align: left; }
 .runs button:hover { color: var(--text); background: var(--surface-2); }
 .task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .state { color: var(--accent-soft); }
-.orphans h4 { margin: 0 0 4px; color: var(--text); font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+.orphans h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .orphans li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-code { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+code { font-family: var(--font-mono); font-size: 13px; color: var(--text-dim); }
 small { color: var(--text-faint); }
 .empty { margin: 0; color: var(--text-dim); }
 </style>

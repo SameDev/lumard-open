@@ -26,17 +26,17 @@ defineExpose({ focus: () => inputEl.value?.focus() });
   <div v-if="open" class="modal-backdrop" @click.self="emit('close')">
     <div class="command-palette">
       <div class="command-palette-input">
-        <i class="fa-solid fa-magnifying-glass" />
+        <i class="icon-[lucide--search]" />
         <input ref="inputEl" :value="query" type="text" placeholder="Buscar conversas, projetos, tarefas e memória…" @input="emit('update:query', ($event.target as HTMLInputElement).value)" @keydown.esc="emit('close')" />
         <kbd>Esc</kbd>
       </div>
       <div class="command-palette-results">
         <p v-if="query.trim().length < 2" class="empty-hint">Digite pelo menos 2 letras.</p>
         <template v-else-if="!resultsEmpty">
-          <div v-if="results.sessions.length" class="command-group"><p class="nav-label">Conversas</p><button v-for="item in results.sessions" :key="item.id" type="button" class="command-result" @click="emit('selectSession', item)"><i class="fa-solid fa-message" />{{ item.title }}</button></div>
-          <div v-if="results.projects.length" class="command-group"><p class="nav-label">Projetos</p><button v-for="item in results.projects" :key="item.id" type="button" class="command-result" @click="emit('selectProject', item)"><i class="fa-solid fa-folder" />{{ item.name }}</button></div>
-          <div v-if="results.tasks.length" class="command-group"><p class="nav-label">Tarefas</p><button v-for="item in results.tasks" :key="item.id" type="button" class="command-result" @click="emit('selectTask', item)"><i class="fa-solid fa-list-check" />{{ item.title }}</button></div>
-          <div v-if="results.memories.length" class="command-group"><p class="nav-label">Memória</p><button v-for="item in results.memories" :key="item.id" type="button" class="command-result" @click="emit('selectMemory', item)"><i class="fa-solid fa-brain" />{{ item.title }}</button></div>
+          <div v-if="results.sessions.length" class="command-group"><p class="nav-label">Conversas</p><button v-for="item in results.sessions" :key="item.id" type="button" class="command-result" @click="emit('selectSession', item)"><i class="icon-[lucide--message-square]" />{{ item.title }}</button></div>
+          <div v-if="results.projects.length" class="command-group"><p class="nav-label">Projetos</p><button v-for="item in results.projects" :key="item.id" type="button" class="command-result" @click="emit('selectProject', item)"><i class="icon-[lucide--folder]" />{{ item.name }}</button></div>
+          <div v-if="results.tasks.length" class="command-group"><p class="nav-label">Tarefas</p><button v-for="item in results.tasks" :key="item.id" type="button" class="command-result" @click="emit('selectTask', item)"><i class="icon-[lucide--list-checks]" />{{ item.title }}</button></div>
+          <div v-if="results.memories.length" class="command-group"><p class="nav-label">Memória</p><button v-for="item in results.memories" :key="item.id" type="button" class="command-result" @click="emit('selectMemory', item)"><i class="icon-[lucide--brain]" />{{ item.title }}</button></div>
         </template>
         <p v-else class="empty-hint">Nada encontrado.</p>
       </div>

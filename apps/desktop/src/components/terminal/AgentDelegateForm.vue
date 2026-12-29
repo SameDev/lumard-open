@@ -69,12 +69,12 @@ async function submit() {
 
 <template>
   <details class="delegate" @toggle="onDelegateToggle">
-    <summary><i class="fa-solid fa-paper-plane" /> Delegar uma tarefa a um agente</summary>
+    <summary><i class="icon-[lucide--send]" /> Delegar uma tarefa a um agente <i class="summary-chevron icon-[lucide--chevron-right]" /></summary>
     <form @submit.prevent="submit">
       <p v-if="!project" class="hint">No scratchpad: uma pasta própria para esta tarefa, com revisão Git local.</p>
       <p v-else class="hint">Em <b>{{ project.name }}</b>{{ repoName ? ` · ${repoName}` : "" }}</p>
       <label>Agente
-        <select v-model="agent" class="select select-bordered select-sm"><option v-for="[kind, label] in installed" :key="kind" :value="kind">{{ label }}</option></select>
+        <select v-model="agent" class="select"><option v-for="[kind, label] in installed" :key="kind" :value="kind">{{ label }}</option></select>
       </label>
       <label>Objetivo
         <textarea v-model="objective" rows="3" maxlength="3000" placeholder="O que o agente deve fazer" />
@@ -83,7 +83,7 @@ async function submit() {
         <textarea v-model="criteria" rows="2" placeholder="Os testes passam&#10;Sem mudar a API pública" />
       </label>
       <label>Tarefa relacionada <small>opcional; injeta detalhes atuais e contexto relevante</small>
-        <select v-model="selectedTask" class="select select-bordered select-sm">
+        <select v-model="selectedTask" class="select">
           <option value="">Sem tarefa</option>
           <option v-for="task in taskOptions" :key="`${task.source}:${task.id}`" :value="`${task.source}:${task.id}`">ClickUp · {{ task.code ? `${task.code} · ` : "" }}{{ task.title }}{{ task.status ? ` · ${task.status}` : "" }}</option>
         </select>
@@ -95,7 +95,7 @@ async function submit() {
       <p v-if="autonomy && !isolated" class="warning">O agente trabalhará diretamente na árvore do repositório. O Lumard vai registrar a contagem de arquivos que já estavam alterados e separá-los no review.</p>
       <label class="check"><input v-model="autoChecks" type="checkbox" /> Rodar as verificações do projeto (lint, testes, build) quando o agente terminar bem</label>
       <div class="row">
-        <button class="panel-action primary-action" type="submit" :disabled="!ready"><i class="fa-solid" :class="busy ? 'fa-spinner fa-spin' : 'fa-play'" /> Delegar</button>
+        <button class="panel-action primary-action" type="submit" :disabled="!ready"><i :class="busy ? 'icon-[lucide--loader-circle] spin' : 'icon-[lucide--play]'" /> Delegar</button>
       </div>
       <p v-if="note" class="note">{{ note }}</p>
       <p v-if="error" class="page-error">{{ error }}</p>
@@ -104,15 +104,16 @@ async function submit() {
 </template>
 
 <style scoped>
-.delegate { margin: 0 0 14px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-1); }
-summary { padding: 10px 14px; color: var(--text-dim); cursor: pointer; font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; }
-summary:hover { color: var(--accent-soft); }
-form { display: grid; gap: 10px; padding: 4px 14px 14px; font-size: 12px; }
-label { display: grid; gap: 5px; color: var(--text-dim); font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
-label small { letter-spacing: 0; text-transform: none; color: var(--text-faint); }
-textarea { padding: 8px 10px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text); background: var(--surface-2); font: inherit; font-family: var(--font-sans, inherit); font-size: 12px; letter-spacing: 0; text-transform: none; resize: vertical; }
-.check { display: flex; align-items: center; gap: 8px; letter-spacing: 0; text-transform: none; font-family: inherit; font-size: 12px; }
+.delegate { border-bottom: 1px solid var(--rule); }
+summary { padding: 14px 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; cursor: pointer; }
+summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+form { display: grid; gap: 10px; padding: 4px 0 20px; }
+label { display: grid; gap: 6px; }
+label small { color: var(--text-dim); font-size: 14px; }
+textarea { resize: vertical; }
+.check { position: relative; display: block; padding-left: 27px; }
+.check input { position: absolute; top: 4px; left: 0; margin: 0; }
 .hint, .note { margin: 0; color: var(--text-dim); }
-.warning { margin: 0; padding: 8px 10px; border-left: 2px solid var(--warning, #d89d35); color: var(--text-dim); background: var(--surface-2); }
+.warning { margin: 0; padding: 8px 10px; border-left: 2px solid var(--warn); }
 .row { display: flex; gap: 8px; }
 </style>

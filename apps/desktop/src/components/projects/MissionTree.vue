@@ -145,12 +145,12 @@ onBeforeUnmount(() => clearTimeout(expandTimer));
         @dragleave="leaveTarget(group.path)"
         @drop="dropOn($event, group.path)"
       >
-        <i :class="['fa-solid', collapsedPaths.includes(group.path) ? 'fa-chevron-right' : 'fa-chevron-down']" aria-hidden="true" />
-        <i :class="['fa-regular', hoverPath === group.path ? 'fa-folder-open' : 'fa-folder']" aria-hidden="true" />
+        <i :class="[collapsedPaths.includes(group.path) ? 'icon-[lucide--chevron-right]' : 'icon-[lucide--chevron-down]']" aria-hidden="true" />
+        <i :class="[hoverPath === group.path ? 'icon-[lucide--folder-open]' : 'icon-[lucide--folder]']" aria-hidden="true" />
         <span>{{ group.name }}</span>
         <small>{{ countProjects(group) }}</small>
       </button>
-      <button type="button" class="mission-more" aria-label="Opções da pasta" title="Opções" @click="showMenuFromButton($event, { kind: 'group', path: group.path })"><i class="fa-solid fa-ellipsis" /></button>
+      <button type="button" class="mission-more" aria-label="Opções da pasta" title="Opções" @click="showMenuFromButton($event, { kind: 'group', path: group.path })"><i class="icon-[lucide--ellipsis]" /></button>
     </div>
     <MissionTree v-if="!collapsedPaths.includes(group.path)" :groups="group.groups" :projects="group.projects" :active-project-id="activeProjectId" :collapsed-paths="collapsedPaths" :depth="depth + 1" @select="emit('select', $event)" @toggle="emit('toggle', $event)" @move="(source, target) => emit('move', source, target)" @rename-project="(id, name) => emit('renameProject', id, name)" @rename-group="(path, name) => emit('renameGroup', path, name)" />
   </div>
@@ -179,7 +179,7 @@ onBeforeUnmount(() => clearTimeout(expandTimer));
       @dragstart="startDrag($event, { kind: 'project', id: project.id, groupPath: project.groupPath ?? '' })"
       @dragend="endDrag"
     ><code>{{ missionCode(project.name) }}</code><span>{{ project.name }}</span></button>
-    <button type="button" class="mission-more" aria-label="Opções do projeto" title="Opções" @click="showMenuFromButton($event, { kind: 'project', id: project.id })"><i class="fa-solid fa-ellipsis" /></button>
+    <button type="button" class="mission-more" aria-label="Opções do projeto" title="Opções" @click="showMenuFromButton($event, { kind: 'project', id: project.id })"><i class="icon-[lucide--ellipsis]" /></button>
   </div>
   <div
     v-if="depth === 0 && missionDrag"

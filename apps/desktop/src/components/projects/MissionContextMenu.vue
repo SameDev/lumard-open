@@ -76,21 +76,21 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div v-if="missionMenu" ref="menuElement" class="mission-menu" role="menu" :style="{ left: `${position.x}px`, top: `${position.y}px` }" @contextmenu.prevent>
       <template v-if="project">
-        <button type="button" role="menuitem" @click="run(() => emit('open', project!.id))"><i class="fa-solid fa-folder-open" />Abrir</button>
-        <button type="button" role="menuitem" @click="run(() => emit('conversation', project!.id))"><i class="fa-solid fa-comments" />Nova conversa</button>
+        <button type="button" role="menuitem" @click="run(() => emit('open', project!.id))"><i class="icon-[lucide--folder-open]" />Abrir</button>
+        <button type="button" role="menuitem" @click="run(() => emit('conversation', project!.id))"><i class="icon-[lucide--messages-square]" />Nova conversa</button>
         <hr />
-        <button type="button" role="menuitem" @click="rename"><i class="fa-solid fa-i-cursor" />Renomear</button>
-        <button type="button" role="menuitem" @click="run(() => emit('edit', project!.id))"><i class="fa-solid fa-pen" />Editar detalhes</button>
-        <button v-if="project.groupPath" type="button" role="menuitem" @click="run(() => emit('ungroupProject', project!.id))"><i class="fa-solid fa-arrow-up-from-bracket" />Mover para a raiz</button>
+        <button type="button" role="menuitem" @click="rename"><i class="icon-[lucide--text-cursor-input]" />Renomear</button>
+        <button type="button" role="menuitem" @click="run(() => emit('edit', project!.id))"><i class="icon-[lucide--pencil]" />Editar detalhes</button>
+        <button v-if="project.groupPath" type="button" role="menuitem" @click="run(() => emit('ungroupProject', project!.id))"><i class="icon-[lucide--upload]" />Mover para a raiz</button>
         <hr />
-        <button type="button" role="menuitem" class="danger" @click="run(() => emit('delete', project!.id))"><i class="fa-solid fa-trash" />Excluir</button>
+        <button type="button" role="menuitem" class="danger" @click="run(() => emit('delete', project!.id))"><i class="icon-[lucide--trash-2]" />Excluir</button>
       </template>
       <template v-else-if="groupPath">
-        <button type="button" role="menuitem" @click="run(() => emit('toggleGroup', groupPath!))"><i :class="['fa-solid', collapsedPaths.includes(groupPath) ? 'fa-chevron-down' : 'fa-chevron-up']" />{{ collapsedPaths.includes(groupPath) ? 'Expandir' : 'Recolher' }}</button>
-        <button type="button" role="menuitem" @click="run(() => emit('newInGroup', groupPath!))"><i class="fa-solid fa-folder-plus" />Novo projeto aqui</button>
+        <button type="button" role="menuitem" @click="run(() => emit('toggleGroup', groupPath!))"><i :class="[collapsedPaths.includes(groupPath) ? 'icon-[lucide--chevron-down]' : 'icon-[lucide--chevron-up]']" />{{ collapsedPaths.includes(groupPath) ? 'Expandir' : 'Recolher' }}</button>
+        <button type="button" role="menuitem" @click="run(() => emit('newInGroup', groupPath!))"><i class="icon-[lucide--folder-plus]" />Novo projeto aqui</button>
         <hr />
-        <button type="button" role="menuitem" @click="rename"><i class="fa-solid fa-i-cursor" />Renomear pasta</button>
-        <button type="button" role="menuitem" class="danger" @click="run(() => emit('ungroupFolder', groupPath!))"><i class="fa-solid fa-box-open" />Desfazer pasta<small>projetos não são excluídos</small></button>
+        <button type="button" role="menuitem" @click="rename"><i class="icon-[lucide--text-cursor-input]" />Renomear pasta</button>
+        <button type="button" role="menuitem" class="danger" @click="run(() => emit('ungroupFolder', groupPath!))"><i class="icon-[lucide--package-open]" />Desfazer pasta<small>projetos não são excluídos</small></button>
       </template>
     </div>
   </Teleport>

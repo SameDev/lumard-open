@@ -37,6 +37,6 @@ onMounted(load);
 
 <style scoped>
 .integration-grid { display: grid; gap: 1px; margin-top: 12px; }
-.integration-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; }
+.integration-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--hairline); font-size: 14px; }
 .integration-row > span:first-child { flex: 1; min-width: 0; }
 </style>

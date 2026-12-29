@@ -9,6 +9,15 @@ use crate::util::now;
 use super::error::ApiError;
 use super::SharedState;
 
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UiTheme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UiPreferences {
@@ -18,6 +27,8 @@ pub struct UiPreferences {
     pub local_control: bool,
     #[serde(default)]
     pub system_notifications: bool,
+    #[serde(default)]
+    pub theme: UiTheme,
 }
 
 /// Reads the `ui.preferences` row from the generic `settings` KV table,
@@ -38,6 +49,7 @@ fn get_ui_preferences(state: &SharedState) -> Result<UiPreferences, ApiError> {
         voice_replies: false,
         local_control: false,
         system_notifications: false,
+        theme: UiTheme::default(),
     };
 
     Ok(match value_json {

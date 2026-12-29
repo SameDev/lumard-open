@@ -72,40 +72,40 @@ onMounted(() => void load());
 <template>
   <section class="detail-section git-panel">
     <div class="detail-section-heading">
-      <div><h3><i class="fa-solid fa-code-commit h-icon" aria-hidden="true" />Git</h3><p>Changes, histórico, branches e sincronização por repositório. Precisa do Controle local.</p></div>
-      <button class="panel-action" type="button" :disabled="loading || busy" @click="git.reloadAll()"><i class="fa-solid fa-rotate" /> Atualizar</button>
+      <div><h3>Git</h3><p>Alterações, histórico, branches e sincronização por repositório. Precisa do Controle local.</p></div>
+      <button class="panel-action" type="button" :disabled="loading || busy" @click="git.reloadAll()"><i class="icon-[lucide--refresh-cw]" /> Atualizar</button>
     </div>
     <div class="git-bar">
       <select v-if="repos.length" :value="repo" aria-label="Repositório" @change="git.selectRepo(($event.target as HTMLSelectElement).value)">
         <option v-for="item in repos" :key="item.id" :value="item.id">{{ item.name }}</option>
       </select>
-      <span v-else class="git-branch">pasta raiz do projeto</span>
+      <span v-else class="git-branch">Pasta raiz do projeto</span>
       <select v-if="status && !status.detached && branches.length" :value="status.branch ?? ''" aria-label="Branch" :disabled="busy" @change="git.switchBranch(($event.target as HTMLSelectElement).value)">
         <option v-for="item in branches" :key="item.name" :value="item.name">{{ item.name }}</option>
       </select>
-      <span v-else-if="status" class="git-branch"><i class="fa-solid fa-code-branch" /> {{ status.detached ? "HEAD solto" : status.branch ?? "sem commits" }}</span>
+      <span v-else-if="status" class="git-branch"><i class="icon-[lucide--git-branch]" /> {{ status.detached ? "HEAD solto" : status.branch ?? "sem commits" }}</span>
       <span v-if="status" class="git-branch">{{ gitSyncLabel(status.ahead, status.behind, status.upstream) }}</span>
-      <button class="panel-action" type="button" :disabled="busy" @click="git.fetchRemote()"><i class="fa-solid fa-cloud-arrow-down" /> Fetch</button>
-      <button class="panel-action" type="button" :disabled="busy || !status?.upstream" @click="git.pull()"><i class="fa-solid fa-arrow-down" /> Pull{{ status?.behind ? ` (${status.behind})` : "" }}</button>
-      <button class="panel-action" type="button" :disabled="busy || !status || status.detached || (!!status.upstream && !status.ahead)" @click="git.push()"><i class="fa-solid fa-arrow-up" /> Push{{ status?.ahead ? ` (${status.ahead})` : "" }}</button>
+      <button class="panel-action" type="button" :disabled="busy" @click="git.fetchRemote()"><i class="icon-[lucide--cloud-download]" /> Fetch</button>
+      <button class="panel-action" type="button" :disabled="busy || !status?.upstream" @click="git.pull()"><i class="icon-[lucide--arrow-down]" /> Pull{{ status?.behind ? ` (${status.behind})` : "" }}</button>
+      <button class="panel-action" type="button" :disabled="busy || !status || status.detached || (!!status.upstream && !status.ahead)" @click="git.push()"><i class="icon-[lucide--arrow-up]" /> Push{{ status?.ahead ? ` (${status.ahead})` : "" }}</button>
     </div>
     <div v-if="status?.operation" class="git-recovery">
       <strong>{{ status.operation === "merge" ? "Merge" : status.operation === "rebase" ? "Rebase" : status.operation }} em andamento</strong>
       <span>Resolva os arquivos em conflito e escolha como concluir.</span>
-      <button class="panel-action primary-action" type="button" :disabled="busy || !!groups.conflicts.length" @click="git.continueOperation()"><i class="fa-solid fa-check" /> Continuar</button>
-      <button class="panel-action" type="button" :disabled="busy" @click="git.abortOperation()"><i class="fa-solid fa-xmark" /> Abortar</button>
+      <button class="panel-action primary-action" type="button" :disabled="busy || !!groups.conflicts.length" @click="git.continueOperation()"><i class="icon-[lucide--check]" /> Continuar</button>
+      <button class="panel-action" type="button" :disabled="busy" @click="git.abortOperation()"><i class="icon-[lucide--x]" /> Abortar</button>
     </div>
     <div v-if="status?.files.length && !status.operation" class="git-bar git-recovery-actions">
-      <button class="panel-action" type="button" :disabled="busy" @click="git.stash()"><i class="fa-solid fa-box-archive" /> Stash</button>
-      <button class="panel-action danger-action" type="button" :disabled="busy" @click="git.discard()"><i class="fa-solid fa-trash" /> Descartar mudanças…</button>
+      <button class="panel-action" type="button" :disabled="busy" @click="git.stash()"><i class="icon-[lucide--archive]" /> Stash</button>
+      <button class="panel-action danger-action" type="button" :disabled="busy" @click="git.discard()"><i class="icon-[lucide--trash-2]" /> Descartar mudanças…</button>
     </div>
     <form class="git-bar" @submit.prevent="addBranch">
-      <input v-model="newBranch" type="text" maxlength="200" placeholder="nova branch (feat/…)" aria-label="Nome da nova branch" />
-      <button class="panel-action" type="submit" :disabled="busy || !newBranch.trim()"><i class="fa-solid fa-plus" /> Criar branch</button>
+      <input v-model="newBranch" type="text" maxlength="200" placeholder="Nome da branch, como feat/busca" aria-label="Nome da nova branch" />
+      <button class="panel-action" type="submit" :disabled="busy || !newBranch.trim()"><i class="icon-[lucide--plus]" /> Criar branch</button>
     </form>
     <div class="git-tabs" role="tablist">
-      <button type="button" role="tab" :aria-selected="tab === 'changes'" :class="{ on: tab === 'changes' }" @click="showTab('changes')">Changes</button>
-      <button type="button" role="tab" :aria-selected="tab === 'history'" :class="{ on: tab === 'history' }" @click="showTab('history')">History</button>
+      <button type="button" role="tab" :aria-selected="tab === 'changes'" :class="{ on: tab === 'changes' }" @click="showTab('changes')">Alterações</button>
+      <button type="button" role="tab" :aria-selected="tab === 'history'" :class="{ on: tab === 'history' }" @click="showTab('history')">Histórico</button>
       <button type="button" role="tab" :aria-selected="tab === 'files'" :class="{ on: tab === 'files' }" @click="tab = 'files'">Arquivos</button>
     </div>
     <p v-if="syncOutput" class="empty-hint git-sync">{{ syncOutput }}</p>
@@ -125,7 +125,7 @@ onMounted(() => void load());
               <div><b>Nosso lado</b><pre>{{ hunk.ours || '(vazio)' }}</pre><button class="panel-action" type="button" :disabled="busy" @click="resolveConflictHunk(conflictFile.path, hunk.index, 'ours')">Usar nosso lado</button></div>
               <div><b>Lado deles</b><pre>{{ hunk.theirs || '(vazio)' }}</pre><button class="panel-action" type="button" :disabled="busy" @click="resolveConflictHunk(conflictFile.path, hunk.index, 'theirs')">Usar lado deles</button></div>
             </div>
-            <button v-if="conflictEdits[`${conflictFile.path}:${hunk.index}`] === undefined" class="panel-action" type="button" @click="editConflictHunk(conflictFile.path, hunk.index, hunk.ours, hunk.theirs)"><i class="fa-solid fa-pen" /> Editar este trecho</button>
+            <button v-if="conflictEdits[`${conflictFile.path}:${hunk.index}`] === undefined" class="panel-action" type="button" @click="editConflictHunk(conflictFile.path, hunk.index, hunk.ours, hunk.theirs)"><i class="icon-[lucide--pencil]" /> Editar este trecho</button>
             <div v-else class="conflict-custom">
               <label :for="`conflict-edit-${hunk.index}`">Resultado deste trecho</label>
               <textarea :id="`conflict-edit-${hunk.index}`" v-model="conflictEdits[`${conflictFile.path}:${hunk.index}`]" rows="8" />
@@ -139,29 +139,29 @@ onMounted(() => void load());
             <option value="claude">Claude Code</option><option value="codex">Codex</option><option value="opencode">OpenCode</option><option value="agy">Antigravity</option>
           </select>
           <label><input v-model="conflictIsolated" type="checkbox" /> Worktree isolado</label>
-          <button class="panel-action" type="button" :disabled="busy" @click="git.resolveWithAgent(conflictAgent, conflictIsolated)"><i class="fa-solid fa-wand-magic-sparkles" /> Resolver conflitos</button>
+          <button class="panel-action" type="button" :disabled="busy" @click="git.resolveWithAgent(conflictAgent, conflictIsolated)"><i class="icon-[lucide--wand-sparkles]" /> Resolver conflitos</button>
           <small>O agente recebe os arquivos em conflito. No modo isolado, revise e aceite as mudanças antes de aplicá-las à operação atual.</small>
         </div>
       </div>
       <div v-if="groups.staged.length" class="git-group">
-        <h4>Em stage ({{ groups.staged.length }}) <button class="icon-button" type="button" :disabled="busy" title="Tirar tudo do stage" @click="git.unstage([])"><i class="fa-solid fa-minus" /></button></h4>
+        <h4>Em stage ({{ groups.staged.length }}) <button class="icon-button" type="button" :disabled="busy" title="Tirar tudo do stage" @click="git.unstage([])"><i class="icon-[lucide--minus]" /></button></h4>
         <div v-for="file in groups.staged" :key="`s-${file.path}`" class="git-row">
           <button class="git-open" type="button" @click="git.select(file.path, 'staged')"><span class="git-letter">{{ gitFileLetter(file, "staged") }}</span><span class="git-path">{{ file.path }}</span></button>
-          <button class="icon-button" type="button" :disabled="busy" :aria-label="`Tirar ${file.path} do stage`" @click="git.unstage([file.path])"><i class="fa-solid fa-minus" /></button>
+          <button class="icon-button" type="button" :disabled="busy" :aria-label="`Tirar ${file.path} do stage`" @click="git.unstage([file.path])"><i class="icon-[lucide--minus]" /></button>
         </div>
       </div>
       <div v-if="groups.changes.length" class="git-group">
-        <h4>Mudanças ({{ groups.changes.length }}) <button class="icon-button" type="button" :disabled="busy" title="Adicionar tudo ao stage" @click="git.stage([])"><i class="fa-solid fa-plus" /></button></h4>
+        <h4>Mudanças ({{ groups.changes.length }}) <button class="icon-button" type="button" :disabled="busy" title="Adicionar tudo ao stage" @click="git.stage([])"><i class="icon-[lucide--plus]" /></button></h4>
         <div v-for="file in groups.changes" :key="`w-${file.path}`" class="git-row">
           <button class="git-open" type="button" @click="git.select(file.path, 'changes')"><span class="git-letter">{{ gitFileLetter(file, "changes") }}</span><span class="git-path">{{ file.path }}</span></button>
-          <button class="icon-button" type="button" :disabled="busy" :aria-label="`Adicionar ${file.path} ao stage`" @click="git.stage([file.path])"><i class="fa-solid fa-plus" /></button>
+          <button class="icon-button" type="button" :disabled="busy" :aria-label="`Adicionar ${file.path} ao stage`" @click="git.stage([file.path])"><i class="icon-[lucide--plus]" /></button>
         </div>
       </div>
       <p v-if="status.truncated" class="empty-hint">Lista cortada nos primeiros 2000 arquivos.</p>
       <DiffView v-if="diff" :text="diff.diff" :truncated="diff.truncated" :split="false" :path="diff.path" :aria-label="`Diff de ${diff.path} (${diffSide})`" />
       <form class="git-commit" @submit.prevent="git.commit()">
         <textarea v-model="message" rows="3" maxlength="5000" placeholder="Mensagem de commit (feat: …, fix: …)" aria-label="Mensagem de commit" />
-        <button class="panel-action primary-action" type="submit" :disabled="busy || !message.trim() || !groups.staged.length"><i class="fa-solid fa-check" /> Commit ({{ groups.staged.length }})</button>
+        <button class="panel-action primary-action" type="submit" :disabled="busy || !message.trim() || !groups.staged.length"><i class="icon-[lucide--check]" /> Commit ({{ groups.staged.length }})</button>
       </form>
       <p v-if="lastCommit" class="empty-hint">Commit {{ lastCommit.hash }}: {{ lastCommit.summary }}</p>
     </template>
@@ -183,38 +183,37 @@ onMounted(() => void load());
 </template>
 
 <style scoped>
-.git-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; }
-.git-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0; padding: 10px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); }
-.git-recovery > span, .git-resolver small { color: var(--text-dim); font-size: 12px; }
+.git-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 0 0; }
+.git-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; padding: 12px 0; border-top: 4px solid var(--turn); border-bottom: 1px solid var(--rule); }
+.git-recovery > span, .git-resolver small { color: var(--text-dim); font-size: 14px; }
 .git-recovery-actions { margin-top: 12px; }
 .git-resolver { margin: 8px 0 4px 22px; }
 .git-resolver small { flex-basis: 100%; }
 .danger-action { color: var(--danger); }
-.git-bar select { padding: 4px 8px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text); background: var(--surface-1); font: inherit; }
-.git-branch { color: var(--text-dim); font-size: 12px; }
-.git-bar input { min-width: 220px; padding: 4px 8px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text); background: var(--surface-1); font: inherit; }
-.git-tabs { display: flex; gap: 4px; margin: 8px 0; border-bottom: 1px solid var(--hairline); }
-.git-tabs button { padding: 4px 12px; border: 0; border-bottom: 2px solid transparent; color: var(--text-dim); background: transparent; cursor: pointer; font: inherit; }
-.git-tabs button.on { border-bottom-color: var(--accent-soft); color: var(--text); }
+.git-branch { color: var(--text-dim); font-size: 14px; }
+.git-bar input { flex: 0 1 260px; min-width: 0; }
+.git-tabs { display: flex; gap: 24px; margin: 20px 0 8px; border-bottom: 1px solid var(--hairline); }
+.git-tabs button { min-height: 40px; padding: 0; border: 0; border-bottom: 2px solid transparent; color: var(--text-dim); background: transparent; cursor: pointer; font: inherit; }
+.git-tabs button.on { border-bottom-color: var(--text); color: var(--text); }
 .git-sync { white-space: pre-wrap; }
 .git-open small { margin-left: auto; color: var(--text-faint); white-space: nowrap; }
 .git-open.on { background: var(--surface-1); }
 .git-commit-files { margin: 0 0 4px 22px; }
-.git-group h4 { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; color: var(--text-dim); font-size: 12px; font-weight: 500; }
+.git-group h4 { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; color: var(--text-dim); font-size: 14px; font-weight: 500; }
 .git-row { display: flex; align-items: center; gap: 6px; }
 .git-open { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; padding: 2px 4px; border: 0; color: var(--text); background: transparent; cursor: pointer; font: inherit; text-align: left; }
 .git-open:hover { background: var(--surface-1); }
-.git-letter { width: 14px; color: var(--accent-soft); font-family: var(--font-mono); font-size: 11px; }
-.git-path { overflow: hidden; font-family: var(--font-mono); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.git-letter { width: 14px; color: var(--accent-soft); font-family: var(--font-mono); font-size: 13px; }
+.git-path { overflow: hidden; font-family: var(--font-mono); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .conflict .git-letter, .conflict .git-path { color: var(--danger); }
 .conflict-hunks { display: grid; gap: 10px; margin: 8px 0 10px 22px; }
-.conflict-hunk { padding: 10px; border: 1px solid var(--hairline); border-radius: var(--r-xs); }
-.conflict-hunk h5 { margin: 0 0 8px; color: var(--text-dim); font-size: 12px; }
+.conflict-hunk { padding: 10px 0; border-top: 1px solid var(--rule); }
+.conflict-hunk h5 { margin: 0 0 8px; color: var(--text-dim); font-size: 14px; }
 .conflict-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .conflict-sides > div { display: grid; justify-items: start; gap: 6px; min-width: 0; }
-.conflict-sides pre { max-height: 240px; overflow: auto; width: 100%; margin: 0; padding: 8px; border-radius: var(--r-xs); background: var(--surface-1); font: 11px/1.5 var(--font-mono); white-space: pre-wrap; }
+.conflict-sides pre { max-height: 240px; overflow: auto; width: 100%; margin: 0; padding: 8px; border-radius: var(--r-xs); background: var(--surface-1); font: 13px/1.5 var(--font-mono); white-space: pre-wrap; }
 .conflict-custom { display: grid; gap: 6px; margin-top: 8px; }
-.conflict-custom textarea { width: 100%; padding: 8px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text); background: var(--surface-1); font: 12px/1.5 var(--font-mono); }
+.conflict-custom textarea { width: 100%; padding: 8px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text); background: var(--surface-1); font: 13px/1.5 var(--font-mono); }
 .git-commit { display: grid; gap: 6px; margin-top: 10px; }
-.git-commit textarea { padding: 6px 8px; border: 1px solid var(--hairline-strong); border-radius: var(--r-xs); color: var(--text); background: var(--surface-1); font: inherit; resize: vertical; }
+.git-commit textarea { resize: vertical; }
 </style>
