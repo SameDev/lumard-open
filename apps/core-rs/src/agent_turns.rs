@@ -1,12 +1,14 @@
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, Utc};
+use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::agent_history::{self, Ended};
 use crate::agent_review::FileDiff;
 use crate::agent_runs::{self, parse_numstat, GitEvidence, GitSnapshot};
 use crate::agent_sessions::{self, is_internal_prompt};
@@ -36,6 +38,8 @@ struct Turn {
     root: String,
     baseline: Option<GitSnapshot>,
     checks: Vec<SeenCheck>,
+    /// The end already handed to the history.
+    recorded: Option<SystemTime>,
 }
 
 static TURNS: Mutex<Option<HashMap<u32, Turn>>> = Mutex::new(None);
@@ -331,15 +335,20 @@ fn take_checks(dir: &Path) {
     });
 }
 
-async fn begin(prompt: Prompt) {
+/// The snapshot only tells the start of a turn when it was taken at the start.
+fn seen_at_start(prompted_at: SystemTime, watching_since: SystemTime) -> bool {
+    prompted_at >= watching_since
+        && prompted_at
+            .elapsed()
+            .is_ok_and(|elapsed| elapsed <= BASELINE_MAX_AGE)
+}
+
+async fn begin(prompt: Prompt, watching_since: SystemTime) {
     let Ok(cwd) = std::fs::read_link(format!("/proc/{}/cwd", prompt.pid)) else {
         return;
     };
     let cwd = cwd.to_string_lossy().into_owned();
-    let fresh = prompt
-        .at
-        .elapsed()
-        .is_ok_and(|elapsed| elapsed <= BASELINE_MAX_AGE);
+    let fresh = seen_at_start(prompt.at, watching_since);
     let root = run_git(&cwd, &["rev-parse", "--show-toplevel"])
         .await
         .map(|out| out.trim().to_string())
@@ -365,9 +374,31 @@ async fn begin(prompt: Prompt) {
                 root: root.unwrap_or(cwd),
                 baseline,
                 checks: Vec::new(),
+                recorded: None,
             },
         );
     });
+}
+
+fn new_ends(dir: &Path) -> Vec<Ended> {
+    with_turns(|turns| {
+        turns
+            .iter_mut()
+            .filter_map(|(pid, turn)| {
+                let done_at = modified(&dir.join(format!("{pid}.done")))?;
+                if done_at < turn.prompted_at || turn.recorded.is_some_and(|last| last >= done_at) {
+                    return None;
+                }
+                turn.recorded = Some(done_at);
+                Some(Ended {
+                    pid: *pid,
+                    start_ticks: turn.start_ticks,
+                    prompted_at: turn.prompted_at,
+                    done_at,
+                })
+            })
+            .collect()
+    })
 }
 
 /// When the user's last request began. Unlike the `prompt` signal, it does not
@@ -378,10 +409,11 @@ pub(crate) fn prompted_at(pid: u32) -> Option<SystemTime> {
 
 /// Keeps, for each open session, what its repository looked like at the user's
 /// last request. Only in memory: a restart forgets the turns under way.
-pub fn start() {
+pub fn start(db: Arc<Mutex<Connection>>) {
     let Some(dir) = agent_sessions::signal_dir() else {
         return;
     };
+    let watching_since = SystemTime::now();
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(TICK).await;
@@ -397,10 +429,18 @@ pub fn start() {
             .await
             .unwrap_or_default();
             for prompt in prompts {
-                begin(prompt).await;
+                begin(prompt, watching_since).await;
             }
             let folder = dir.clone();
-            let _ = tokio::task::spawn_blocking(move || take_checks(&folder)).await;
+            let ends = tokio::task::spawn_blocking(move || {
+                take_checks(&folder);
+                new_ends(&folder)
+            })
+            .await
+            .unwrap_or_default();
+            for ended in ends {
+                tokio::spawn(agent_history::record(db.clone(), dir.clone(), ended));
+            }
         }
     });
 }
@@ -573,6 +613,15 @@ mod tests {
         let background =
             json!({ "tool_input": { "command": "npm test", "run_in_background": true } });
         assert!(seen_checks(&background, false, SystemTime::now()).is_empty());
+    }
+
+    #[test]
+    fn a_request_from_before_the_core_started_has_no_starting_point() {
+        let now = SystemTime::now();
+        let ago = |seconds| now - Duration::from_secs(seconds);
+        assert!(seen_at_start(ago(1), ago(60)));
+        assert!(!seen_at_start(ago(3), ago(2)));
+        assert!(!seen_at_start(ago(30), ago(60)));
     }
 
     #[test]

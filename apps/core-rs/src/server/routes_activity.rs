@@ -12,7 +12,7 @@ const STATS_RANGE_DAYS: i64 = 7;
 pub async fn activity(State(state): State<SharedState>) -> Result<Json<Value>, ApiError> {
     let conn = state.db.lock().expect("db mutex poisoned");
     let mut entries = Vec::new();
-    let mut events = conn.prepare("SELECT id, type, payload_json, severity, created_at FROM events WHERE type NOT LIKE 'tool.%' ORDER BY created_at DESC LIMIT 80")?;
+    let mut events = conn.prepare("SELECT id, type, payload_json, severity, created_at FROM events WHERE type NOT LIKE 'tool.%' AND type <> 'agent.turn_finished' ORDER BY created_at DESC LIMIT 80")?;
     for row in events.query_map([], |row| {
         let payload: Value = serde_json::from_str::<Value>(&row.get::<_, String>(2)?).unwrap_or_else(|_| json!({}));
         let title = match row.get::<_, String>(1)?.as_str() {

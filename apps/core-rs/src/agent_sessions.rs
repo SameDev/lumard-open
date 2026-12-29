@@ -637,6 +637,20 @@ fn parse_branch(status: &str) -> Option<String> {
     (!name.starts_with("HEAD (")).then(|| name.to_string())
 }
 
+/// The agent, the project and the last request of a listed session.
+pub async fn described(
+    db: &Arc<Mutex<Connection>>,
+    pid: u32,
+) -> Option<(&'static str, String, Option<String>)> {
+    let dir = signal_dir()?;
+    let found =
+        tokio::task::spawn_blocking(move || scan(&dir).into_iter().find(|found| found.pid == pid))
+            .await
+            .ok()??;
+    let project = project_label(&known_projects(db), &found.cwd);
+    Some((found.agent, project, found.signals.task))
+}
+
 /// The folder of a listed session; `None` for any other process.
 pub fn session_folder(pid: u32) -> Option<String> {
     scan(&signal_dir()?)

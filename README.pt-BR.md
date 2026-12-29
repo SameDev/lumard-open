@@ -28,6 +28,8 @@ A mesma página pode acompanhar os seus PRs abertos no GitHub: CI, revisão e co
 
 Quando um agente termina, a página mostra o que mudou desde o seu último pedido: a mensagem final dele (Claude Code e Codex), commits, arquivos e diffs. No Claude Code ela também lista os testes que o Lumard viu rodar, e só diz que passaram quando o código de saída prova isso.
 
+Ligue o histórico para guardar por 30 dias o que cada agente fez: o pedido, a duração, commits, arquivos mudados e testes. Dá para voltar dia a dia e copiar um resumo para a daily. Vem desligado, fica no banco local e pode ser apagado quando quiser.
+
 Também dá para responder aos pedidos de permissão do Claude Code pela pílula ou pela página. Isso vem desligado. O comando aparece inteiro, com Permitir e Negar, cada resposta vale só para aquele pedido, e comandos que apagam ou publicam algo pedem um segundo clique. O pedido continua aberto no terminal, e vale quem responder primeiro.
 
 Se um agente fica 3 minutos esperando você, o Lumard avisa por voz e no Telegram, se estiverem configurados. O aviso diz o projeto, o agente e o tempo, nunca a pergunta. Mude o tempo com `LUMARD_AGENT_WAIT_MINUTES` (0 desliga).
