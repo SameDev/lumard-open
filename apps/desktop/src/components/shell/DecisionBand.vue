@@ -12,6 +12,7 @@ const decided = ref<{ item: Confirmation; approved: boolean } | null>(null);
 const current = computed(() => props.pending[0]);
 const text = computed(() => readDecision(current.value?.description ?? "", current.value?.toolName ?? ""));
 const settledText = computed(() => readDecision(decided.value?.item.description ?? "", decided.value?.item.toolName ?? ""));
+const settledRest = computed(() => settledText.value.fields.filter((field) => !settledText.value.title.includes(field.value)).map((field) => `${field.name}: ${field.value}`).join(", "));
 const settled = computed(() => (decided.value && !props.pending.some((item) => item.id === decided.value?.item.id) ? decided.value : null));
 
 function approve(item: Confirmation) {
@@ -41,6 +42,7 @@ function refuse(item: Confirmation) {
     </div>
     <div class="facts">
       <span>{{ current.risk === "dangerous" ? "Ação sensível, pede o nome da ação" : "Nada foi executado ainda" }}</span>
+      <span>Ação: <code>{{ current.toolName }}</code></span>
       <span>{{ expiryText(current.expiresAt, Date.now()) }}</span>
       <button v-if="pending.length > 1" type="button" @click="emit('see-all')">Ver as {{ pending.length }} decisões</button>
       <span v-if="pageError" role="alert">{{ pageError }}</span>
@@ -48,7 +50,7 @@ function refuse(item: Confirmation) {
   </section>
   <section v-else-if="settled" class="settled" :class="{ compact }" role="status">
     <p>{{ settled.approved ? "Aprovado por você" : "Recusado por você. Nada foi executado." }}</p>
-    <h2>{{ settledText.title }} <span v-if="settledText.fields.length">{{ settledText.fields.map((field) => field.value).join(", ") }}</span></h2>
+    <h2>{{ settledText.title.replace(/\?$/, "") }} <span v-if="settledRest">{{ settledRest }}</span></h2>
     <p v-if="pageError" class="failed" role="alert">{{ pageError }}</p>
   </section>
 </template>
@@ -56,12 +58,12 @@ function refuse(item: Confirmation) {
 <style scoped>
 .decision { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 48px; align-items: end; padding: 32px var(--page-x) 36px; color: var(--turn-ink); background: var(--turn); }
 .decision p { margin: 0; font-size: 16px; font-weight: 500; }
-h2 { margin: 10px 0 0; max-width: 17ch; font-size: 46px; font-weight: 600; line-height: 1.06; letter-spacing: -.032em; text-wrap: balance; overflow-wrap: anywhere; }
+h2 { margin: 10px 0 0; max-width: 20ch; font-size: 46px; font-weight: 600; line-height: 1.06; letter-spacing: -.032em; text-wrap: balance; overflow-wrap: anywhere; }
 .size-medium h2 { max-width: 34ch; font-size: 30px; line-height: 1.16; letter-spacing: -.024em; }
 .size-long h2 { max-width: 64ch; max-height: 9.6em; overflow: auto; font-size: 20px; font-weight: 500; line-height: 1.35; letter-spacing: -.01em; text-wrap: pretty; }
 .decision .warning { margin-top: 10px; max-width: 60ch; }
-dl { display: grid; gap: 4px; max-width: 72ch; max-height: 180px; margin: 16px 0 0; overflow: auto; }
-dl div { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr); gap: 20px; }
+dl { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr); gap: 4px 20px; max-width: 72ch; max-height: 180px; margin: 16px 0 0; overflow: auto; }
+dl div { display: contents; }
 dt { font-weight: 500; }
 dd { margin: 0; font: 14px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .perch { position: absolute; right: 13px; bottom: calc(100% - 1px); }
@@ -72,6 +74,7 @@ dd { margin: 0; font: 14px/1.55 var(--font-mono); white-space: pre-wrap; overflo
 .acts > .go:not(.perch), .acts > .go:not(.perch):hover { color: #fff; background: var(--turn-ink); }
 .acts > .go:not(.perch):hover { background: #000; }
 .facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 32px; padding-top: 14px; border-top: 1px solid var(--turn-ink); font-weight: 500; }
+.facts code { font: 14px var(--font-mono); }
 .facts button { padding: 0; color: inherit; background: none; cursor: pointer; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .decision :focus-visible { outline-color: var(--turn-ink); }
 .compact { margin-top: 24px; padding: 22px 24px 24px; }
