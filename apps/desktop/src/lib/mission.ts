@@ -1,5 +1,6 @@
 import type { AgentPermission, AgentRun, AgentSession, AgentTurnReport, AgentUsage, TerminalDescriptor } from "@lumard/contracts";
 import { isRunActive, needsAnswer } from "./agentReview.js";
+import { ciText } from "./pulls.js";
 
 export type MissionGroup = "needsYou" | "working" | "done" | "open";
 
@@ -71,6 +72,8 @@ function sessionText(session: AgentSession): string {
 const listNames = new Intl.ListFormat("pt-BR", { type: "conjunction" });
 const conflictNames = (agents: string[]) => listNames.format([...new Set(agents)].map((agent) => agentNames[agent] ?? agent));
 
+const pullText = ({ pull }: AgentSession) => (pull ? [`PR #${pull.number}`, ciText(pull.ci)].filter(Boolean).join(", ") : "");
+
 function sharedFolderText({ conflict }: AgentSession): string {
   return conflict && !conflict.files.length ? `mesma pasta que ${conflictNames(conflict.agents)}` : "";
 }
@@ -97,7 +100,7 @@ export function buildMission(runs: AgentRun[], sessions: AgentSession[], termina
     items.push({ key: `terminal-${terminal.id}`, group: "open", agent: terminal.kind, project: terminal.cwd.split("/").filter(Boolean).at(-1) ?? terminal.title, text: "aberto no terminal do Lumard", detail: "", since: null, clash: "", source: { kind: "terminal", terminal } });
   }
   for (const session of sessions) {
-    const detail = [session.branch, changedFilesText(session.changedFiles), sharedFolderText(session)].filter(Boolean).join(" · ");
+    const detail = [session.branch, changedFilesText(session.changedFiles), pullText(session), sharedFolderText(session)].filter(Boolean).join(" · ");
     items.push({ key: `session-${session.pid}`, group: sessionGroup[session.state], agent: session.agent, project: session.project, text: sessionText(session), detail, since: session.since ?? session.startedAt, clash: clashText(session), source: { kind: "session", session } });
   }
   items.sort((a, b) => (a.since ?? "").localeCompare(b.since ?? ""));

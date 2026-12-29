@@ -15,6 +15,7 @@ import {
   agentSessionsResponseSchema,
   agentUsageResponseSchema,
   protocolsResponseSchema,
+  pullStatusSchema,
   protocolOutcomeSchema,
   sendMessageInputSchema,
   sitrepResponseSchema,
@@ -125,9 +126,15 @@ describe("contracts", () => {
   });
 
   it("validates the agent session contract", () => {
-    const session = { pid: 42, agent: "claude", project: "Horta", cwd: "/p/horta", branch: "main", changedFiles: 2, state: "needs_you", since: "2026-12-28T12:00:00Z", startedAt: "2026-12-28T11:00:00Z", task: null, question: "quer rodar Bash", permission: { id: "7-9", tool: "Bash", text: "npm test", blocked: null, careful: false }, conflict: { agents: ["codex"], files: ["src/a.ts"] } };
+    const session = { pid: 42, agent: "claude", project: "Horta", cwd: "/p/horta", branch: "main", changedFiles: 2, state: "needs_you", since: "2026-12-28T12:00:00Z", startedAt: "2026-12-28T11:00:00Z", task: null, question: "quer rodar Bash", permission: { id: "7-9", tool: "Bash", text: "npm test", blocked: null, careful: false }, conflict: { agents: ["codex"], files: ["src/a.ts"] }, pull: { number: 5, ci: "running" } };
     expect(agentSessionsResponseSchema.parse({ sessions: [session] }).sessions[0]?.state).toBe("needs_you");
     expect(() => agentSessionsResponseSchema.parse({ sessions: [{ ...session, state: "waiting" }] })).toThrow();
+  });
+
+  it("validates the pull request contract", () => {
+    const pull = { repository: "ana/horta", number: 5, title: "Troca o total", url: "https://github.com/ana/horta/pull/5", branch: "total", draft: false, ci: "failed", failedChecks: ["web"], review: "none", conflicting: false, updatedAt: "2026-12-28T12:00:00Z" };
+    expect(pullStatusSchema.parse({ enabled: true, checkedAt: null, failed: false, pulls: [pull] }).pulls[0]?.ci).toBe("failed");
+    expect(() => pullStatusSchema.parse({ enabled: true, checkedAt: null, failed: false, pulls: [{ ...pull, ci: "ok" }] })).toThrow();
   });
 
   it("validates the agent usage contract", () => {

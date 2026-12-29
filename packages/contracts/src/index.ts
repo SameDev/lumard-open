@@ -634,6 +634,23 @@ export const agentPermissionSchema = z.object({
 });
 export type AgentPermission = z.infer<typeof agentPermissionSchema>;
 export const agentAnswersSchema = z.object({ enabled: z.boolean() });
+const ciStateSchema = z.enum(["none", "running", "passed", "failed"]);
+export const pullRequestSchema = z.object({
+  repository: z.string(),
+  number: z.number().int().positive(),
+  title: z.string(),
+  url: z.string().url(),
+  branch: z.string(),
+  draft: z.boolean(),
+  ci: ciStateSchema,
+  failedChecks: z.array(z.string()),
+  review: z.enum(["none", "required", "approved", "changes_requested"]),
+  conflicting: z.boolean(),
+  updatedAt: z.string()
+});
+export type PullRequest = z.infer<typeof pullRequestSchema>;
+export const pullStatusSchema = z.object({ enabled: z.boolean(), checkedAt: z.string().nullable(), failed: z.boolean(), pulls: z.array(pullRequestSchema) });
+export type PullStatus = z.infer<typeof pullStatusSchema>;
 export const agentSessionSchema = z.object({
   pid: z.number().int().positive(),
   agent: z.string(),
@@ -647,7 +664,8 @@ export const agentSessionSchema = z.object({
   task: z.string().nullable(),
   question: z.string().nullable(),
   permission: agentPermissionSchema.nullable(),
-  conflict: z.object({ agents: z.array(z.string()), files: z.array(z.string()) }).nullable()
+  conflict: z.object({ agents: z.array(z.string()), files: z.array(z.string()) }).nullable(),
+  pull: z.object({ number: z.number().int().positive(), ci: ciStateSchema }).nullable()
 });
 export type AgentSession = z.infer<typeof agentSessionSchema>;
 export const agentSessionsResponseSchema = z.object({ sessions: z.array(agentSessionSchema) });

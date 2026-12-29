@@ -11,7 +11,7 @@ const run = (overrides: Partial<AgentRun> = {}): AgentRun => ({
 
 const session = (overrides: Partial<AgentSession> = {}): AgentSession => ({
   pid: 42, agent: "claude", project: "Loja", cwd: "/p/loja", branch: "main", changedFiles: 2, state: "working",
-  since: "2026-12-28T14:30:00Z", startedAt: "2026-12-28T13:00:00Z", task: "corrige o CI", question: null, permission: null, conflict: null, ...overrides
+  since: "2026-12-28T14:30:00Z", startedAt: "2026-12-28T13:00:00Z", task: "corrige o CI", question: null, permission: null, conflict: null, pull: null, ...overrides
 });
 
 const terminal = (overrides: Partial<TerminalDescriptor> = {}): TerminalDescriptor => ({
@@ -108,6 +108,11 @@ describe("pill", () => {
     const shared = mission({ agents: ["codex"], files: [] });
     expect(shared.working[0]).toMatchObject({ clash: "", detail: "main · 2 arquivos alterados · mesma pasta que Codex" });
     expect(pillHeadline(shared)).toBe("1 rodando");
+  });
+
+  it("shows the pull request of the branch a session is on", () => {
+    const mission = buildMission([], [session({ pull: { number: 5, ci: "failed" } })], [], now);
+    expect(mission.working[0]?.detail).toBe("main · 2 arquivos alterados · PR #5, CI falhou");
   });
 
   it("never calls a check passed when that was not seen", () => {

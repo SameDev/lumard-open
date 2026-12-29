@@ -35,6 +35,7 @@ pub mod proactive;
 pub mod project_resume;
 pub mod project_watcher;
 pub mod protocols;
+pub mod pull_watch;
 pub mod questions;
 pub mod reminders;
 pub mod routine_alerts;

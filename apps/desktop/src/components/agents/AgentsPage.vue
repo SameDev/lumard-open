@@ -4,12 +4,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { agentAnswersSchema, agentHooksResponseSchema, agentHooksSchema, type AgentHooks, type AgentRun } from "@lumard/contracts";
 import { useMission } from "../../composables/useMission.js";
+import { usePullRequests } from "../../composables/usePullRequests.js";
 import { formatElapsed, needsAnswer } from "../../lib/agentReview.js";
 import { request } from "../../lib/api.js";
 import { confirmDialog } from "../../lib/confirm.js";
 import { agentNames, type MissionGroup, type MissionItem } from "../../lib/mission.js";
 import AgentMark from "./AgentMark.vue";
 import PermissionAnswer from "./PermissionAnswer.vue";
+import PullRequestList from "./PullRequestList.vue";
 import TurnReport from "./TurnReport.vue";
 import UsageMeter from "./UsageMeter.vue";
 
@@ -134,6 +136,20 @@ async function toggleAnswers() {
   }
 }
 
+const { status: pulls, error: pullsError, setEnabled: setPulls } = usePullRequests();
+const pullsText = computed(() => {
+  if (!pulls.value?.enabled) return "Acompanhe o CI, a revisão e os conflitos dos seus PRs abertos no GitHub.";
+  if (!pulls.value.checkedAt) return "Lendo o GitHub…";
+  if (pulls.value.failed) return "Não consegui ler o GitHub. Entre com gh auth login no terminal ou configure o GITHUB_TOKEN.";
+  return pulls.value.pulls.length ? "O Lumard avisa quando o CI de um deles termina." : "Nenhum PR seu aberto.";
+});
+
+async function togglePulls() {
+  const enabled = !pulls.value?.enabled;
+  if (enabled && !await confirmDialog({ title: "Acompanhar seus PRs no GitHub?", message: "O Lumard lê os seus PRs abertos, em todos os repositórios, a cada minuto, com o GITHUB_TOKEN ou com o seu login do gh. Ele só lê, nunca comenta, aprova nem faz merge. Quando um CI termina, ele avisa, também no Telegram se estiver conectado, só com o repositório e o número do PR.", confirmLabel: "Ligar" })) return;
+  await setPulls(enabled);
+}
+
 const pillVisible = ref<boolean | null>(null);
 let unlistenPill: (() => void) | undefined;
 
@@ -195,6 +211,8 @@ onUnmounted(() => unlistenPill?.());
             </li>
           </ul>
         </section>
+
+        <PullRequestList v-if="pulls?.pulls.length" :pulls="pulls.pulls" :local-control="localControl" />
       </div>
 
       <aside class="log-margin">
@@ -220,6 +238,13 @@ onUnmounted(() => unlistenPill?.());
           <p v-else>{{ answersEnabled ? "Os pedidos de permissão do Claude Code aparecem aqui e na pílula." : "Permita ou negue os pedidos do Claude Code sem ir até o terminal." }}</p>
           <button type="button" :class="answersEnabled ? 'log-nogo' : 'log-go'" :disabled="!localControl && !answersEnabled" @click="toggleAnswers">{{ answersEnabled ? "Desligar" : "Ligar" }}</button>
           <p v-if="answersError" class="log-error" role="alert">{{ answersError }}</p>
+        </section>
+
+        <section v-if="pulls" class="margin-block">
+          <h2>PRs do GitHub</h2>
+          <p>{{ pullsText }}</p>
+          <button type="button" :class="pulls.enabled ? 'log-nogo' : 'log-go'" @click="togglePulls">{{ pulls.enabled ? "Desligar" : "Ligar" }}</button>
+          <p v-if="pullsError" class="log-error" role="alert">{{ pullsError }}</p>
         </section>
 
         <section class="margin-block">
