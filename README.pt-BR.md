@@ -22,6 +22,8 @@ O mesmo resumo fica em uma pílula pequena por cima das janelas, que ganha uma b
 
 O Lumard sabe o que cada sessão está fazendo por meio de hooks na configuração daquele agente. Você instala e remove pela página Agentes, e os seus hooks ficam como estão. Os do Lumard gravam arquivos pequenos em memória, na sua máquina, e não enviam nada pela rede.
 
+Também dá para responder aos pedidos de permissão do Claude Code pela pílula ou pela página. Isso vem desligado. O comando aparece inteiro, com Permitir e Negar, cada resposta vale só para aquele pedido, e comandos que apagam ou publicam algo pedem um segundo clique. O pedido continua aberto no terminal, e vale quem responder primeiro.
+
 Se um agente fica 3 minutos esperando você, o Lumard avisa por voz e no Telegram, se estiverem configurados. O aviso diz o projeto, o agente e o tempo, nunca a pergunta. Mude o tempo com `LUMARD_AGENT_WAIT_MINUTES` (0 desliga).
 
 | Agente | Trabalhando / pronto | Pedidos de permissão | Perguntas |
@@ -39,7 +41,7 @@ Para falar com o Lumard, é só chamar pelo nome. A sua fala é transcrita na pr
 
 O modelo é você que escolhe: Ollama na sua máquina, ou OpenAI, Anthropic e Gemini com as suas chaves. O modo Privado usa só o Ollama e desliga o acesso à web.
 
-- Passe uma tarefa para um agente de código em um terminal e revise o diff do Git quando ele terminar. Os agentes que você mesmo abriu só aparecem na lista: o Lumard nunca digita neles nem os encerra.
+- Passe uma tarefa para um agente de código em um terminal e revise o diff do Git quando ele terminar. O Lumard nunca digita nos agentes que você mesmo abriu, nem os encerra.
 - Deixe ele abrir aplicativos e projetos, tocar música no Spotify, ler e escrever arquivos nas pastas que você permitir. Isso se chama controle local e vem desligado.
 - Conecte Telegram, GitHub (só leitura), ClickUp, Obsidian, Docker e CasaOS. Criar ou mover tarefa no ClickUp pede a sua confirmação.
 - Guarde nele tarefas, lembretes, sessões de foco e rotinas. Na memória, ele só salva o que você mandar.

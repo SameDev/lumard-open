@@ -625,6 +625,15 @@ export const agentRunsResponseSchema = z.object({
   runs: z.array(agentRunSchema),
   availableAgents: z.record(z.boolean())
 });
+export const agentPermissionSchema = z.object({
+  id: z.string(),
+  tool: z.string(),
+  text: z.string(),
+  blocked: z.string().nullable(),
+  careful: z.boolean()
+});
+export type AgentPermission = z.infer<typeof agentPermissionSchema>;
+export const agentAnswersSchema = z.object({ enabled: z.boolean() });
 export const agentSessionSchema = z.object({
   pid: z.number().int().positive(),
   agent: z.string(),
@@ -636,7 +645,8 @@ export const agentSessionSchema = z.object({
   since: z.string().nullable(),
   startedAt: z.string(),
   task: z.string().nullable(),
-  question: z.string().nullable()
+  question: z.string().nullable(),
+  permission: agentPermissionSchema.nullable()
 });
 export type AgentSession = z.infer<typeof agentSessionSchema>;
 export const agentSessionsResponseSchema = z.object({ sessions: z.array(agentSessionSchema) });

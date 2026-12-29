@@ -1,4 +1,4 @@
-import type { AgentRun, AgentSession, AgentUsage, TerminalDescriptor } from "@lumard/contracts";
+import type { AgentPermission, AgentRun, AgentSession, AgentUsage, TerminalDescriptor } from "@lumard/contracts";
 import { isRunActive, needsAnswer } from "./agentReview.js";
 
 export type MissionGroup = "needsYou" | "working" | "done" | "open";
@@ -110,11 +110,21 @@ export function pillHeadline(mission: Record<MissionGroup, MissionItem[]>): stri
 /** How many agents the closed pill draws before it stops. */
 export const pillMarks = 5;
 const visibleRows = 6;
+const maxHeight = 600;
+const questionColumns = 45;
+
+/** The open question under its row: up to four lines of text, then the buttons. */
+export function permissionHeight(permission: AgentPermission): number {
+  if (permission.blocked) return 58;
+  const lines = permission.text.split("\n").reduce((total, line) => total + Math.max(1, Math.ceil(line.length / questionColumns)), 0);
+  return 60 + Math.min(lines, 4) * 18;
+}
 
 /** Heights follow the fixed rows of `AgentPill.vue`. */
-export function pillSize(expanded: boolean, count: number, urgent: boolean, usageRows = 0): { width: number; height: number } {
+export function pillSize(expanded: boolean, count: number, urgent: boolean, usageRows = 0, questionHeight = 0): { width: number; height: number } {
   if (!expanded) return { width: (urgent ? 250 : usageRows ? 310 : 170) + Math.min(count, pillMarks) * 28, height: 36 };
-  return { width: 420, height: 82 + Math.min(count, visibleRows) * 58 + (usageRows ? usageRows * 34 + 13 : 0) };
+  const height = 82 + Math.min(count, visibleRows) * 58 + (usageRows ? usageRows * 34 + 13 : 0) + questionHeight;
+  return { width: 420, height: Math.min(height, maxHeight) };
 }
 
 /** From here on a limit is worth a look. */

@@ -131,6 +131,8 @@ Ao pedir por voz que Claude Code, Codex ou OpenCode investigue um alerta recente
 
 Proatividade (`apps/core-rs/src/proactive.rs`, desligável com `LUMARD_PROACTIVE=false`): o Core lê um resumo da manhã uma vez por dia e avisa, falando e no Telegram, sobre problemas de infraestrutura (container parado, disco cheio, temperatura) e, com `GITHUB_TOKEN`, sobre PRs novos e CI com falha. PRs, CI e container parado não interrompem: saem juntos em um único "Resumo" às 09:30 e às 18:00.
 
+Com "Responder daqui" ligado na página Agentes (vem desligado e exige o Controle local), os pedidos de permissão do Claude Code aparecem inteiros na página e na pílula, com Permitir e Negar. O terminal continua valendo: conta quem responder primeiro. Cada resposta serve só para aquele pedido, o Lumard nunca responde sozinho, e comandos que apagam, publicam ou fazem commit pedem um segundo clique. Pedidos longos demais, com algum dado sigiloso ou que são uma pergunta aberta continuam só no terminal. É preciso atualizar os hooks do Claude Code.
+
 Se um agente que você abriu fica 3 minutos esperando a sua resposta, o Lumard avisa uma vez, falando e no Telegram. O aviso diz só o projeto, o agente e o tempo; a pergunta não sai da máquina. Mude o tempo com `LUMARD_AGENT_WAIT_MINUTES` no `.env` (0 desliga). Precisa dos hooks do agente, e o Antigravity só informa as perguntas, não os pedidos de permissão.
 
 Modelos: com `OPENAI_API_KEY`, os modos `auto`, `fast` e `think` usam a nuvem primeiro e o Ollama local como reserva; o modo `private` usa só o Ollama.

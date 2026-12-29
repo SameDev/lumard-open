@@ -2,13 +2,14 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { agentHooksResponseSchema, agentHooksSchema, type AgentHooks, type AgentRun } from "@lumard/contracts";
+import { agentAnswersSchema, agentHooksResponseSchema, agentHooksSchema, type AgentHooks, type AgentRun } from "@lumard/contracts";
 import { useMission } from "../../composables/useMission.js";
 import { formatElapsed, needsAnswer } from "../../lib/agentReview.js";
 import { request } from "../../lib/api.js";
 import { confirmDialog } from "../../lib/confirm.js";
 import { agentNames, type MissionGroup, type MissionItem } from "../../lib/mission.js";
 import AgentMark from "./AgentMark.vue";
+import PermissionAnswer from "./PermissionAnswer.vue";
 import UsageMeter from "./UsageMeter.vue";
 
 const props = defineProps<{ localControl: boolean }>();
@@ -91,7 +92,7 @@ async function changeHooks(targets: AgentHooks[], install: boolean) {
   const names = targets.map((item) => agentNames[item.agent] ?? item.agent).join(", ");
   const paths = targets.map((item) => item.path).join(", ");
   const confirmed = await confirmDialog(install
-    ? { title: `Acompanhar ${names}?`, message: `O Lumard adiciona hooks em ${paths}, sem mexer nos seus, e guarda antes uma cópia do que já existir. Eles anotam só nesta máquina, em memória, quando cada sessão começa, trabalha, pergunta e termina, com o texto do seu último pedido.${targets.some((item) => item.agent === "claude") ? " No Claude Code, a sua status line passa por um comando do Lumard que lê os limites de 5h e 7d; o que ela mostra não muda." : ""} Os hooks não enviam nada para a rede. Se o Telegram estiver conectado, o Lumard avisa por lá quando um agente espera demais, só com o projeto, o agente e o tempo.`, confirmLabel: "Acompanhar" }
+    ? { title: `Acompanhar ${names}?`, message: `O Lumard adiciona hooks em ${paths}, sem mexer nos seus, e guarda antes uma cópia do que já existir. Eles anotam só nesta máquina, em memória, quando cada sessão começa, trabalha, pergunta e termina, com o texto do seu último pedido.${targets.some((item) => item.agent === "claude") ? " No Claude Code, a sua status line passa por um comando do Lumard que lê os limites de 5h e 7d; o que ela mostra não muda. Os pedidos de permissão só passam pelo Lumard se você ligar Responder daqui." : ""} Os hooks não enviam nada para a rede. Se o Telegram estiver conectado, o Lumard avisa por lá quando um agente espera demais, só com o projeto, o agente e o tempo.`, confirmLabel: "Acompanhar" }
     : { title: `Parar de acompanhar ${names}?`, message: `Só os hooks do Lumard saem de ${paths}. As sessões continuam aparecendo, sem detalhe do que estão fazendo.`, confirmLabel: "Remover", danger: true });
   if (!confirmed) return;
   hooksBusy.value = true;
@@ -110,6 +111,26 @@ async function changeHooks(targets: AgentHooks[], install: boolean) {
   }
 }
 
+const answersEnabled = ref<boolean | null>(null);
+const answersError = ref("");
+
+async function loadAnswers() {
+  try {
+    answersEnabled.value = agentAnswersSchema.parse(await request<unknown>("/v1/agent-answers")).enabled;
+  } catch { answersEnabled.value = null; }
+}
+
+async function toggleAnswers() {
+  const enabled = !answersEnabled.value;
+  if (enabled && !await confirmDialog({ title: "Responder ao Claude Code pelo Lumard?", message: "Quando o Claude Code pedir permissão, o comando inteiro aparece aqui e na pílula com Permitir e Negar. Cada resposta vale só para aquele pedido, e o Lumard nunca responde sozinho. O terminal continua funcionando: vale quem responder primeiro.", confirmLabel: "Ligar" })) return;
+  answersError.value = "";
+  try {
+    answersEnabled.value = agentAnswersSchema.parse(await request<unknown>("/v1/agent-answers", { method: "PUT", body: JSON.stringify({ enabled }) })).enabled;
+  } catch (cause) {
+    answersError.value = cause instanceof Error ? cause.message : "Não foi possível mudar esta opção.";
+  }
+}
+
 const pillVisible = ref<boolean | null>(null);
 let unlistenPill: (() => void) | undefined;
 
@@ -119,6 +140,7 @@ async function togglePill() {
 
 onMounted(async () => {
   void loadHooks();
+  void loadAnswers();
   try {
     pillVisible.value = await invoke<boolean>("pill_visible");
     unlistenPill = await listen<boolean>("pill-visible", (event) => { pillVisible.value = event.payload; });
@@ -147,6 +169,7 @@ onUnmounted(() => unlistenPill?.());
                 <h3>{{ item.project }}</h3>
                 <p class="text" :title="item.text">{{ item.text }}</p>
                 <p class="detail">{{ agentNames[item.agent] ?? item.agent }}<template v-if="item.detail"> · {{ item.detail }}</template></p>
+                <PermissionAnswer v-if="item.source.kind === 'session' && item.source.session.permission" class="permission" :pid="item.source.session.pid" :permission="item.source.session.permission" :disabled="!localControl" @answered="refresh" />
                 <pre v-if="askingRun(item)?.promptExcerpt">{{ askingRun(item)?.promptExcerpt }}</pre>
               </div>
               <div class="side">
@@ -185,6 +208,14 @@ onUnmounted(() => unlistenPill?.());
           <button type="button" :class="pillVisible ? 'log-nogo' : 'log-go'" @click="togglePill">{{ pillVisible ? "Esconder" : "Mostrar" }}</button>
         </section>
 
+        <section v-if="answersEnabled !== null" class="margin-block">
+          <h2>Responder daqui</h2>
+          <p v-if="answersEnabled && claudeHooks?.status !== 'installed'">Ligado, mas faltam os hooks atuais do Claude Code. Atualize na lista abaixo.</p>
+          <p v-else>{{ answersEnabled ? "Os pedidos de permissão do Claude Code aparecem aqui e na pílula." : "Permita ou negue os pedidos do Claude Code sem ir até o terminal." }}</p>
+          <button type="button" :class="answersEnabled ? 'log-nogo' : 'log-go'" :disabled="!localControl && !answersEnabled" @click="toggleAnswers">{{ answersEnabled ? "Desligar" : "Ligar" }}</button>
+          <p v-if="answersError" class="log-error" role="alert">{{ answersError }}</p>
+        </section>
+
         <section class="margin-block">
           <h2>O que o Lumard acompanha</h2>
           <ul class="hooked">
@@ -217,6 +248,7 @@ h3 { margin: 0; overflow-wrap: anywhere; font-size: 18px; font-weight: 500; line
 .group-needsYou .text { color: var(--accent-soft); }
 .detail { margin: 5px 0 0; overflow-wrap: anywhere; color: var(--text-dim); font-size: 13px; line-height: 1.45; }
 pre { max-height: 180px; margin: 10px 0 0; padding: 0 0 0 12px; overflow: auto; border-left: 1px solid var(--hairline-strong); color: var(--text-dim); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.permission { margin-top: 12px; }
 .side { display: grid; align-content: start; justify-items: end; gap: 10px; padding-top: 5px; }
 time { color: var(--text-faint); font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }

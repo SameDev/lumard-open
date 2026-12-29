@@ -22,6 +22,8 @@ The same summary sits in a small pill on top of your windows, with an orange out
 
 Lumard learns what a session is doing from hooks in that agent's configuration. You install and remove them on the Agentes page, and your own hooks stay as they are. The hooks write small files in memory on your machine and send nothing over the network.
 
+You can also answer Claude Code's permission prompts from the pill or the page. This is off by default. The full command is shown with allow and deny buttons, each answer counts for that one request, and commands that delete or publish something take a second click. The prompt stays open in the terminal too, and the first answer wins.
+
 If an agent waits for you for 3 minutes, Lumard tells you by voice and on Telegram, when you have them set up. The alert names the project, the agent and the time, never the question. Change the time with `LUMARD_AGENT_WAIT_MINUTES` (0 turns it off).
 
 | Agent | Working / done | Permission prompts | Questions |
@@ -39,7 +41,7 @@ You can talk to Lumard by saying its name. Speech is transcribed on your machine
 
 It runs on the model you pick: Ollama on your machine, or OpenAI, Anthropic and Gemini with your own keys. Private mode uses only Ollama and turns web access off.
 
-- Give a task to a coding agent in a terminal and review its Git diff when it finishes. Agents you opened yourself are only shown: Lumard never types into them or stops them.
+- Give a task to a coding agent in a terminal and review its Git diff when it finishes. Lumard never types into the agents you opened yourself, and never stops them.
 - Let it open apps and projects, play music on Spotify, and read and write files in the folders you allow. This is called local control, and it is off by default.
 - Connect Telegram, GitHub (read only), ClickUp, Obsidian, Docker and CasaOS. Creating or moving a ClickUp task needs your confirmation.
 - Keep tasks, reminders, focus sessions and routines in it. It only saves something to memory when you say so.
