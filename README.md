@@ -8,17 +8,19 @@ It watches your coding agents, repositories, tasks and containers, and tells you
 
 > Lumard speaks Brazilian Portuguese. The interface, the voice commands and the replies are in PT-BR; there is no English version of the app yet.
 
-![The Agentes page: one agent waiting for a permission, two working and one finished](docs/images/agents-page.png)
+![The Agentes page: one agent waiting for a permission with allow and deny buttons, two working, one finished, and the plan limits on the side](docs/images/agents-page.png)
 
 ## Every coding agent in one place
 
 If you run several coding agents at once, sooner or later one of them stops to ask you something and you don't notice. Lumard finds every Claude Code, Codex, OpenCode and Antigravity session open on the machine, including the ones you started yourself. The Agentes page shows which ones need you and which are still working or already done.
 
 <p align="center">
-  <img src="docs/images/agents-pill.png" width="420" alt="The floating pill: closed while agents work, outlined in orange when one needs you, and open with the list of agents">
+  <img src="docs/images/agents-pill.png" width="420" alt="The floating pill: closed while agents work, outlined in orange when one needs you, and open with a permission request, the list of agents and the plan limits">
 </p>
 
 The same summary sits in a small pill on top of your windows, with an orange outline when an agent needs you. Click an agent to jump to its window (this needs KDE Plasma 6).
+
+The pill and the page also show how much of your 5-hour and 7-day limits you have used, for Claude Code (subscription plans) and Codex.
 
 Lumard learns what a session is doing from hooks in that agent's configuration. You install and remove them on the Agentes page, and your own hooks stay as they are. The hooks write small files in memory on your machine and send nothing over the network.
 
@@ -28,7 +30,15 @@ The same page can follow your open pull requests on GitHub: CI, reviews and merg
 
 When an agent finishes, the page shows what changed since your last request: its final message (Claude Code and Codex), commits, files and diffs. For Claude Code it also lists the tests Lumard saw running, and says they passed only when the exit code proves it.
 
+<p align="center">
+  <img src="docs/images/agents-report.png" width="720" alt="A finished session: the final message, the checks that passed, a commit and the changed files with one diff open">
+</p>
+
 Turn on the history to keep what each agent did for 30 days: the request, how long it took, commits, changed files and checks. You can go back day by day and copy a summary for your daily. It is off by default, stays in the local database, and can be erased at any time.
+
+<p align="center">
+  <img src="docs/images/agents-day.png" width="720" alt="Open pull requests with their CI, followed by the requests made to agents today">
+</p>
 
 You can also answer Claude Code's permission prompts from the pill or the page. This is off by default. The full command is shown with allow and deny buttons, each answer counts for that one request, and commands that delete or publish something take a second click. The prompt stays open in the terminal too, and the first answer wins.
 
