@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
@@ -14,7 +15,9 @@ const CACHE_MAX: usize = 64;
 const DEFAULT_LIMIT: usize = 6;
 const MAX_LIMIT: usize = 8;
 const MAX_PER_DOMAIN: usize = 2;
-const DEFAULT_REGION: &str = "br-pt";
+fn default_region() -> &'static str {
+    tr("br-pt", "us-en")
+}
 
 type CacheEntries = HashMap<String, (Instant, Vec<Hit>)>;
 
@@ -37,7 +40,11 @@ enum SearchFailure {
 }
 
 fn unavailable(code: &'static str, message: &str) -> ToolOutcome {
-    ToolOutcome::err(code, message, "Busca na web indisponível")
+    ToolOutcome::err(
+        code,
+        message,
+        tr("Busca na web indisponível", "Web search unavailable"),
+    )
 }
 
 fn decode_entities(value: &str) -> String {
@@ -318,7 +325,7 @@ async fn fetch_bing(
     let lang = match region {
         "br-pt" => "pt-BR",
         "us-en" => "en-US",
-        _ => "pt-BR",
+        _ => tr("pt-BR", "en-US"),
     };
     let count_str = limit.to_string();
     let params = [("q", query), ("count", &count_str), ("setlang", lang)];
@@ -429,7 +436,7 @@ impl LumardTool for WebSearchTool {
         "web.search"
     }
     fn description(&self) -> &'static str {
-        "Pesquisa na web (DuckDuckGo) e devolve título, link, domínio e trecho de cada resultado. Envia somente a consulta; nunca conteúdo privado de projeto. Escreva consultas curtas e específicas (termos-chave, não frases), use recency para notícias e versões atuais, e faça mais de uma busca com ângulos diferentes quando o assunto for amplo. Para detalhes, abra o melhor link com browser.open_page antes de afirmar algo. Cite os links usados."
+        tr("Pesquisa na web (DuckDuckGo) e devolve título, link, domínio e trecho de cada resultado. Envia somente a consulta; nunca conteúdo privado de projeto. Escreva consultas curtas e específicas (termos-chave, não frases), use recency para notícias e versões atuais, e faça mais de uma busca com ângulos diferentes quando o assunto for amplo. Para detalhes, abra o melhor link com browser.open_page antes de afirmar algo. Cite os links usados.", "Searches the web (DuckDuckGo) and returns title, link, domain and excerpt of each result. Sends only the query; never private project content. Write short, specific queries (key terms, not sentences), use recency for news and current versions, and do more than one search with different angles when the subject is broad. For details, open the best link with browser.open_page before claiming anything. Cite the links used.")
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Read
@@ -442,8 +449,8 @@ impl LumardTool for WebSearchTool {
             "type": "object",
             "properties": {
                 "query": { "type": "string", "minLength": 2, "maxLength": 240 },
-                "recency": { "type": "string", "enum": ["day", "week", "month", "year"], "description": "restringe a resultados recentes" },
-                "region": { "type": "string", "enum": ["br-pt", "us-en", "wt-wt"], "description": "br-pt (padrão), us-en ou wt-wt (sem região)" },
+                "recency": { "type": "string", "enum": ["day", "week", "month", "year"], "description": tr("restringe a resultados recentes", "restricts to recent results") },
+                "region": { "type": "string", "enum": ["br-pt", "us-en", "wt-wt"], "description": tr("br-pt (padrão), us-en ou wt-wt (sem região)", "us-en (default), br-pt or wt-wt (no region)") },
                 "limit": { "type": "integer", "minimum": 1, "maximum": MAX_LIMIT }
             },
             "required": ["query"],
@@ -459,14 +466,20 @@ impl LumardTool for WebSearchTool {
         if query.chars().count() < 2 || query.contains("[REDACTED") {
             return ToolOutcome::err(
                 "SEARCH_QUERY_REDACTED",
-                "A consulta continha informação sensível e não foi enviada à busca.",
-                "Consulta de busca rejeitada",
+                tr(
+                    "A consulta continha informação sensível e não foi enviada à busca.",
+                    "The query contained sensitive information and was not sent to the search.",
+                ),
+                tr("Consulta de busca rejeitada", "Search query rejected"),
             );
         }
         if !self.configured {
             return unavailable(
                 "SEARCH_UNAVAILABLE",
-                "A pesquisa na internet está desativada neste ambiente.",
+                tr(
+                    "A pesquisa na internet está desativada neste ambiente.",
+                    "Internet search is turned off in this environment.",
+                ),
             );
         }
         let recency = match input.get("recency").and_then(Value::as_str) {
@@ -479,7 +492,7 @@ impl LumardTool for WebSearchTool {
         let region = match input.get("region").and_then(Value::as_str) {
             Some("us-en") => "us-en",
             Some("wt-wt") => "wt-wt",
-            _ => DEFAULT_REGION,
+            _ => default_region(),
         };
         let limit = input
             .get("limit")
@@ -504,7 +517,10 @@ impl LumardTool for WebSearchTool {
                     Err(_) => {
                         return unavailable(
                             "SEARCH_UNAVAILABLE",
-                            "A pesquisa na internet falhou ou expirou.",
+                            tr(
+                                "A pesquisa na internet falhou ou expirou.",
+                                "The internet search failed or timed out.",
+                            ),
                         )
                     }
                 };
@@ -516,11 +532,11 @@ impl LumardTool for WebSearchTool {
                     Err(SearchFailure::Blocked) => {
                         return unavailable(
                             "SEARCH_BLOCKED",
-                            "O provedor de busca bloqueou temporariamente as consultas. Tente de novo em alguns minutos ou abra uma página direto com browser.open_page.",
+                            tr("O provedor de busca bloqueou temporariamente as consultas. Tente de novo em alguns minutos ou abra uma página direto com browser.open_page.", "The search provider temporarily blocked the queries. Try again in a few minutes or open a page directly with browser.open_page."),
                         )
                     }
                     Err(SearchFailure::Unavailable) => {
-                        return unavailable("SEARCH_UNAVAILABLE", "A pesquisa na internet falhou ou expirou.")
+                        return unavailable("SEARCH_UNAVAILABLE", tr("A pesquisa na internet falhou ou expirou.", "The internet search failed or timed out."))
                     }
                 }
             }
@@ -536,8 +552,10 @@ impl LumardTool for WebSearchTool {
             })
             .collect();
         let count = results.len();
-        let hint = (count == 0)
-            .then_some("Nenhum resultado: reformule com outros termos ou remova recency/region.");
+        let hint = (count == 0).then_some(tr(
+            "Nenhum resultado: reformule com outros termos ou remova recency/region.",
+            "No results: rephrase with other terms or remove recency/region.",
+        ));
         ToolOutcome::ok(
             json!({
                 "query": query,
@@ -547,7 +565,10 @@ impl LumardTool for WebSearchTool {
                 "results": results,
                 "hint": hint,
             }),
-            format!("{count} resultado(s) para \"{query}\""),
+            trf!(
+                "{count} resultado(s) para \"{query}\"",
+                "{count} result(s) for \"{query}\""
+            ),
         )
     }
 }

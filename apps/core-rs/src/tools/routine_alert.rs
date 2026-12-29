@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -22,7 +23,10 @@ fn failure(error: AlertError) -> ToolOutcome {
     ToolOutcome::err(
         error.code(),
         error.message(),
-        "Aviso de rotina não atualizado",
+        tr(
+            "Aviso de rotina não atualizado",
+            "Routine alert not updated",
+        ),
     )
 }
 
@@ -57,7 +61,7 @@ impl LumardTool for RoutineAlertListTool {
         "routine_alert.list"
     }
     fn description(&self) -> &'static str {
-        "Lista os avisos recorrentes da rotina do usuário (horário, dias da semana, ativo, se foi pulado hoje)."
+        tr("Lista os avisos recorrentes da rotina do usuário (horário, dias da semana, ativo, se foi pulado hoje).", "Lists the recurring alerts of the user's routine (time, weekdays, active, whether it was skipped today).")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -80,7 +84,7 @@ impl LumardTool for RoutineAlertListTool {
                 let count = alerts.len();
                 ToolOutcome::ok(
                     json!({ "alerts": alerts }),
-                    format!("{count} aviso(s) de rotina"),
+                    trf!("{count} aviso(s) de rotina", "{count} routine alert(s)"),
                 )
             }
             Err(error) => failure(error),
@@ -94,7 +98,7 @@ impl LumardTool for RoutineAlertSaveTool {
         "routine_alert.save"
     }
     fn description(&self) -> &'static str {
-        "Cria ou atualiza (com id) um aviso recorrente da rotina; exige confirmação do usuário. Entregue pelo alerta do Lumard no horário local, só nos weekdays (seg, ter, qua, qui, sex, sab, dom). Para desligar sem apagar, enabled=false. Crie só o que o usuário pediu."
+        tr("Cria ou atualiza (com id) um aviso recorrente da rotina; exige confirmação do usuário. Entregue pelo alerta do Lumard no horário local, só nos weekdays (seg, ter, qua, qui, sex, sab, dom). Para desligar sem apagar, enabled=false. Crie só o que o usuário pediu.", "Creates or updates (with id) a recurring routine alert; requires the user's confirmation. Delivered by Lumard's alert at the local time, only on weekdays (seg=Mon, ter=Tue, qua=Wed, qui=Thu, sex=Fri, sab=Sat, dom=Sun). To turn it off without deleting, enabled=false. Create only what the user asked for.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -109,10 +113,10 @@ impl LumardTool for RoutineAlertSaveTool {
         json!({
             "type": "object",
             "properties": {
-                "id": { "type": "string", "description": "Presente para atualizar um aviso existente" },
+                "id": { "type": "string", "description": tr("Presente para atualizar um aviso existente", "Present to update an existing alert") },
                 "title": { "type": "string", "minLength": 1, "maxLength": 80 },
                 "message": { "type": "string", "minLength": 1, "maxLength": 300 },
-                "timeOfDay": { "type": "string", "description": "HH:MM, fuso local" },
+                "timeOfDay": { "type": "string", "description": tr("HH:MM, fuso local", "HH:MM, local time zone") },
                 "weekdays": { "type": "array", "items": { "type": "string", "enum": ["seg", "ter", "qua", "qui", "sex", "sab", "dom"] }, "minItems": 1 },
                 "enabled": { "type": "boolean" }
             },
@@ -140,8 +144,9 @@ impl LumardTool for RoutineAlertSaveTool {
         };
         match saved {
             Ok(alert) => {
-                let summary = format!(
+                let summary = trf!(
                     "Aviso \"{}\" às {} ({})",
+                    "Alert \"{}\" at {} ({})",
                     alert.title,
                     alert.time_of_day,
                     alert.weekdays.join(", ")
@@ -159,7 +164,7 @@ impl LumardTool for RoutineAlertSkipTool {
         "routine_alert.skip_today"
     }
     fn description(&self) -> &'static str {
-        "Pula só a ocorrência de hoje de um aviso de rotina (dia ruim ou caótico), mantendo a regra; skip=false desfaz. Exige confirmação do usuário."
+        tr("Pula só a ocorrência de hoje de um aviso de rotina (dia ruim ou caótico), mantendo a regra; skip=false desfaz. Exige confirmação do usuário.", "Skips only today's occurrence of a routine alert (bad or chaotic day), keeping the rule; skip=false undoes it. Requires the user's confirmation.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -194,9 +199,17 @@ impl LumardTool for RoutineAlertSkipTool {
         ) {
             Ok(alert) => {
                 let summary = if skip {
-                    format!("Aviso \"{}\" pulado hoje", alert.title)
+                    trf!(
+                        "Aviso \"{}\" pulado hoje",
+                        "Alert \"{}\" skipped today",
+                        alert.title
+                    )
                 } else {
-                    format!("Aviso \"{}\" volta a valer hoje", alert.title)
+                    trf!(
+                        "Aviso \"{}\" volta a valer hoje",
+                        "Alert \"{}\" is back on for today",
+                        alert.title
+                    )
                 };
                 ToolOutcome::ok(json!({ "alert": alert }), summary)
             }

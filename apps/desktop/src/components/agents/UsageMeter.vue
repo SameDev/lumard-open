@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import type { AgentUsage } from "@lumard/contracts";
 import { formatElapsed } from "../../lib/agentReview.js";
 import { agentNames, usageWarning } from "../../lib/mission.js";
@@ -10,9 +11,9 @@ defineProps<{ usage: AgentUsage; now: number }>();
 <template>
   <div class="usage">
     <AgentMark :agent="usage.agent" group="open" class="usage-mark" />
-    <div v-for="window in usage.windows" :key="window.label" class="window" :class="{ high: window.usedPercent >= usageWarning }" :title="`${agentNames[usage.agent] ?? usage.agent}: ${Math.round(window.usedPercent)}% do limite de ${window.label}, zera em ${formatElapsed(Date.parse(window.resetsAt) - now)}`">
+    <div v-for="window in usage.windows" :key="window.label" class="window" :class="{ high: window.usedPercent >= usageWarning }" :title="t('agents.usageTitle', { agent: agentNames[usage.agent] ?? usage.agent, percent: Math.round(window.usedPercent), label: window.label, reset: formatElapsed(Date.parse(window.resetsAt) - now) })">
       <span>{{ window.label }}</span>
-      <progress :value="window.usedPercent" max="100" :aria-label="`Limite de ${window.label}`" />
+      <progress :value="window.usedPercent" max="100" :aria-label="t('agents.usageLabel', { label: window.label })" />
       <strong>{{ Math.round(window.usedPercent) }}%</strong>
     </div>
   </div>

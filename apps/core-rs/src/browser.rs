@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -12,9 +13,18 @@ use crate::config::Config;
 pub enum BrowserError {
     #[error("BROWSER_NOT_CONFIGURED")]
     NotConfigured,
-    #[error("apenas URLs HTTPS são permitidas")]
+    #[error(
+        "{}",
+        tr("apenas URLs HTTPS são permitidas", "only HTTPS URLs are allowed")
+    )]
     InvalidUrl,
-    #[error("navegador indisponível ou página não carregada")]
+    #[error(
+        "{}",
+        tr(
+            "navegador indisponível ou página não carregada",
+            "browser unavailable or page not loaded"
+        )
+    )]
     Unavailable,
 }
 

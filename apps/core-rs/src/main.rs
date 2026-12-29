@@ -1,3 +1,4 @@
+use lumard_language::trf;
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -72,6 +73,8 @@ async fn main() {
         .expect("failed to load/generate local auth token");
 
     let conn = db::open(&cfg.database_path).expect("failed to open database / run migrations");
+    lumard_core::server::routes_settings::apply_saved_language(&conn)
+        .expect("failed to read the saved language");
     let addr = format!("{}:{}", cfg.host, cfg.port);
     let db = Arc::new(Mutex::new(conn));
     let terminals = TerminalManager::persistent();
@@ -492,7 +495,10 @@ async fn main() {
     if recovered > 0 {
         let notice_state = state.clone();
         tokio::spawn(async move {
-            let message = format!("{recovered} agente(s) reanexado(s) depois do reinício");
+            let message = trf!(
+                "{recovered} agente(s) reanexado(s) depois do reinício",
+                "{recovered} agent(s) reattached after the restart"
+            );
             server::publish_event(
                 &notice_state,
                 lumard_core::events::bus::LumardEvent::new(

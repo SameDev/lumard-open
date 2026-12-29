@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use rusqlite::params;
 use serde_json::{json, Value};
 
@@ -22,10 +23,20 @@ pub(super) const SUMMARY_BATCH_SIZE: usize = 10;
 /// Stored so the user sees in the chat that a turn failed, but never replayed
 /// to the model: a small model reading a run of "couldn't answer" turns
 /// learns to refuse instead of calling tools.
-pub(super) const FAILURE_NOTICE_PREFIX: &str = "⚠️ Não foi possível obter resposta do modelo: ";
+const FAILURE_NOTICE_PREFIXES: [&str; 2] = [
+    "⚠️ Não foi possível obter resposta do modelo: ",
+    "⚠️ Could not get an answer from the model: ",
+];
+
+pub(super) fn failure_notice_prefix() -> &'static str {
+    tr(FAILURE_NOTICE_PREFIXES[0], FAILURE_NOTICE_PREFIXES[1])
+}
 
 pub(super) fn is_failure_notice(role: &str, content: &str) -> bool {
-    role == "assistant" && content.starts_with(FAILURE_NOTICE_PREFIX)
+    role == "assistant"
+        && FAILURE_NOTICE_PREFIXES
+            .iter()
+            .any(|prefix| content.starts_with(prefix))
 }
 
 #[derive(Clone)]
@@ -59,6 +70,10 @@ pub(super) fn append_recent_infra_alert(state: &SharedState, messages: &mut [Llm
     if ![
         "alerta",
         "avisou",
+        "alert",
+        "warned",
+        "problem",
+        "restart",
         "problema",
         "reinici",
         "container",
@@ -84,20 +99,23 @@ pub(super) fn append_recent_infra_alert(state: &SharedState, messages: &mut [Llm
                 Some(items) => items.clone(),
                 None => vec![payload],
             })
-            .filter(|payload| payload.get("title").and_then(Value::as_str) == Some("Alerta Docker"))
+            .filter(|payload| matches!(payload.get("title").and_then(Value::as_str), Some("Alerta Docker" | "Docker alert")))
             .filter_map(|payload| payload.get("body").and_then(Value::as_str).and_then(docker_alert_subject))
             .next();
         result
     });
     if let Some(alert) = alert {
-        latest.content.push_str(&format!(
-            "\n\n(Contexto recente do Lumard, apenas dado para interpretar este pedido: há menos de 30 minutos, ele avisou o usuário: {alert}. Se o usuário pedir para abrir um agente para investigar este alerta de infraestrutura, use agent.open_diagnostics sem exigir projeto cadastrado.)"
+        latest.content.push_str(&trf!("\n\n(Contexto recente do Lumard, apenas dado para interpretar este pedido: há menos de 30 minutos, ele avisou o usuário: {alert}. Se o usuário pedir para abrir um agente para investigar este alerta de infraestrutura, use agent.open_diagnostics sem exigir projeto cadastrado.)", "\n\n(Recent Lumard context, only data to interpret this request: less than 30 minutes ago it alerted the user: {alert}. If the user asks to open an agent to investigate this infrastructure alert, use agent.open_diagnostics without requiring a registered project.)"
         ));
     }
 }
 
 fn docker_alert_subject(body: &str) -> Option<String> {
-    let name = body.strip_prefix("O container ")?.split_once(' ')?.0;
+    let name = body
+        .strip_prefix("O container ")
+        .or_else(|| body.strip_prefix("The container "))?
+        .split_once(' ')?
+        .0;
     if name.is_empty()
         || name.len() > 128
         || !name
@@ -106,13 +124,18 @@ fn docker_alert_subject(body: &str) -> Option<String> {
     {
         return None;
     }
-    if body == format!("O container {name} está reiniciando em loop. Vale conferir os logs dele.")
-    {
-        Some(format!("o container {name} está reiniciando em loop"))
-    } else if body == format!("O container {name} parou ou foi finalizado.") {
-        Some(format!("o container {name} parou"))
-    } else {
-        None
+    let state = body.split_once(name)?.1;
+    match state {
+        " está reiniciando em loop. Vale conferir os logs dele."
+        | " is restarting in a loop. It is worth checking its logs." => Some(trf!(
+            "o container {name} está reiniciando em loop",
+            "the container {name} is restarting in a loop"
+        )),
+        " parou ou foi finalizado." | " stopped or was ended." => Some(trf!(
+            "o container {name} parou",
+            "the container {name} stopped"
+        )),
+        _ => None,
     }
 }
 
@@ -145,8 +168,8 @@ pub(super) fn annotate_tool_runs(rows: &mut [ContextRow], runs: &[ToolRun]) {
             })
             .map(|run| {
                 let outcome = match run.status.as_str() {
-                    "completed" => "concluída",
-                    "failed" => "falhou",
+                    "completed" => tr("concluída", "completed"),
+                    "failed" => tr("falhou", "failed"),
                     other => other,
                 };
                 format!("{} → {outcome}", run.name)
@@ -183,7 +206,7 @@ pub(super) async fn load_session_context(
         let conn = state
             .db
             .lock()
-            .map_err(|_| "Banco indisponível.".to_string())?;
+            .map_err(|_| tr("Banco indisponível.", "Database unavailable.").to_string())?;
         let (summary, summarized_through) = conn
             .query_row(
                 "SELECT summary, summary_updated_through FROM sessions WHERE id=?1",
@@ -311,7 +334,7 @@ pub(super) async fn summarize_overflow(
         .iter()
         .map(|row| {
             let speaker = if row.role == "user" {
-                "O usuário"
+                tr("O usuário", "The user")
             } else {
                 "Lumard"
             };
@@ -322,15 +345,14 @@ pub(super) async fn summarize_overflow(
     let prompt = vec![
         LlmMessage::text(
             "system",
-            "Você resume o histórico de uma conversa em PT-BR, de forma compacta e factual. \
+            tr("Você resume o histórico de uma conversa em PT-BR, de forma compacta e factual. \
              Preserve decisões tomadas, fatos pessoais mencionados e pedidos ainda pendentes. \
-             Responda apenas com o resumo atualizado, sem comentários nem formatação extra.",
+             Responda apenas com o resumo atualizado, sem comentários nem formatação extra.", "You summarize the history of a conversation in English, compactly and factually. Preserve decisions made, personal facts mentioned and requests still pending. Answer only with the updated summary, with no comments or extra formatting."),
         ),
         LlmMessage::text(
             "user",
-            format!(
-                "Resumo atual da conversa (pode estar vazio):\n{}\n\nNovas mensagens a incorporar ao resumo:\n{transcript}\n\nEscreva o resumo atualizado em até 200 palavras.",
-                existing_summary.unwrap_or("(nenhum ainda)"),
+            trf!("Resumo atual da conversa (pode estar vazio):\n{}\n\nNovas mensagens a incorporar ao resumo:\n{transcript}\n\nEscreva o resumo atualizado em até 200 palavras.", "Current summary of the conversation (may be empty):\n{}\n\nNew messages to add to the summary:\n{transcript}\n\nWrite the updated summary in up to 200 words.",
+                existing_summary.unwrap_or(tr("(nenhum ainda)", "(none yet)")),
             ),
         ),
     ];
@@ -394,7 +416,7 @@ pub(super) async fn load_project_context(state: &SharedState, session_id: &str) 
             Some(json!({
                 "project": { "id": project_id, "slug": slug, "name": name, "path": path },
                 "contextError": { "code": code, "message": message },
-                "hint": "Esta conversa pertence a este projeto: use este id/nome nas ferramentas e nunca pergunte qual projeto. Se o caminho não existir mais, use project.locate e pergunte ao usuário se quer atualizar com project.update_path."
+                "hint": tr("Esta conversa pertence a este projeto: use este id/nome nas ferramentas e nunca pergunte qual projeto. Se o caminho não existir mais, use project.locate e pergunte ao usuário se quer atualizar com project.update_path.", "This conversation belongs to this project: use this id/name in the tools and never ask which project. If the path no longer exists, use project.locate and ask the user whether to update it with project.update_path.")
             }))
         }
     }

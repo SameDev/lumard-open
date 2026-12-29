@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -75,24 +76,96 @@ fn weekday_of(word: &str) -> Option<Weekday> {
 
 fn weekday_name(weekday: Weekday) -> &'static str {
     match weekday {
-        Weekday::Mon => "segunda-feira",
-        Weekday::Tue => "terça-feira",
-        Weekday::Wed => "quarta-feira",
-        Weekday::Thu => "quinta-feira",
-        Weekday::Fri => "sexta-feira",
-        Weekday::Sat => "sábado",
-        Weekday::Sun => "domingo",
+        Weekday::Mon => tr("segunda-feira", "Monday"),
+        Weekday::Tue => tr("terça-feira", "Tuesday"),
+        Weekday::Wed => tr("quarta-feira", "Wednesday"),
+        Weekday::Thu => tr("quinta-feira", "Thursday"),
+        Weekday::Fri => tr("sexta-feira", "Friday"),
+        Weekday::Sat => tr("sábado", "Saturday"),
+        Weekday::Sun => tr("domingo", "Sunday"),
     }
 }
 
 /// "15 horas", "15 e 30", "meio-dia" — how the TTS should read a clock time.
+/// In English the 12-hour form already reads well: "3 pm", "3:30 pm".
 pub fn spoken_time(hour: u32, minute: u32) -> String {
     match (hour, minute) {
-        (12, 0) => "meio-dia".to_string(),
-        (0, 0) => "meia-noite".to_string(),
+        (12, 0) => tr("meio-dia", "noon").to_string(),
+        (0, 0) => tr("meia-noite", "midnight").to_string(),
+        _ if lumard_language::is_english() => {
+            let half = if hour < 12 { "am" } else { "pm" };
+            let hour = if hour.is_multiple_of(12) {
+                12
+            } else {
+                hour % 12
+            };
+            if minute == 0 {
+                format!("{hour} {half}")
+            } else {
+                format!("{hour}:{minute:02} {half}")
+            }
+        }
         (1, 0) => "1 hora".to_string(),
         (_, 0) => format!("{hour} horas"),
         _ => format!("{hour} e {minute}"),
+    }
+}
+
+/// "daqui a 20 minutos", "in 2 hours".
+fn relative_label(minutes: i64) -> String {
+    match minutes {
+        1 => tr("daqui a 1 minuto", "in 1 minute").to_string(),
+        60 => tr("daqui a 1 hora", "in 1 hour").to_string(),
+        _ if minutes % 60 == 0 => trf!("daqui a {} horas", "in {} hours", minutes / 60),
+        _ => trf!("daqui a {minutes} minutos", "in {minutes} minutes"),
+    }
+}
+
+/// "amanhã às 9 horas", "Friday at 3 pm".
+fn absolute_label(due: DateTime<Local>, now: DateTime<Local>) -> String {
+    let days = (due.date_naive() - now.date_naive()).num_days();
+    let day = match days {
+        0 => String::new(),
+        1 => tr("amanhã ", "tomorrow ").to_string(),
+        2..=6 => format!("{} ", weekday_name(due.weekday())),
+        _ => trf!("dia {} ", "on {} ", due.format(tr("%d/%m", "%B %-d"))),
+    };
+    let time = spoken_time(due.hour(), due.minute());
+    let noon_or_midnight = due.hour().is_multiple_of(12) && due.minute() == 0;
+    if noon_or_midnight && !lumard_language::is_english() {
+        format!("{day}{time}")
+    } else {
+        trf!("{day}às {time}", "{day}at {time}")
+    }
+}
+
+/// The date for a requested day or weekday, or the next time the clock shows
+/// `time` when neither was given. `None` for a moment that already passed.
+fn resolve_due(
+    now: DateTime<Local>,
+    time: NaiveTime,
+    days_ahead: Option<i64>,
+    weekday: Option<Weekday>,
+) -> Option<DateTime<Local>> {
+    let today = now.date_naive();
+    let ahead = match (days_ahead, weekday) {
+        (Some(ahead), _) => ahead,
+        (None, Some(target)) => {
+            (7 + target.num_days_from_monday() as i64
+                - today.weekday().num_days_from_monday() as i64)
+                % 7
+        }
+        (None, None) => 0,
+    };
+    let date = today + ChronoDuration::days(ahead);
+    let due = Local.from_local_datetime(&date.and_time(time)).single()?;
+    if due > now {
+        return Some(due);
+    }
+    match (days_ahead, weekday) {
+        (Some(_), _) => None,
+        (None, Some(_)) => Some(due + ChronoDuration::days(7)),
+        (None, None) => Some(due + ChronoDuration::days(1)),
     }
 }
 
@@ -102,8 +175,9 @@ struct Taken {
 }
 
 /// Removes matched spans (char indices over the original text) and tidies
-/// what is left into the reminder's own words.
-fn leftover(original: &[char], taken: &[Taken]) -> String {
+/// what is left into the reminder's own words, without the connecting words
+/// in `leading` and `trailing`.
+fn leftover(original: &[char], taken: &[Taken], leading: &[&str], trailing: &[&str]) -> String {
     let mut keep = vec![true; original.len()];
     for span in taken {
         for flag in keep.iter_mut().take(span.end).skip(span.start) {
@@ -116,10 +190,6 @@ fn leftover(original: &[char], taken: &[Taken]) -> String {
         .map(|(character, kept)| if kept { *character } else { ' ' })
         .collect();
     let mut words: Vec<&str> = joined.split_whitespace().collect();
-    let leading = ["de", "que", "para", "pra", "ao"];
-    let trailing = [
-        "de", "do", "da", "que", "para", "pra", "e", "em", "as", "ao", "no", "na",
-    ];
     let plain = |word: &str| {
         fold(word)
             .trim_matches(|c: char| !c.is_alphanumeric())
@@ -193,15 +263,10 @@ pub fn parse_reminder(input: &str, now: DateTime<Local>) -> Option<ParsedReminde
         if !(1..=24 * 60).contains(&amount) {
             return None;
         }
-        let when = if amount == 30 && unit_is_hours && &captures[1] == "meia" {
-            "daqui a meia hora".to_string()
-        } else if amount % 60 == 0 {
-            let hours = amount / 60;
-            format!("daqui a {hours} {}", if hours == 1 { "hora" } else { "horas" })
-        } else if amount == 1 {
-            "daqui a 1 minuto".to_string()
+        let when = if &captures[1] == "meia" {
+            tr("daqui a meia hora", "in half an hour").to_string()
         } else {
-            format!("daqui a {amount} minutos")
+            relative_label(amount)
         };
         (now + ChronoDuration::minutes(amount), when)
     } else {
@@ -270,43 +335,203 @@ pub fn parse_reminder(input: &str, now: DateTime<Local>) -> Option<ParsedReminde
         }
         let (hour, minute) = clock.unwrap_or((period_default.unwrap_or(9), 0));
         let time = NaiveTime::from_hms_opt(hour, minute, 0)?;
-        let today = now.date_naive();
-        let date = if let Some(ahead) = days_ahead {
-            today + ChronoDuration::days(ahead)
-        } else if let Some(target) = weekday {
-            let from_today = (7 + target.num_days_from_monday() as i64 - today.weekday().num_days_from_monday() as i64) % 7;
-            today + ChronoDuration::days(from_today)
-        } else {
-            today
-        };
-        let mut due = Local.from_local_datetime(&date.and_time(time)).single()?;
-        if due <= now {
-            if days_ahead.is_none() && weekday.is_none() {
-                due += ChronoDuration::days(1);
-            } else if weekday.is_some() {
-                due += ChronoDuration::days(7);
-            } else {
-                return None;
-            }
-        }
-        let day_label = if due.date_naive() == today {
-            String::new()
-        } else if due.date_naive() == today + ChronoDuration::days(1) {
-            "amanhã ".to_string()
-        } else if (due.date_naive() - today).num_days() < 7 {
-            format!("{} ", weekday_name(due.weekday()))
-        } else {
-            format!("dia {} ", due.format("%d/%m"))
-        };
-        let at = if matches!((hour, minute), (12, 0) | (0, 0)) {
-            spoken_time(hour, minute)
-        } else {
-            format!("às {}", spoken_time(hour, minute))
-        };
-        (due, format!("{day_label}{at}"))
+        let due = resolve_due(now, time, days_ahead, weekday)?;
+        (due, absolute_label(due, now))
     };
 
-    let text = leftover(&original, &taken);
+    let text = leftover(
+        &original,
+        &taken,
+        &["de", "que", "para", "pra", "ao"],
+        &[
+            "de", "do", "da", "que", "para", "pra", "e", "em", "as", "ao", "no", "na",
+        ],
+    );
+    (text.chars().count() >= 2).then_some(ParsedReminder { text, due, when })
+}
+
+fn english_number(word: &str) -> Option<i64> {
+    Some(match word {
+        "a" | "an" | "one" => 1,
+        "two" => 2,
+        "three" => 3,
+        "four" => 4,
+        "five" => 5,
+        "six" => 6,
+        "seven" => 7,
+        "eight" => 8,
+        "nine" => 9,
+        "ten" => 10,
+        "eleven" => 11,
+        "twelve" => 12,
+        "fifteen" => 15,
+        "twenty" => 20,
+        "thirty" => 30,
+        digits => digits.parse().ok()?,
+    })
+}
+
+fn english_weekday(word: &str) -> Option<Weekday> {
+    Some(match word {
+        "monday" => Weekday::Mon,
+        "tuesday" => Weekday::Tue,
+        "wednesday" => Weekday::Wed,
+        "thursday" => Weekday::Thu,
+        "friday" => Weekday::Fri,
+        "saturday" => Weekday::Sat,
+        "sunday" => Weekday::Sun,
+        _ => return None,
+    })
+}
+
+/// `parse_reminder` for English: "remind me at 3 pm to call the client",
+/// "remind me to stretch in 20 minutes", "remind me tomorrow at 9 to review
+/// the PR". An hour without am/pm means the working day: 1 to 6 is the
+/// afternoon, 7 to 11 is whichever comes next.
+pub fn parse_english(input: &str, now: DateTime<Local>) -> Option<ParsedReminder> {
+    static TRIGGER: OnceLock<Regex> = OnceLock::new();
+    static RELATIVE: OnceLock<Regex> = OnceLock::new();
+    static NOON: OnceLock<Regex> = OnceLock::new();
+    static CLOCK: OnceLock<Regex> = OnceLock::new();
+    static DAY: OnceLock<Regex> = OnceLock::new();
+
+    let original: Vec<char> = input.chars().collect();
+    let folded = fold(input);
+    let trigger = regex(
+        &TRIGGER,
+        r"^\s*(?:hey\s+)?(?:lumard[,:]?\s+)?(?:please\s+)?(?:(?:can|could)\s+you\s+)?remind\s+me\b",
+    )
+    .find(&folded)?;
+    let mut taken = vec![span_of(&folded, trigger.start(), trigger.end())];
+
+    let (due, when) = if let Some(captures) = regex(
+        &RELATIVE,
+        r"\bin\s+(half\s+an|an|a|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|\d{1,3})\s*(hours?|hrs?|h|minutes?|mins?)\b(\s+and\s+a\s+half\b)?",
+    )
+    .captures(&folded)
+    {
+        let whole = captures.get(0)?;
+        taken.push(span_of(&folded, whole.start(), whole.end()));
+        let hours = captures[2].starts_with('h');
+        let half = captures[1].starts_with("half");
+        if !hours && (half || captures.get(3).is_some()) {
+            return None;
+        }
+        let amount = if half {
+            30
+        } else {
+            let value = english_number(&captures[1])?;
+            let extra = if captures.get(3).is_some() { 30 } else { 0 };
+            if hours { value * 60 + extra } else { value }
+        };
+        if !(1..=24 * 60).contains(&amount) {
+            return None;
+        }
+        let when = if half {
+            tr("daqui a meia hora", "in half an hour").to_string()
+        } else {
+            relative_label(amount)
+        };
+        (now + ChronoDuration::minutes(amount), when)
+    } else {
+        let mut days_ahead: Option<i64> = None;
+        let mut weekday: Option<Weekday> = None;
+        let mut period: Option<String> = None;
+        if let Some(captures) = regex(
+            &DAY,
+            r"\b(?:(?:on|this|next)\s+)?(the\s+day\s+after\s+tomorrow|day\s+after\s+tomorrow|tomorrow|today|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+(morning|afternoon|evening|night))?\b",
+        )
+        .captures(&folded)
+        {
+            match &captures[1] {
+                "tomorrow" => days_ahead = Some(1),
+                "today" => days_ahead = Some(0),
+                "tonight" => {
+                    days_ahead = Some(0);
+                    period = Some("night".to_string());
+                }
+                word if word.contains("after") => days_ahead = Some(2),
+                word => weekday = english_weekday(word),
+            }
+            if let Some(found) = captures.get(2) {
+                period = Some(found.as_str().to_string());
+            }
+            let whole = captures.get(0)?;
+            taken.push(span_of(&folded, whole.start(), whole.end()));
+        }
+
+        let mut clock: Option<(u32, u32)> = None;
+        if let Some(found) = regex(&NOON, r"\b(?:at\s+)?(noon|midday|midnight)\b").find(&folded) {
+            clock = Some(if found.as_str().ends_with("midnight") { (0, 0) } else { (12, 0) });
+            taken.push(span_of(&folded, found.start(), found.end()));
+        } else if let Some(captures) = regex(
+            &CLOCK,
+            r"\b(?:(at|by)\s+)?(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?::(\d{2}))?(?:\s*(a\.m\.|p\.m\.|am\b|pm\b)|\s+(o'?clock)\b)?(?:\s+(?:in\s+the\s+(morning|afternoon|evening)|at\s+(night))\b)?",
+        )
+        .captures_iter(&folded)
+        .find(|captures| {
+            captures.get(1).is_some() || captures.get(4).is_some() || captures.get(5).is_some()
+        }) {
+            let mut hour = u32::try_from(english_number(&captures[2])?).ok()?;
+            let minute: u32 = match captures.get(3) {
+                Some(minute) => minute.as_str().parse().ok()?,
+                None => 0,
+            };
+            if hour > 23 || minute > 59 {
+                return None;
+            }
+            if let Some(found) = captures.get(6).or(captures.get(7)) {
+                period = Some(found.as_str().to_string());
+            }
+            let half = captures
+                .get(4)
+                .map(|half| half.as_str().starts_with('p'))
+                .or(period.as_deref().map(|period| period != "morning"));
+            if hour <= 12 {
+                let afternoon = half.unwrap_or_else(|| {
+                    let morning_passed = NaiveTime::from_hms_opt(hour % 12, minute, 0)
+                        .is_some_and(|time| time <= now.time());
+                    match hour {
+                        1..=6 | 12 => true,
+                        7..=11 => {
+                            days_ahead.unwrap_or(0) == 0
+                                && weekday.is_none()
+                                && morning_passed
+                                && now.hour() < hour + 12
+                        }
+                        _ => false,
+                    }
+                });
+                if hour > 0 {
+                    hour = hour % 12 + if afternoon { 12 } else { 0 };
+                }
+            }
+            clock = Some((hour, minute));
+            let whole = captures.get(0)?;
+            taken.push(span_of(&folded, whole.start(), whole.end()));
+        }
+
+        if clock.is_none() && days_ahead.is_none() && weekday.is_none() {
+            return None;
+        }
+        let (hour, minute) = clock.unwrap_or_else(|| {
+            let hour = match period.as_deref() {
+                Some("afternoon") => 15,
+                Some("evening" | "night") => 20,
+                _ => 9,
+            };
+            (hour, 0)
+        });
+        let due = resolve_due(now, NaiveTime::from_hms_opt(hour, minute, 0)?, days_ahead, weekday)?;
+        (due, absolute_label(due, now))
+    };
+
+    let text = leftover(
+        &original,
+        &taken,
+        &["to", "that", "about", "for"],
+        &["to", "that", "at", "on", "by", "in", "and"],
+    );
     (text.chars().count() >= 2).then_some(ParsedReminder { text, due, when })
 }
 
@@ -402,8 +627,9 @@ fn mark_delivered(state: &SharedState, id: &str) {
 pub fn delivery_message(text: &str, due: DateTime<Utc>, now: DateTime<Utc>) -> String {
     if now - due >= OVERDUE_AFTER {
         let local = due.with_timezone(&Local);
-        format!(
+        trf!(
             "{text} (era para as {})",
+            "{text} (it was due at {})",
             spoken_time(local.hour(), local.minute())
         )
     } else {
@@ -460,6 +686,57 @@ mod tests {
     // 2026-10-07 is a Wednesday.
     fn parse(input: &str) -> Option<ParsedReminder> {
         parse_reminder(input, at(7, 10, 0))
+    }
+
+    #[test]
+    fn reads_english_times() {
+        let due = |input: &str| {
+            let parsed = parse_english(input, at(7, 10, 0)).unwrap_or_else(|| panic!("{input}"));
+            (parsed.text, parsed.due)
+        };
+        let expect = |text: &str, due: DateTime<Local>| (text.to_string(), due);
+        assert_eq!(
+            due("Lumard, remind me at 3 pm to call the client"),
+            expect("call the client", at(7, 15, 0))
+        );
+        assert_eq!(
+            due("remind me to stretch in 20 minutes"),
+            expect("stretch", at(7, 10, 20))
+        );
+        assert_eq!(
+            due("remind me in an hour and a half to eat"),
+            expect("eat", at(7, 11, 30))
+        );
+        assert_eq!(
+            due("remind me in half an hour to eat"),
+            expect("eat", at(7, 10, 30))
+        );
+        assert_eq!(
+            due("can you remind me tomorrow at 9 to review the PR?"),
+            expect("review the PR?", at(8, 9, 0))
+        );
+        assert_eq!(
+            due("remind me at 5:15 to leave"),
+            expect("leave", at(7, 17, 15))
+        );
+        assert_eq!(
+            due("remind me tonight to pack"),
+            expect("pack", at(7, 20, 0))
+        );
+        assert_eq!(
+            due("remind me on Friday at noon about the invoice"),
+            expect("the invoice", at(9, 12, 0))
+        );
+        assert_eq!(
+            due("remind me at 8 a.m. to take the medicine"),
+            expect("take the medicine", at(8, 8, 0))
+        );
+        assert_eq!(
+            due("remind me to email the 3 clients at 16:00"),
+            expect("email the 3 clients", at(7, 16, 0))
+        );
+        assert!(parse_english("remind me to call Ana", at(7, 10, 0)).is_none());
+        assert!(parse_english("remind me today at 8 am to run", at(7, 10, 0)).is_none());
     }
 
     #[test]

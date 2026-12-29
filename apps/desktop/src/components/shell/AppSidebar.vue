@@ -1,35 +1,37 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed } from "vue";
 import { useMission } from "../../composables/useMission.js";
+import type { NavKey } from "../../lib/nav.js";
 import type { EleMood } from "../../lib/voiceStage.js";
 import BrandMark from "../BrandMark.vue";
 import EleCompanion from "../mascot/EleCompanion.vue";
 
-export interface NavItem { key: string; icon: string; count?: number; urgent?: boolean }
+export interface NavItem { key: NavKey; icon: string; count?: number; urgent?: boolean }
 
-const props = defineProps<{ items: NavItem[]; active: string; collapsed: boolean; localControl: boolean; connected: boolean; retrying: boolean; mood: EleMood; mascot: boolean }>();
-const emit = defineEmits<{ select: [key: string]; toggle: []; retry: [] }>();
+const props = defineProps<{ items: NavItem[]; active: NavKey; collapsed: boolean; localControl: boolean; connected: boolean; retrying: boolean; mood: EleMood; mascot: boolean }>();
+const emit = defineEmits<{ select: [key: NavKey]; toggle: []; retry: [] }>();
 
 const { mission } = useMission(() => props.localControl);
 const waitingAgents = computed(() => mission.value.needsYou.length);
-const entries = computed(() => props.items.map((item) => (item.key === "Agentes" ? { ...item, count: waitingAgents.value, urgent: true } : item)));
+const entries = computed(() => props.items.map((item) => (item.key === "agents" ? { ...item, count: waitingAgents.value, urgent: true } : item)));
 </script>
 
 <template>
   <aside class="sidebar" :class="{ collapsed }">
     <div class="brand"><BrandMark class="brand-mark" /><span class="wide">Lumard</span></div>
-    <nav aria-label="Navegação principal">
-      <button v-for="item in entries" :key="item.key" type="button" class="nav-item" :aria-current="active === item.key ? 'page' : undefined" :title="item.key" @click="emit('select', item.key)">
+    <nav :aria-label="t('sidebar.navigation')">
+      <button v-for="item in entries" :key="item.key" type="button" class="nav-item" :aria-current="active === item.key ? 'page' : undefined" :title="t(`nav.${item.key}`)" @click="emit('select', item.key)">
         <i :class="item.icon" aria-hidden="true" />
-        <span class="wide">{{ item.key }}</span>
-        <b v-if="item.count" class="wide" :class="{ urgent: item.urgent }" :aria-label="item.urgent ? `${item.count} esperam você` : `${item.count}`">{{ item.count }}</b>
+        <span class="wide">{{ t(`nav.${item.key}`) }}</span>
+        <b v-if="item.count" class="wide" :class="{ urgent: item.urgent }" :aria-label="item.urgent ? t('sidebar.waiting', { count: item.count }) : `${item.count}`">{{ item.count }}</b>
       </button>
     </nav>
     <footer>
       <EleCompanion v-if="mascot" class="mascot" :base="!connected ? 'offline' : waitingAgents ? 'alert' : mood" :size="56" :reactive="connected" side="top" talk />
-      <button v-if="!connected" type="button" class="core offline" :disabled="retrying" @click="emit('retry')"><i class="icon-[lucide--refresh-cw]" :class="{ spin: retrying }" aria-hidden="true" /><span class="wide">{{ retrying ? "Reconectando…" : "Reconectar ao Core" }}</span></button>
-      <span v-else class="core wide" role="status">Core conectado</span>
-      <button type="button" class="nav-item fold" :aria-label="collapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'" @click="emit('toggle')"><i :class="collapsed ? 'icon-[lucide--panel-left-open]' : 'icon-[lucide--panel-left-close]'" aria-hidden="true" /><span class="wide">Recolher</span></button>
+      <button v-if="!connected" type="button" class="core offline" :disabled="retrying" @click="emit('retry')"><i class="icon-[lucide--refresh-cw]" :class="{ spin: retrying }" aria-hidden="true" /><span class="wide">{{ retrying ? t("sidebar.reconnecting") : t("sidebar.reconnect") }}</span></button>
+      <span v-else class="core wide" role="status">{{ t("sidebar.connected") }}</span>
+      <button type="button" class="nav-item fold" :aria-label="collapsed ? t('sidebar.expand') : t('sidebar.collapse')" @click="emit('toggle')"><i :class="collapsed ? 'icon-[lucide--panel-left-open]' : 'icon-[lucide--panel-left-close]'" aria-hidden="true" /><span class="wide">{{ t("common.collapse") }}</span></button>
     </footer>
   </aside>
 </template>

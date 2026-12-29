@@ -14,6 +14,7 @@ mod tool_calls;
 mod tool_executor;
 mod usage;
 
+use lumard_language::tr;
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -21,12 +22,12 @@ use std::sync::Arc;
 use rusqlite::params;
 use serde_json::Value;
 
-use self::budget::{budget_exhausted_message, mode_label, tool_budget, FINAL_ROUND_NOTICE};
+use self::budget::{budget_exhausted_message, final_round_notice, mode_label, tool_budget};
 use self::clock::{append_to_last_user, stamp_current_time};
 use self::context::{
-    append_recent_infra_alert, load_project_context, load_session_context, FAILURE_NOTICE_PREFIX,
+    append_recent_infra_alert, failure_notice_prefix, load_project_context, load_session_context,
 };
-use self::prompt::{build_session_context, guides_message, LUMARD_IDENTITY};
+use self::prompt::{build_session_context, guides_message, identity};
 use self::reply::{publish_token, store_failure_notice, store_reply, verify_reply};
 use self::spoken::SpokenRound;
 use self::tool_calls::{
@@ -67,7 +68,7 @@ pub async fn generate_reply(
             store_failure_notice(
                 &state,
                 &session_id,
-                &format!("{FAILURE_NOTICE_PREFIX}{redacted}"),
+                &format!("{}{redacted}", failure_notice_prefix()),
             );
             publish_event(
                 &state,
@@ -151,7 +152,7 @@ impl Turn<'_> {
         );
         let mut content_parts = Vec::new();
         let mut response_provider = "LLM".to_string();
-        let mut response_model = "desconhecido".to_string();
+        let mut response_model = tr("desconhecido", "unknown").to_string();
         let channel = {
             let conn = self.state.db.lock().expect("db mutex poisoned");
             conn.query_row(
@@ -306,7 +307,7 @@ impl Turn<'_> {
             .state
             .db
             .lock()
-            .map_err(|_| "Banco indisponível.".to_string())?;
+            .map_err(|_| tr("Banco indisponível.", "Database unavailable.").to_string())?;
         conn.query_row(
             "SELECT 1 FROM sessions WHERE id=?1",
             params![self.session_id],
@@ -320,7 +321,7 @@ impl Turn<'_> {
             .state
             .db
             .lock()
-            .map_err(|_| "Banco indisponível.".to_string())?;
+            .map_err(|_| tr("Banco indisponível.", "Database unavailable.").to_string())?;
         if let Err(error) = crate::adaptive_memory::observe(
             &conn,
             self.session_id,
@@ -387,7 +388,7 @@ impl Turn<'_> {
         active_groups: &BTreeSet<&'static str>,
     ) -> Vec<LlmMessage> {
         let mut messages = vec![
-            LlmMessage::text("system", LUMARD_IDENTITY.trim()),
+            LlmMessage::text("system", identity()),
             LlmMessage::text(
                 "system",
                 build_session_context(
@@ -443,8 +444,11 @@ impl Turn<'_> {
         let round_messages = if can_use_tools {
             messages
         } else {
-            final_round_messages =
-                [messages, &[LlmMessage::text("system", FINAL_ROUND_NOTICE)]].concat();
+            final_round_messages = [
+                messages,
+                &[LlmMessage::text("system", final_round_notice())],
+            ]
+            .concat();
             &final_round_messages
         };
         let spoken_round = self
@@ -485,7 +489,7 @@ pub fn warm_local_model(state: SharedState) {
             &Default::default(),
         );
         let messages = [
-            LlmMessage::text("system", LUMARD_IDENTITY.trim()),
+            LlmMessage::text("system", identity()),
             LlmMessage::text("user", "ok"),
         ];
         let started = std::time::Instant::now();

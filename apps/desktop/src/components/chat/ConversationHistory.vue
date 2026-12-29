@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
+import { chatTitle } from "../../lib/chatTitle.js";
 import { computed } from "vue";
 import type { Session } from "@lumard/contracts";
 
@@ -9,10 +11,10 @@ const dayMs = 86_400_000;
 const groups = computed(() => {
   const today = new Date().setHours(0, 0, 0, 0);
   const named = [
-    { title: "Hoje", from: today },
-    { title: "Ontem", from: today - dayMs },
-    { title: "Últimos 7 dias", from: today - 7 * dayMs },
-    { title: "Mais antigas", from: Number.NEGATIVE_INFINITY }
+    { title: t("common.today"), from: today },
+    { title: t("common.yesterday"), from: today - dayMs },
+    { title: t("chat.last7Days"), from: today - 7 * dayMs },
+    { title: t("chat.older"), from: Number.NEGATIVE_INFINITY }
   ];
   return named
     .map(({ title, from }, index) => {
@@ -25,11 +27,11 @@ const allSelected = computed(() => props.sessions.length > 0 && props.selectedId
 </script>
 
 <template>
-  <aside class="history" :class="{ open }" aria-label="Histórico de conversas">
+  <aside class="history" :class="{ open }" :aria-label="t('chat.historyLabel')">
     <header>
-      <h2>Conversas</h2>
-      <button type="button" class="action-primary" @click="emit('create')">Nova</button>
-      <button type="button" class="icon-button close" aria-label="Fechar histórico" @click="emit('close')"><i class="icon-[lucide--x]" /></button>
+      <h2>{{ t("nav.chats") }}</h2>
+      <button type="button" class="action-primary" @click="emit('create')">{{ t("chat.new") }}</button>
+      <button type="button" class="icon-button close" :aria-label="t('chat.closeHistory')" @click="emit('close')"><i class="icon-[lucide--x]" /></button>
     </header>
     <div class="scroll">
       <section v-for="group in groups" :key="group.title">
@@ -37,19 +39,19 @@ const allSelected = computed(() => props.sessions.length > 0 && props.selectedId
         <div v-for="item in group.items" :key="item.id" class="entry" :class="{ checked: selectedIds.has(item.id) }">
           <button type="button" class="open-entry" :aria-current="!selecting && item.id === activeId ? 'true' : undefined" :aria-pressed="selecting ? selectedIds.has(item.id) : undefined" @click="selecting ? emit('check', item.id) : emit('select', item)">
             <i v-if="selecting" :class="selectedIds.has(item.id) ? 'icon-[lucide--square-check]' : 'icon-[lucide--square]'" aria-hidden="true" />
-            <span><b>{{ item.title }}</b><small v-if="item.summary && item.summary !== item.title">{{ item.summary }}</small></span>
+            <span><b>{{ chatTitle(item.title) }}</b><small v-if="item.summary && item.summary !== item.title">{{ item.summary }}</small></span>
           </button>
-          <button v-if="!selecting" type="button" class="icon-button remove" :aria-label="`Excluir ${item.title}`" title="Excluir conversa" @click="emit('delete', item)"><i class="icon-[lucide--trash-2]" /></button>
+          <button v-if="!selecting" type="button" class="icon-button remove" :aria-label="t('chat.deleteNamed', { title: chatTitle(item.title) })" :title="t('chat.deleteChat')" @click="emit('delete', item)"><i class="icon-[lucide--trash-2]" /></button>
         </div>
       </section>
-      <p v-if="!sessions.length" class="none">Nenhuma conversa geral ainda.</p>
+      <p v-if="!sessions.length" class="none">{{ t("chat.noGeneral") }}</p>
     </div>
     <footer v-if="sessions.length">
       <template v-if="selecting">
-        <button type="button" class="action-link" @click="emit('toggle-all')">{{ allSelected ? "Limpar" : "Todas" }}</button>
-        <button type="button" class="action-link danger" :disabled="!selectedIds.size" @click="emit('delete-selected')">Excluir {{ selectedIds.size || "" }}</button>
+        <button type="button" class="action-link" @click="emit('toggle-all')">{{ allSelected ? t("chat.clearSelection") : t("chat.selectAll") }}</button>
+        <button type="button" class="action-link danger" :disabled="!selectedIds.size" @click="emit('delete-selected')">{{ t("chat.deleteCount", { count: selectedIds.size || "" }) }}</button>
       </template>
-      <button type="button" class="action-link" :aria-pressed="selecting" @click="emit('toggle-selecting')">{{ selecting ? "Cancelar" : "Selecionar várias" }}</button>
+      <button type="button" class="action-link" :aria-pressed="selecting" @click="emit('toggle-selecting')">{{ selecting ? t("common.cancel") : t("chat.selectMany") }}</button>
     </footer>
   </aside>
 </template>

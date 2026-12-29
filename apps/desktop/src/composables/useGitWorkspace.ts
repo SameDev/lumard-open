@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { computed, ref } from "vue";
 import {
   gitBranchesSchema,
@@ -63,7 +64,7 @@ export function useGitWorkspace(projectId: () => string) {
     } catch (cause) {
       if (sequence !== refreshSequence) return;
       status.value = null;
-      error.value = cause instanceof Error ? cause.message : "Falha ao ler o Git.";
+      error.value = cause instanceof Error ? cause.message : t("git.readFailed");
     } finally {
       if (sequence === refreshSequence) loading.value = false;
     }
@@ -75,7 +76,7 @@ export function useGitWorkspace(projectId: () => string) {
     try {
       await run();
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : "Falha na operação de Git.";
+      error.value = cause instanceof Error ? cause.message : t("git.operationFailed");
     } finally {
       busy.value = false;
     }
@@ -96,7 +97,7 @@ export function useGitWorkspace(projectId: () => string) {
     } catch (cause) {
       if (sequence !== diffSequence) return;
       diff.value = null;
-      error.value = cause instanceof Error ? cause.message : "Falha ao ler o diff.";
+      error.value = cause instanceof Error ? cause.message : t("git.diffFailed");
     }
   }
 
@@ -130,7 +131,7 @@ export function useGitWorkspace(projectId: () => string) {
       historyHasMore.value = page.hasMore;
     } catch (cause) {
       if (sequence !== historySequence) return;
-      error.value = cause instanceof Error ? cause.message : "Falha ao ler o histórico.";
+      error.value = cause instanceof Error ? cause.message : t("git.historyFailed");
     }
   }
 
@@ -144,7 +145,7 @@ export function useGitWorkspace(projectId: () => string) {
     } catch (cause) {
       if (sequence !== diffSequence) return;
       commitFiles.value = null;
-      error.value = cause instanceof Error ? cause.message : "Falha ao ler o commit.";
+      error.value = cause instanceof Error ? cause.message : t("git.commitFailed");
     }
   }
 
@@ -157,7 +158,7 @@ export function useGitWorkspace(projectId: () => string) {
     } catch (cause) {
       if (sequence !== diffSequence) return;
       commitDiff.value = null;
-      error.value = cause instanceof Error ? cause.message : "Falha ao ler o diff do commit.";
+      error.value = cause instanceof Error ? cause.message : t("git.commitDiffFailed");
     }
   }
 
@@ -203,8 +204,8 @@ export function useGitWorkspace(projectId: () => string) {
     });
   }
 
-  const pull = () => confirmedSync("pull", "Pull", "Atualizar a branch atual com o remoto? Só avança (fast-forward); se divergiu, nada é alterado.");
-  const push = () => confirmedSync("push", "Push", "Enviar os commits da branch atual para o remoto? Nunca é forçado.");
+  const pull = () => confirmedSync("pull", "Pull", t("git.pullMessage"));
+  const push = () => confirmedSync("push", "Push", t("git.pushMessage"));
 
   async function confirmedAction(path: string, title: string, description: string, label = title) {
     const accepted = await confirmDialog({ title, message: description, confirmLabel: label });
@@ -215,27 +216,27 @@ export function useGitWorkspace(projectId: () => string) {
     });
   }
 
-  const continueOperation = () => confirmedAction("continue", "Continuar operação", "O Git vai finalizar o merge/rebase com os arquivos resolvidos. Revise os conflitos antes de confirmar.");
-  const abortOperation = () => confirmedAction("abort", "Abortar operação", "O Git vai desfazer o merge/rebase em andamento e restaurar o estado anterior.");
-  const stash = () => confirmedAction("stash", "Guardar mudanças", "Guardar mudanças staged, unstaged e arquivos novos em um stash local?");
-  const discard = () => confirmedAction("discard", "Descartar mudanças", "Descartar todas as mudanças da árvore e arquivos novos? Antes, o Lumard salva um patch e cópias dos arquivos em ~/.local/share/lumard/discarded/.", "Descartar");
+  const continueOperation = () => confirmedAction("continue", t("git.continueTitle"), t("git.continueMessage"));
+  const abortOperation = () => confirmedAction("abort", t("git.abortTitle"), t("git.abortMessage"));
+  const stash = () => confirmedAction("stash", t("git.stashTitle"), t("git.stashMessage"));
+  const discard = () => confirmedAction("discard", t("git.discardTitle"), t("git.discardMessage"), t("runs.discard"));
 
   async function loadConflict(path: string) {
     try {
       const result = await request<ConflictFile>(`${base()}/conflicts${scoped({ path })}`);
       conflictFile.value = result;
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : "Não foi possível ler os trechos em conflito.";
+      error.value = cause instanceof Error ? cause.message : t("git.conflictsFailed");
       conflictFile.value = null;
     }
   }
 
   async function resolveHunk(path: string, index: number, choice: "ours" | "theirs" | "custom", content?: string) {
-    const selected = choice === "ours" ? "nosso lado" : choice === "theirs" ? "lado deles" : "texto editado";
+    const selected = choice === "ours" ? t("git.oursLower") : choice === "theirs" ? t("git.theirsLower") : t("git.editedText");
     const accepted = await confirmDialog({
-      title: "Resolver trecho de conflito?",
-      message: `O trecho ${index + 1} de ${path} será substituído por ${selected}. O arquivo atual será salvo em backup.`,
-      confirmLabel: "Resolver trecho"
+      title: t("git.resolveHunkTitle"),
+      message: t("git.resolveHunkMessage", { index: index + 1, path, selected }),
+      confirmLabel: t("git.resolveHunk")
     });
     if (!accepted) return;
     await act(async () => {
@@ -249,12 +250,12 @@ export function useGitWorkspace(projectId: () => string) {
 
   async function resolveWithAgent(agent: string, isolated = true) {
     if (agent === "agy") {
-      const accepted = await confirmDialog({ title: "Antigravity", message: "Antigravity inicia com --dangerously-skip-permissions. Ele pode executar comandos sem pedir aprovação. Quer iniciar a resolução dos conflitos?", confirmLabel: "Iniciar Antigravity" });
+      const accepted = await confirmDialog({ title: "Antigravity", message: t("git.antigravityMessage"), confirmLabel: t("git.startAntigravity") });
       if (!accepted) return;
     }
     await act(async () => {
       const result = await request<Record<string, unknown>>(`${base()}/resolve-agent`, { method: "POST", body: withRepo({ agent, isolated }) });
-      syncOutput.value = `Agente iniciado ${isolated ? "em worktree isolado" : "no repositório atual"} para resolver os conflitos. ${String(result.summary ?? "")}`.trim();
+      syncOutput.value = t("git.resolverStarted", { place: isolated ? t("git.inWorktree") : t("git.inRepository"), warnings: String(result.summary ?? "") }).trim();
     });
   }
 

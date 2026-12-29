@@ -1,3 +1,4 @@
+use lumard_language::trf;
 use std::collections::HashMap;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::{Path, PathBuf};
@@ -276,7 +277,14 @@ fn question_text(payload: &Value) -> Option<String> {
     let text = |pointer: &str| clean_text(payload.pointer(pointer)?.as_str()?);
     text("/message")
         .or_else(|| text("/toolCall/args/questions/0/question"))
-        .or_else(|| text("/tool_name").map(|tool| format!("quer permissão para usar {tool}")))
+        .or_else(|| {
+            text("/tool_name").map(|tool| {
+                trf!(
+                    "quer permissão para usar {tool}",
+                    "wants permission to use {tool}"
+                )
+            })
+        })
 }
 
 /// The newest file says what the session is doing. Files older than the
@@ -479,7 +487,11 @@ fn scan(dir: &Path) -> Vec<Found> {
             if let Some(request) = &permission {
                 signals.state = SessionState::NeedsYou;
                 signals.since = Some(request.since);
-                signals.question = Some(format!("quer permissão para usar {}", request.tool));
+                signals.question = Some(trf!(
+                    "quer permissão para usar {}",
+                    "wants permission to use {}",
+                    request.tool
+                ));
             }
             let running = permission.is_none() && signals.since.is_some_and(runs);
             Some(Found {

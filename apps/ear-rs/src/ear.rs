@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -86,18 +87,31 @@ impl BargeIn {
 }
 
 const ACK_AFTER: Duration = Duration::from_millis(1_500);
-const ACK_PHRASES: &[&str] = &[
-    "Deixa comigo.",
-    "Um momento.",
-    "Já vejo isso.",
-    "Certo, um instante.",
-];
+fn ack_phrases() -> [&'static str; 4] {
+    tr(
+        [
+            "Deixa comigo.",
+            "Um momento.",
+            "Já vejo isso.",
+            "Certo, um instante.",
+        ],
+        [
+            "Leave it to me.",
+            "One moment.",
+            "Let me see.",
+            "Right, just a second.",
+        ],
+    )
+}
 
 /// Synthesizes the acknowledgement phrases once, in the background, so
-/// playing one later costs nothing. Retries while the Core is starting.
+/// playing one later costs nothing. Retries while the Core is starting, and
+/// replaces the previous ones when the language changes.
 fn prepare_acks(core: CoreClient, data_dir: PathBuf, ready: Arc<Mutex<Vec<PathBuf>>>) {
+    let phrases = ack_phrases();
+    ready.lock().expect("ack list mutex poisoned").clear();
     tokio::spawn(async move {
-        for (index, phrase) in ACK_PHRASES.iter().enumerate() {
+        for (index, phrase) in phrases.iter().enumerate() {
             for _ in 0..20 {
                 if let Ok(audio) = core.speak(phrase).await {
                     let name = format!("ear-ack-{index}.{}", audio.extension);
@@ -213,6 +227,9 @@ impl Ear {
             config.wake_min_scores,
         )?;
         let core = CoreClient::new(config.core_url.clone(), token);
+        if let Some(language) = core.language().await {
+            lumard_language::set_code(&language);
+        }
         let chime_path = write_temp(&config.data_dir, "ear-chime.wav", &chime_wav())?;
         let heard_path = write_temp(&config.data_dir, "ear-heard.wav", &heard_wav())?;
         let closed_path = write_temp(&config.data_dir, "ear-closed.wav", &closed_wav())?;
@@ -283,6 +300,17 @@ impl Ear {
                     }
                     CoreSignal::Alert(_) => {}
                     CoreSignal::Command(command) => ear.on_command(&command)?,
+                    CoreSignal::Language(language) => {
+                        let before = lumard_language::is_english();
+                        lumard_language::set_code(&language);
+                        if lumard_language::is_english() != before {
+                            prepare_acks(
+                                ear.core.clone(),
+                                ear.config.data_dir.clone(),
+                                ear.acks.clone(),
+                            );
+                        }
+                    }
                 },
                 _ = toggle_mute.recv() => ear.toggle_mute()?,
                 _ = push_to_talk.recv() => ear.push_to_talk(),
@@ -804,7 +832,17 @@ fn is_stop_request(text: &str) -> bool {
     let normalized = text.trim().trim_end_matches(['.', '!', '?']).to_lowercase();
     matches!(
         normalized.as_str(),
-        "pare" | "para" | "pare de falar" | "para de falar" | "silêncio" | "silencio"
+        "pare"
+            | "para"
+            | "pare de falar"
+            | "para de falar"
+            | "silêncio"
+            | "silencio"
+            | "stop"
+            | "stop talking"
+            | "be quiet"
+            | "quiet"
+            | "silence"
     )
 }
 
@@ -822,7 +860,10 @@ async fn run_voice_turn(
     let text = match core.transcribe(wav).await {
         Ok(text) => text,
         Err(error) => {
-            let notice = format!("Não consegui transcrever: {error}");
+            let notice = trf!(
+                "Não consegui transcrever: {error}",
+                "I could not transcribe: {error}"
+            );
             speak_tail(core, outcomes, &notice, epoch, true).await;
             return;
         }
@@ -843,8 +884,12 @@ async fn run_voice_turn(
         return;
     }
     tracing::info!(chars = text.chars().count(), "pedido transcrito");
-    core.publish_state("thinking", Some(&format!("Você: {text}")), false)
-        .await;
+    core.publish_state(
+        "thinking",
+        Some(&trf!("Você: {text}", "You: {text}")),
+        false,
+    )
+    .await;
 
     let (sentences_tx, sentences_rx) = mpsc::unbounded_channel::<String>();
     let spoke = Arc::new(AtomicBool::new(false));
@@ -892,7 +937,10 @@ async fn run_voice_turn(
             tracing::debug!(error = %error, "streaming indisponível; usando o pedido simples");
             let reply = match core.turn(&text).await {
                 Ok(result) => spoken_reply(&result),
-                Err(error) => format!("Não consegui falar com o núcleo: {error}"),
+                Err(error) => trf!(
+                    "Não consegui falar com o núcleo: {error}",
+                    "I could not reach the core: {error}"
+                ),
             };
             core.publish_state("thinking", Some(&reply), false).await;
             speak_tail(core, outcomes, &reply, epoch, true).await;

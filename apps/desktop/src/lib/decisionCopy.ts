@@ -1,3 +1,4 @@
+import { t, type MessageKey } from "../i18n/index.js";
 type Arguments = Record<string, unknown>;
 
 const headlineMax = 60;
@@ -20,77 +21,78 @@ function choice(args: Arguments, name: string, options: Record<string, string>, 
 }
 
 const agents: Record<string, string> = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode", agy: "Antigravity" };
-const agentName = (args: Arguments) => choice(args, "agent", agents, "um agente");
+const agentName = (args: Arguments) => choice(args, "agent", agents, t("headlines.someAgent"));
 
 const headlines: Record<string, (args: Arguments) => string> = {
-  "agent.delegate": (args) => `Delegar uma tarefa para ${agentName(args)}?`,
-  "agent.handoff": (args) => `Passar a sessão para ${agentName(args)}?`,
-  "agent.open_diagnostics": (args) => `Abrir ${agentName(args)} para investigar um problema?`,
-  "agent.open_project": (args) => `Abrir ${agentName(args)}?`,
-  "agent.read_terminal": () => "Ler a saída de um terminal?",
-  "agent.run_merge": () => "Juntar o trabalho do agente ao projeto?",
-  "agent.run_report": () => "Ler o relatório de um agente?",
-  "agent.run_stop": () => "Parar um agente?",
-  "agent.send_terminal_input": () => "Enviar texto para um terminal?",
-  "clickup.create_task": (args) => quoted(args, "name", "Criar no ClickUp a tarefa", "Criar uma tarefa no ClickUp?"),
-  "clickup.update_task_status": (args) => quoted(args, "status", "Mudar a tarefa do ClickUp para", "Mudar o status de uma tarefa do ClickUp?"),
-  "code.edit": (args) => quoted(args, "path", "Editar o arquivo", "Editar um arquivo de código?"),
-  "code.run": () => "Rodar um comando no projeto?",
-  "desktop.focus_window": (args) => quoted(args, "app", "Trazer para a frente a janela", "Trazer uma janela para a frente?"),
-  "desktop.open_app": (args) => quoted(args, "app", "Abrir o aplicativo", "Abrir um aplicativo?"),
-  "desktop.open_url": () => "Abrir um endereço no navegador?",
-  "desktop.set_workspace": (args) => (short(args, "number") ? `Ir para a área de trabalho ${short(args, "number")}?` : "Trocar de área de trabalho?"),
-  "filesystem.read_file": (args) => quoted(args, "path", "Ler o arquivo", "Ler um arquivo?"),
-  "filesystem.write_file": (args) => quoted(args, "path", "Gravar o arquivo", "Gravar um arquivo?"),
-  "focus.cancel": () => "Cancelar a sessão de foco?",
-  "focus.finish": () => "Encerrar a sessão de foco?",
-  "focus.pause": () => "Pausar a sessão de foco?",
-  "focus.resume": () => "Retomar a sessão de foco?",
-  "focus.start": (args) => quoted(args, "goal", "Iniciar foco em", "Iniciar uma sessão de foco?"),
-  "infra.container_action": (args) => quoted(args, "container", choice(args, "action", { start: "Iniciar o container", stop: "Parar o container", restart: "Reiniciar o container" }, "Mudar o estado do container"), "Mudar o estado de um container?"),
-  "infra.container_remove": (args) => quoted(args, "container", "Excluir o container", "Excluir um container?"),
-  "knowledge.add_source": () => "Adicionar uma fonte de conhecimento?",
-  "knowledge.index": () => "Atualizar o índice de conhecimento?",
-  "knowledge.remove_source": () => "Remover uma fonte de conhecimento?",
-  "knowledge.set_embedding_model": () => "Trocar o modelo do índice de conhecimento?",
-  "media.control": (args) => choice(args, "action", { pause: "Pausar a música?", resume: "Continuar a música?", next: "Pular para a próxima faixa?", previous: "Voltar para a faixa anterior?" }, "Controlar o Spotify?"),
-  "media.generate": () => "Gerar mídia em um serviço externo?",
-  "media.play_playlist": (args) => quoted(args, "playlist", "Tocar a playlist", "Tocar uma playlist?"),
-  "media.play_track": (args) => quoted(args, "track", "Tocar", "Tocar uma música?"),
-  "memory.forget": () => "Esquecer uma memória?",
-  "memory.save": (args) => quoted(args, "title", "Guardar na memória", "Guardar uma memória?"),
-  "obsidian.write_note": (args) => quoted(args, "path", "Gravar a nota", "Gravar uma nota no Obsidian?"),
-  "power.action": (args) => choice(args, "action", { poweroff: "Desligar este computador?", reboot: "Reiniciar este computador?", suspend: "Suspender este computador?" }, "Mudar a energia deste computador?"),
-  "power.cancel": () => "Cancelar o desligamento agendado?",
-  "power.wake_device": (args) => quoted(args, "device", "Ligar o computador", "Ligar outro computador da rede?"),
-  "process.kill": (args) => quoted(args, "name", "Encerrar o processo", "Encerrar um processo?"),
-  "project.update_path": () => "Mudar a pasta de um projeto?",
-  "protocol.delete_custom": () => "Apagar um protocolo?",
-  "protocol.save_custom": (args) => quoted(args, "name", "Salvar o protocolo", "Salvar um protocolo?"),
-  "routine_alert.save": (args) => quoted(args, "title", "Salvar o aviso", "Salvar um aviso de rotina?"),
-  "routine_alert.skip_today": (args) => (args.skip === false ? "Voltar a avisar hoje?" : "Pular um aviso só hoje?"),
-  "system.protocol": (args) => quoted(args, "protocol", "Rodar o protocolo", "Rodar um protocolo?"),
-  "task.create": (args) => quoted(args, "title", "Criar a tarefa", "Criar uma tarefa?"),
-  "task.update": (args) => choice(args, "status", { completed: "Concluir uma tarefa?", open: "Reabrir uma tarefa?" }, "Alterar uma tarefa?"),
-  "telegram.send_message": () => "Enviar uma mensagem no Telegram?",
-  "undo.apply": () => "Desfazer uma alteração de arquivo?"
+  "agent.delegate": (args) => t("headlines.delegate", { agent: agentName(args) }),
+  "agent.handoff": (args) => t("headlines.handoff", { agent: agentName(args) }),
+  "agent.open_diagnostics": (args) => t("headlines.openDiagnostics", { agent: agentName(args) }),
+  "agent.open_project": (args) => t("headlines.openAgent", { agent: agentName(args) }),
+  "agent.read_terminal": () => t("headlines.readTerminal"),
+  "agent.run_merge": () => t("headlines.mergeRun"),
+  "agent.run_report": () => t("headlines.runReport"),
+  "agent.run_stop": () => t("headlines.runStop"),
+  "agent.send_terminal_input": () => t("headlines.terminalInput"),
+  "clickup.create_task": (args) => quoted(args, "name", t("headlines.clickupCreateNamed"), t("headlines.clickupCreate")),
+  "clickup.update_task_status": (args) => quoted(args, "status", t("headlines.clickupStatusNamed"), t("headlines.clickupStatus")),
+  "code.edit": (args) => quoted(args, "path", t("headlines.editFileNamed"), t("headlines.editFile")),
+  "code.run": () => t("headlines.runCode"),
+  "desktop.focus_window": (args) => quoted(args, "app", t("headlines.focusWindowNamed"), t("headlines.focusWindow")),
+  "desktop.open_app": (args) => quoted(args, "app", t("headlines.openAppNamed"), t("headlines.openApp")),
+  "desktop.open_url": () => t("headlines.openUrl"),
+  "desktop.set_workspace": (args) => (short(args, "number") ? t("headlines.workspaceNumber", { number: short(args, "number") }) : t("headlines.workspace")),
+  "filesystem.read_file": (args) => quoted(args, "path", t("headlines.readFileNamed"), t("headlines.readFile")),
+  "filesystem.write_file": (args) => quoted(args, "path", t("headlines.writeFileNamed"), t("headlines.writeFile")),
+  "focus.cancel": () => t("headlines.focusCancel"),
+  "focus.finish": () => t("headlines.focusFinish"),
+  "focus.pause": () => t("headlines.focusPause"),
+  "focus.resume": () => t("headlines.focusResume"),
+  "focus.start": (args) => quoted(args, "goal", t("headlines.focusStartNamed"), t("headlines.focusStart")),
+  "infra.container_action": (args) => quoted(args, "container", choice(args, "action", { start: t("headlines.containerStart"), stop: t("headlines.containerStop"), restart: t("headlines.containerRestart") }, t("headlines.containerChangeNamed")), t("headlines.containerChange")),
+  "infra.container_remove": (args) => quoted(args, "container", t("headlines.containerRemoveNamed"), t("headlines.containerRemove")),
+  "knowledge.add_source": () => t("headlines.knowledgeAdd"),
+  "knowledge.index": () => t("headlines.knowledgeIndex"),
+  "knowledge.remove_source": () => t("headlines.knowledgeRemove"),
+  "knowledge.set_embedding_model": () => t("headlines.knowledgeModel"),
+  "media.control": (args) => choice(args, "action", { pause: t("headlines.mediaPause"), resume: t("headlines.mediaResume"), next: t("headlines.mediaNext"), previous: t("headlines.mediaPrevious") }, t("headlines.mediaControl")),
+  "media.generate": () => t("headlines.mediaGenerate"),
+  "media.play_playlist": (args) => quoted(args, "playlist", t("headlines.playlistNamed"), t("headlines.playlist")),
+  "media.play_track": (args) => quoted(args, "track", t("headlines.trackNamed"), t("headlines.track")),
+  "memory.forget": () => t("headlines.memoryForget"),
+  "memory.save": (args) => quoted(args, "title", t("headlines.memorySaveNamed"), t("headlines.memorySave")),
+  "obsidian.write_note": (args) => quoted(args, "path", t("headlines.noteNamed"), t("headlines.note")),
+  "power.action": (args) => choice(args, "action", { poweroff: t("headlines.powerOff"), reboot: t("headlines.powerReboot"), suspend: t("headlines.powerSuspend") }, t("headlines.power")),
+  "power.cancel": () => t("headlines.powerCancel"),
+  "power.wake_device": (args) => quoted(args, "device", t("headlines.wakeNamed"), t("headlines.wake")),
+  "process.kill": (args) => quoted(args, "name", t("headlines.killNamed"), t("headlines.kill")),
+  "project.update_path": () => t("headlines.projectPath"),
+  "protocol.delete_custom": () => t("headlines.protocolDelete"),
+  "protocol.save_custom": (args) => quoted(args, "name", t("headlines.protocolSaveNamed"), t("headlines.protocolSave")),
+  "routine_alert.save": (args) => quoted(args, "title", t("headlines.alertSaveNamed"), t("headlines.alertSave")),
+  "routine_alert.skip_today": (args) => (args.skip === false ? t("headlines.alertResume") : t("headlines.alertSkip")),
+  "system.protocol": (args) => quoted(args, "protocol", t("headlines.protocolRunNamed"), t("headlines.protocolRun")),
+  "task.create": (args) => quoted(args, "title", t("headlines.taskCreateNamed"), t("headlines.taskCreate")),
+  "task.update": (args) => choice(args, "status", { completed: t("headlines.taskComplete"), open: t("headlines.taskReopen") }, t("headlines.taskUpdate")),
+  "telegram.send_message": () => t("headlines.telegram"),
+  "undo.apply": () => t("headlines.undo")
 };
 
-const labels: Record<string, string> = {
-  acceptance: "Critérios de aceite", action: "Ação", agent: "Agente", app: "Aplicativo", args: "Argumentos", autoChecks: "Verificar ao terminar", autonomy: "Autonomia",
-  category: "Categoria", chatId: "Conversa", container: "Container", content: "Conteúdo", context: "Contexto", cycles: "Ciclos", deadline: "Limite", delaySeconds: "Espera (segundos)",
-  description: "Descrição", details: "Detalhes", device: "Computador", enabled: "Ligado", evidence: "Evidência", goal: "Objetivo", id: "Identificador", isolated: "Pasta isolada",
-  message: "Mensagem", model: "Modelo", name: "Nome", newString: "Texto novo", nextStep: "Próximo passo", note: "Nota", number: "Número", objective: "Objetivo", oldString: "Texto atual", outcome: "Resultado", path: "Caminho", phrases: "Frases",
-  playlist: "Playlist", priority: "Prioridade", program: "Programa", project: "Projeto", projectId: "Projeto (id)", projectName: "Projeto", prompt: "Pedido", protocol: "Protocolo", query: "Busca",
-  replaceAll: "Trocar todas", signal: "Sinal", site: "Site", source: "Origem", status: "Status", steps: "Passos", text: "Texto", timeOfDay: "Horário", title: "Título", track: "Música",
-  url: "Endereço", weekdays: "Dias da semana"
+const labels: Partial<Record<string, MessageKey>> = {
+  acceptance: "fields.acceptance", action: "fields.action", agent: "common.agent", app: "fields.app", args: "fields.args", autoChecks: "fields.autoChecks", autonomy: "fields.autonomy",
+  category: "fields.category", chatId: "fields.chatId", container: "fields.container", content: "fields.content", context: "fields.context", cycles: "focus.cycles", deadline: "fields.deadline", delaySeconds: "fields.delaySeconds",
+  description: "fields.description", details: "fields.details", device: "fields.device", enabled: "fields.enabled", evidence: "fields.evidence", goal: "focus.goal", id: "fields.id", isolated: "fields.isolated",
+  message: "routineAlerts.message", model: "common.model", name: "projects.name", newString: "fields.newString", nextStep: "focus.nextStep", note: "fields.note", number: "fields.number", objective: "focus.goal", oldString: "fields.oldString", outcome: "focus.result", path: "fields.path", phrases: "fields.phrases",
+  playlist: "fields.playlist", priority: "common.priority", program: "fields.program", project: "common.project", projectId: "fields.projectId", projectName: "common.project", prompt: "fields.prompt", protocol: "fields.protocol", query: "fields.query",
+  replaceAll: "fields.replaceAll", signal: "fields.signal", site: "fields.site", source: "fields.source", status: "fields.status", steps: "fields.steps", text: "fields.text", timeOfDay: "routineAlerts.time", title: "routineAlerts.titleField", track: "fields.track",
+  url: "fields.url", weekdays: "routineAlerts.weekdays"
 };
 
 /** A tool this list does not know keeps its real name, so nothing is described by guesswork. */
 export function decisionHeadline(toolName: string, args: Arguments): string {
-  return Object.hasOwn(headlines, toolName) ? headlines[toolName]!(args) : `Executar ${toolName}?`;
+  return Object.hasOwn(headlines, toolName) ? headlines[toolName]!(args) : t("headlines.unknown", { tool: toolName });
 }
 
 export function fieldLabel(name: string): string {
-  return Object.hasOwn(labels, name) ? labels[name]! : name;
+  const key = Object.hasOwn(labels, name) ? labels[name] : undefined;
+  return key ? t(key) : name;
 }

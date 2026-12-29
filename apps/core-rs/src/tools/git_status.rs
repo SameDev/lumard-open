@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::{tr, trf};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -67,7 +68,10 @@ impl LumardTool for GitStatusTool {
         "git.status"
     }
     fn description(&self) -> &'static str {
-        "Consulta branch e alterações locais do projeto."
+        tr(
+            "Consulta branch e alterações locais do projeto.",
+            "Checks the project's branch and local changes.",
+        )
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -83,7 +87,7 @@ impl LumardTool for GitStatusTool {
             "type": "object",
             "properties": {
                 "projectId": { "type": "string" },
-                "repo": { "type": "string", "description": "nome ou id de um repo do projeto; sem ele, consulta todos os repos do projeto" }
+                "repo": { "type": "string", "description": tr("nome ou id de um repo do projeto; sem ele, consulta todos os repos do projeto", "name or id of a repo of the project; without it, checks all repos of the project") }
             },
             "required": ["projectId"],
             "additionalProperties": false
@@ -94,15 +98,15 @@ impl LumardTool for GitStatusTool {
         let Ok(input) = serde_json::from_value::<Input>(input) else {
             return ToolOutcome::err(
                 "INVALID_TOOL_INPUT",
-                "projectId é obrigatório.",
-                "Entrada inválida.",
+                tr("projectId é obrigatório.", "projectId is required."),
+                tr("Entrada inválida.", "Invalid input."),
             );
         };
         let Some(project) = get_project(&self.services, &input.project_id) else {
             return ToolOutcome::err(
                 "PROJECT_NOT_FOUND",
-                "Projeto não encontrado.",
-                "Projeto não encontrado.",
+                tr("Projeto não encontrado.", "Project not found."),
+                tr("Projeto não encontrado.", "Project not found."),
             );
         };
         let selection = {
@@ -118,8 +122,11 @@ impl LumardTool for GitStatusTool {
         let Some((selected, has_repos)) = selection else {
             return ToolOutcome::err(
                 "REPO_NOT_FOUND",
-                "Repositório não encontrado neste projeto.",
-                "Repositório não encontrado.",
+                tr(
+                    "Repositório não encontrado neste projeto.",
+                    "Repository not found in this project.",
+                ),
+                tr("Repositório não encontrado.", "Repository not found."),
             );
         };
 
@@ -153,20 +160,25 @@ impl LumardTool for GitStatusTool {
             };
             return ToolOutcome::err(
                 code,
-                "Não foi possível consultar o estado do Git.",
-                "Falha ao consultar o Git.",
+                tr(
+                    "Não foi possível consultar o estado do Git.",
+                    "Could not read the Git state.",
+                ),
+                tr("Falha ao consultar o Git.", "Failed to query Git."),
             );
         }
 
         if !has_repos {
             let (label, status) = entries.remove(0);
             let clean = status.changed_files.is_empty();
-            let summary = format!(
+            let summary = trf!(
                 "{label}: {}, {} alteração(ões)",
-                status
-                    .branch
-                    .clone()
-                    .unwrap_or_else(|| "branch desconhecida".to_string()),
+                "{label}: {}, {} change(s)",
+                status.branch.clone().unwrap_or_else(|| tr(
+                    "branch desconhecida",
+                    "unknown branch"
+                )
+                .to_string()),
                 status.changed_files.len()
             );
             return ToolOutcome::ok(
@@ -185,8 +197,9 @@ impl LumardTool for GitStatusTool {
             .iter()
             .filter(|(_, status)| !status.changed_files.is_empty())
             .count();
-        let summary = format!(
+        let summary = trf!(
             "{}: {} repo(s), {} com alterações",
+            "{}: {} repo(s), {} with changes",
             project.name,
             entries.len(),
             dirty

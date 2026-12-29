@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -111,26 +112,35 @@ impl MediaGenerationClient {
 
     pub async fn load(&self, id: &str) -> Result<GeneratedMedia, String> {
         if !Self::valid_id(id) {
-            return Err("Identificador de mídia inválido.".into());
+            return Err(tr(
+                "Identificador de mídia inválido.",
+                "Invalid media identifier.",
+            )
+            .into());
         }
         let bytes = tokio::fs::read(self.root().join(format!("{id}.json")))
             .await
-            .map_err(|_| "Mídia não encontrada.")?;
-        serde_json::from_slice(&bytes).map_err(|_| "Registro de mídia inválido.".into())
+            .map_err(|_| tr("Mídia não encontrada.", "Media not found."))?;
+        serde_json::from_slice(&bytes)
+            .map_err(|_| tr("Registro de mídia inválido.", "Invalid media record.").into())
     }
 
     async fn save(&self, item: &GeneratedMedia) -> Result<(), String> {
-        tokio::fs::create_dir_all(self.root())
-            .await
-            .map_err(|_| "Não foi possível criar a pasta de mídia.")?;
-        let bytes = serde_json::to_vec(item).map_err(|_| "Falha ao serializar mídia.")?;
+        tokio::fs::create_dir_all(self.root()).await.map_err(|_| {
+            tr(
+                "Não foi possível criar a pasta de mídia.",
+                "Could not create the media folder.",
+            )
+        })?;
+        let bytes = serde_json::to_vec(item)
+            .map_err(|_| tr("Falha ao serializar mídia.", "Failed to serialize media."))?;
         let temporary = self.root().join(format!("{}.{}.tmp", item.id, new_id()));
         tokio::fs::write(&temporary, bytes)
             .await
-            .map_err(|_| "Falha ao salvar mídia.")?;
+            .map_err(|_| tr("Falha ao salvar mídia.", "Failed to save media."))?;
         tokio::fs::rename(temporary, self.root().join(format!("{}.json", item.id)))
             .await
-            .map_err(|_| "Falha ao salvar mídia.".into())
+            .map_err(|_| tr("Falha ao salvar mídia.", "Failed to save media.").into())
     }
 
     pub async fn list(&self, session_id: Option<&str>) -> Vec<Value> {
@@ -159,12 +169,18 @@ impl MediaGenerationClient {
     pub async fn content(&self, id: &str) -> Result<(String, Vec<u8>), String> {
         let item = self.load(id).await?;
         if item.status != "completed" {
-            return Err("A mídia ainda não está pronta.".into());
+            return Err(tr(
+                "A mídia ainda não está pronta.",
+                "The media is not ready yet.",
+            )
+            .into());
         }
-        let mime = item.mime_type.ok_or("Mídia sem formato.")?;
+        let mime = item
+            .mime_type
+            .ok_or(tr("Mídia sem formato.", "Media without a format."))?;
         let bytes = tokio::fs::read(self.root().join(format!("{id}.bin")))
             .await
-            .map_err(|_| "Arquivo não encontrado.")?;
+            .map_err(|_| tr("Arquivo não encontrado.", "File not found."))?;
         Ok((mime, bytes))
     }
 
@@ -176,7 +192,7 @@ impl MediaGenerationClient {
         while let Some(entry) = entries
             .next_entry()
             .await
-            .map_err(|_| "Falha ao ler mídias.")?
+            .map_err(|_| tr("Falha ao ler mídias.", "Failed to read media."))?
         {
             let name = entry.file_name().to_string_lossy().to_string();
             let Some(id) = name.strip_suffix(".json") else {
@@ -187,7 +203,7 @@ impl MediaGenerationClient {
             };
             if item.status == "pending" && item.remote_id.is_none() {
                 item.status = "failed".into();
-                item.error = Some("A geração foi interrompida antes de salvar o resultado. O pedido não foi reenviado automaticamente.".into());
+                item.error = Some(tr("A geração foi interrompida antes de salvar o resultado. O pedido não foi reenviado automaticamente.", "The generation was interrupted before saving the result. The request was not sent again automatically.").into());
                 self.save(&item).await?;
                 recovered.push(item);
             }
@@ -204,10 +220,14 @@ impl MediaGenerationClient {
         let (base, key) = match provider {
             "openai" => (&self.config.openai_base_url, &self.config.openai_api_key),
             "gemini" => (&self.config.gemini_base_url, &self.config.gemini_api_key),
-            _ => return Err("Provedor de mídia inválido.".into()),
+            _ => return Err(tr("Provedor de mídia inválido.", "Invalid media provider.").into()),
         };
         if key.trim().is_empty() {
-            return Err("Configure a chave de API deste provedor.".into());
+            return Err(tr(
+                "Configure a chave de API deste provedor.",
+                "Set the API key of this provider.",
+            )
+            .into());
         }
         let request = self
             .client
@@ -224,7 +244,7 @@ impl MediaGenerationClient {
             .request(provider, reqwest::Method::GET, path)?
             .send()
             .await
-            .map_err(|_| "Falha ao baixar mídia.")?;
+            .map_err(|_| tr("Falha ao baixar mídia.", "Failed to download media."))?;
         let authenticated_origin = response.url().origin();
         for _ in 0..3 {
             if !response.status().is_redirection() {
@@ -234,11 +254,14 @@ impl MediaGenerationClient {
                 .headers()
                 .get(reqwest::header::LOCATION)
                 .and_then(|h| h.to_str().ok())
-                .ok_or("Redirecionamento de mídia inválido.")?;
+                .ok_or(tr(
+                    "Redirecionamento de mídia inválido.",
+                    "Invalid media redirect.",
+                ))?;
             let url = response
                 .url()
                 .join(location)
-                .map_err(|_| "Endereço de mídia inválido.")?;
+                .map_err(|_| tr("Endereço de mídia inválido.", "Invalid media address."))?;
             let same_origin = url.origin() == response.url().origin();
             let host = url.host_str().unwrap_or_default();
             let trusted_storage = host == "storage.googleapis.com"
@@ -247,9 +270,11 @@ impl MediaGenerationClient {
                 || host.ends_with(".oaiusercontent.com")
                 || host == "cdn.openai.com";
             if !same_origin && (url.scheme() != "https" || !trusted_storage) {
-                return Err(
-                    "O provedor redirecionou a mídia para um endereço não permitido.".into(),
-                );
+                return Err(tr(
+                    "O provedor redirecionou a mídia para um endereço não permitido.",
+                    "The provider redirected the media to an address that is not allowed.",
+                )
+                .into());
             }
             let attach_credentials = url.origin() == authenticated_origin;
             let mut request = self.client.get(url);
@@ -260,30 +285,45 @@ impl MediaGenerationClient {
                     request.header("x-goog-api-key", &self.config.gemini_api_key)
                 };
             }
-            response = request.send().await.map_err(|_| "Falha ao baixar mídia.")?;
+            response = request
+                .send()
+                .await
+                .map_err(|_| tr("Falha ao baixar mídia.", "Failed to download media."))?;
         }
-        Err("Redirecionamentos demais ao baixar mídia.".into())
+        Err(tr(
+            "Redirecionamentos demais ao baixar mídia.",
+            "Too many redirects while downloading media.",
+        )
+        .into())
     }
 
     async fn bytes(response: reqwest::Response) -> Result<Vec<u8>, String> {
         if !response.status().is_success() {
-            return Err(format!("O provedor recusou a geração (HTTP {}). Verifique acesso ao modelo, saldo e limites na conta.", response.status()));
+            return Err(trf!("O provedor recusou a geração (HTTP {}). Verifique acesso ao modelo, saldo e limites na conta.", "The provider refused the generation (HTTP {}). Check model access, balance and limits of the account.", response.status()));
         }
         if response
             .content_length()
             .is_some_and(|n| n > MAX_MEDIA_BYTES as u64)
         {
-            return Err("Mídia excede o limite de 100 MB.".into());
+            return Err(tr(
+                "Mídia excede o limite de 100 MB.",
+                "Media is over the 100 MB limit.",
+            )
+            .into());
         }
         let mut response = response;
         let mut data = Vec::new();
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|_| "Falha ao receber mídia.")?
+            .map_err(|_| tr("Falha ao receber mídia.", "Failed to receive media."))?
         {
             if data.len() + chunk.len() > MAX_MEDIA_BYTES {
-                return Err("Mídia excede o limite de 100 MB.".into());
+                return Err(tr(
+                    "Mídia excede o limite de 100 MB.",
+                    "Media is over the 100 MB limit.",
+                )
+                .into());
             }
             data.extend_from_slice(&chunk);
         }
@@ -300,11 +340,20 @@ impl MediaGenerationClient {
         }
         let response = request.send().await.map_err(|error| {
             if error.is_timeout() {
-                "O provedor de mídia excedeu o tempo limite. O pedido não foi reenviado."
+                tr(
+                    "O provedor de mídia excedeu o tempo limite. O pedido não foi reenviado.",
+                    "The media provider went over the time limit. The request was not sent again.",
+                )
             } else if error.is_connect() {
-                "Não foi possível conectar ao provedor de mídia."
+                tr(
+                    "Não foi possível conectar ao provedor de mídia.",
+                    "Could not connect to the media provider.",
+                )
             } else {
-                "Falha ao enviar a solicitação ao provedor de mídia."
+                tr(
+                    "Falha ao enviar a solicitação ao provedor de mídia.",
+                    "Failed to send the request to the media provider.",
+                )
             }
         })?;
         tracing::info!(
@@ -317,7 +366,13 @@ impl MediaGenerationClient {
             "resposta do provedor de mídia"
         );
         let data = Self::bytes(response).await?;
-        serde_json::from_slice(&data).map_err(|_| "Resposta inválida do provedor de mídia.".into())
+        serde_json::from_slice(&data).map_err(|_| {
+            tr(
+                "Resposta inválida do provedor de mídia.",
+                "Invalid answer from the media provider.",
+            )
+            .into()
+        })
     }
 
     async fn finish(
@@ -335,7 +390,11 @@ impl MediaGenerationClient {
             _ => false,
         };
         if !valid || data.len() > MAX_MEDIA_BYTES {
-            return Err("O provedor retornou um arquivo de mídia inválido.".into());
+            return Err(tr(
+                "O provedor retornou um arquivo de mídia inválido.",
+                "The provider returned an invalid media file.",
+            )
+            .into());
         }
         let path = self.root().join(format!("{}.bin", item.id));
         let mut file = tokio::fs::OpenOptions::new()
@@ -343,10 +402,18 @@ impl MediaGenerationClient {
             .create_new(true)
             .open(path)
             .await
-            .map_err(|_| "Falha ao salvar arquivo de mídia.")?;
-        file.write_all(&data)
-            .await
-            .map_err(|_| "Falha ao salvar arquivo de mídia.")?;
+            .map_err(|_| {
+                tr(
+                    "Falha ao salvar arquivo de mídia.",
+                    "Failed to save the media file.",
+                )
+            })?;
+        file.write_all(&data).await.map_err(|_| {
+            tr(
+                "Falha ao salvar arquivo de mídia.",
+                "Failed to save the media file.",
+            )
+        })?;
         item.mime_type = Some(mime.to_string());
         item.status = "completed".into();
         self.save(item).await
@@ -361,8 +428,10 @@ impl MediaGenerationClient {
         session_id: Option<String>,
         source_message_id: Option<String>,
     ) -> Result<GeneratedMedia, String> {
-        let kind =
-            generation_kind(provider, model).ok_or("Este modelo não é de geração de mídia.")?;
+        let kind = generation_kind(provider, model).ok_or(tr(
+            "Este modelo não é de geração de mídia.",
+            "This model is not a media generation model.",
+        ))?;
         if prompt.trim().is_empty()
             || prompt.chars().count() > 4000
             || model.len() > 160
@@ -370,10 +439,14 @@ impl MediaGenerationClient {
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b"-._".contains(&b))
         {
-            return Err("Modelo ou descrição de mídia inválidos (máximo 4000 caracteres).".into());
+            return Err(tr(
+                "Modelo ou descrição de mídia inválidos (máximo 4000 caracteres).",
+                "Invalid media model or description (4000 characters at most).",
+            )
+            .into());
         }
         if provider == "gemini" && model.starts_with("veo-") {
-            return Err("A API Gemini encerrou o Veo Preview. Selecione um modelo Gemini Omni disponível no catálogo.".into());
+            return Err(tr("A API Gemini encerrou o Veo Preview. Selecione um modelo Gemini Omni disponível no catálogo.", "The Gemini API shut down Veo Preview. Pick a Gemini Omni model available in the catalog.").into());
         }
         let mut item = GeneratedMedia {
             id: new_id(),
@@ -395,7 +468,7 @@ impl MediaGenerationClient {
         )
         .await
         .unwrap_or_else(|_| {
-            Err("A geração excedeu 4 minutos sem resultado. O pedido não foi reenviado.".into())
+            Err(tr("A geração excedeu 4 minutos sem resultado. O pedido não foi reenviado.", "The generation went over 4 minutes without a result. The request was not sent again.").into())
         });
         if let Err(error) = result {
             item.status = "failed".into();
@@ -415,7 +488,7 @@ impl MediaGenerationClient {
         if item.provider_id == "openai" {
             match item.kind.as_str() {
                 "audio" => {
-                    let response = self.request("openai", POST, "/audio/speech")?.json(&json!({"model": item.model, "input": prompt, "voice": voice.unwrap_or("alloy"), "response_format": "wav"})).send().await.map_err(|_| "Falha na síntese de voz.")?;
+                    let response = self.request("openai", POST, "/audio/speech")?.json(&json!({"model": item.model, "input": prompt, "voice": voice.unwrap_or("alloy"), "response_format": "wav"})).send().await.map_err(|_| tr("Falha na síntese de voz.", "Speech synthesis failed."))?;
                     self.finish(item, "audio/wav", Self::bytes(response).await?)
                         .await
                 }
@@ -429,7 +502,10 @@ impl MediaGenerationClient {
                                 Self::valid_id(id)
                                     || id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
                             })
-                            .ok_or("Resposta de vídeo sem identificador.")?
+                            .ok_or(tr(
+                                "Resposta de vídeo sem identificador.",
+                                "Video answer without an identifier.",
+                            ))?
                             .into(),
                     );
                     self.save(item).await
@@ -449,7 +525,7 @@ impl MediaGenerationClient {
                         .pointer("/data/0/b64_json")
                         .and_then(Value::as_str)
                         .ok_or(
-                            "Resposta sem imagem; a geração pode ter sido bloqueada pelo provedor.",
+                            tr("Resposta sem imagem; a geração pode ter sido bloqueada pelo provedor.", "Answer without an image; the generation may have been blocked by the provider."),
                         )?;
                     self.finish(item, "image/png", decode(encoded)?).await
                 }
@@ -468,7 +544,7 @@ impl MediaGenerationClient {
             .await?;
             let prediction = payload
                 .pointer("/predictions/0")
-                .ok_or("Resposta sem imagem.")?;
+                .ok_or(tr("Resposta sem imagem.", "Answer without an image."))?;
             self.finish(
                 item,
                 prediction
@@ -479,7 +555,7 @@ impl MediaGenerationClient {
                     prediction
                         .get("bytesBase64Encoded")
                         .and_then(Value::as_str)
-                        .ok_or("Resposta sem imagem.")?,
+                        .ok_or(tr("Resposta sem imagem.", "Answer without an image."))?,
                 )?,
             )
             .await
@@ -497,8 +573,10 @@ impl MediaGenerationClient {
                     .json(&body),
             )
             .await?;
-            let output = interaction_output(&payload, &item.kind)
-                .ok_or("O provedor não retornou a mídia solicitada.")?;
+            let output = interaction_output(&payload, &item.kind).ok_or(tr(
+                "O provedor não retornou a mídia solicitada.",
+                "The provider did not return the requested media.",
+            ))?;
             if let Some(data) = output.get("data").and_then(Value::as_str) {
                 let default_mime = match item.kind.as_str() {
                     "video" => "video/mp4",
@@ -517,14 +595,14 @@ impl MediaGenerationClient {
                     .await;
             }
             if item.kind == "video" {
-                let uri = output
-                    .get("uri")
-                    .and_then(Value::as_str)
-                    .ok_or("Resposta sem arquivo de vídeo.")?;
+                let uri = output.get("uri").and_then(Value::as_str).ok_or(tr(
+                    "Resposta sem arquivo de vídeo.",
+                    "Answer without a video file.",
+                ))?;
                 item.remote_id = Some(gemini_file_name(uri)?);
                 return self.save(item).await;
             }
-            Err("Resposta sem dados de mídia.".into())
+            Err(tr("Resposta sem dados de mídia.", "Answer without media data.").into())
         } else {
             let config = if item.kind == "audio" {
                 json!({"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice.unwrap_or("Kore")}}}})
@@ -535,22 +613,26 @@ impl MediaGenerationClient {
             let parts = payload
                 .pointer("/candidates/0/content/parts")
                 .and_then(Value::as_array)
-                .ok_or("Resposta sem mídia; verifique o bloqueio de segurança do provedor.")?;
+                .ok_or(tr(
+                    "Resposta sem mídia; verifique o bloqueio de segurança do provedor.",
+                    "Answer without media; check the provider's safety block.",
+                ))?;
             let inline = parts
                 .iter()
                 .find_map(|p| p.get("inlineData").or_else(|| p.get("inline_data")))
-                .ok_or("Resposta sem mídia.")?;
+                .ok_or(tr("Resposta sem mídia.", "Answer without media."))?;
             let mime = inline
                 .get("mimeType")
                 .or_else(|| inline.get("mime_type"))
                 .and_then(Value::as_str)
-                .ok_or("Resposta sem formato de mídia.")?;
-            let mut data = decode(
-                inline
-                    .get("data")
-                    .and_then(Value::as_str)
-                    .ok_or("Resposta sem dados de mídia.")?,
-            )?;
+                .ok_or(tr(
+                    "Resposta sem formato de mídia.",
+                    "Answer without a media format.",
+                ))?;
+            let mut data = decode(inline.get("data").and_then(Value::as_str).ok_or(tr(
+                "Resposta sem dados de mídia.",
+                "Answer without media data.",
+            ))?)?;
             let mime = if item.kind == "audio"
                 && (mime.starts_with("audio/L16") || mime.starts_with("audio/pcm"))
             {
@@ -568,7 +650,7 @@ impl MediaGenerationClient {
         if item.status != "pending" {
             return Ok(item);
         }
-        let remote = item.remote_id.as_deref().ok_or("A geração foi interrompida antes de receber o identificador. Não será reenviada automaticamente.")?;
+        let remote = item.remote_id.as_deref().ok_or(tr("A geração foi interrompida antes de receber o identificador. Não será reenviada automaticamente.", "The generation was interrupted before getting an identifier. It will not be sent again automatically."))?;
         if item.provider_id == "openai" {
             let payload = Self::json(self.request(
                 "openai",
@@ -588,7 +670,13 @@ impl MediaGenerationClient {
                 }
                 Some("failed" | "expired") => {
                     item.status = "failed".into();
-                    item.error = Some("O provedor não concluiu o vídeo.".into());
+                    item.error = Some(
+                        tr(
+                            "O provedor não concluiu o vídeo.",
+                            "The provider did not finish the video.",
+                        )
+                        .into(),
+                    );
                     self.save(&item).await?;
                 }
                 _ => (),
@@ -614,7 +702,13 @@ impl MediaGenerationClient {
                 }
                 Some("FAILED") => {
                     item.status = "failed".into();
-                    item.error = Some("O provedor não concluiu o vídeo.".into());
+                    item.error = Some(
+                        tr(
+                            "O provedor não concluiu o vídeo.",
+                            "The provider did not finish the video.",
+                        )
+                        .into(),
+                    );
                     self.save(&item).await?;
                 }
                 _ => (),
@@ -638,26 +732,35 @@ fn encode_segment(value: &str) -> String {
 }
 fn decode(value: &str) -> Result<Vec<u8>, String> {
     if value.len() > MAX_MEDIA_BYTES * 4 / 3 + 4 {
-        return Err("Mídia excede o limite de 100 MB.".into());
+        return Err(tr(
+            "Mídia excede o limite de 100 MB.",
+            "Media is over the 100 MB limit.",
+        )
+        .into());
     }
     base64::engine::general_purpose::STANDARD
         .decode(value)
-        .map_err(|_| "Dados de mídia inválidos.".into())
+        .map_err(|_| tr("Dados de mídia inválidos.", "Invalid media data.").into())
 }
 fn gemini_file_name(uri: &str) -> Result<String, String> {
     let name = uri
         .strip_prefix("https://generativelanguage.googleapis.com/v1beta/")
         .unwrap_or(uri);
-    let id = name
-        .strip_prefix("files/")
-        .ok_or("Identificador de vídeo inválido.")?;
+    let id = name.strip_prefix("files/").ok_or(tr(
+        "Identificador de vídeo inválido.",
+        "Invalid video identifier.",
+    ))?;
     if id.is_empty()
         || id.len() > 160
         || !id
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
     {
-        return Err("Identificador de vídeo inválido.".into());
+        return Err(tr(
+            "Identificador de vídeo inválido.",
+            "Invalid video identifier.",
+        )
+        .into());
     }
     Ok(format!("files/{id}"))
 }
@@ -680,7 +783,7 @@ fn interaction_output<'a>(payload: &'a Value, kind: &str) -> Option<&'a Value> {
 }
 fn pcm_wav(pcm: &[u8]) -> Result<Vec<u8>, String> {
     if !pcm.len().is_multiple_of(2) || pcm.len() > MAX_MEDIA_BYTES - 44 {
-        return Err("Áudio PCM inválido.".into());
+        return Err(tr("Áudio PCM inválido.", "Invalid PCM audio.").into());
     }
     let len = pcm.len() as u32;
     let mut wav = Vec::with_capacity(pcm.len() + 44);

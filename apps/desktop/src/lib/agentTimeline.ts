@@ -1,3 +1,4 @@
+import { t, type MessageKey } from "../i18n/index.js";
 import type { AgentHistoryTurn } from "@lumard/contracts";
 import { agentNames, type MissionGroup, type MissionItem } from "./mission.js";
 
@@ -7,7 +8,7 @@ export interface TimelineRow { key: string; project: string; agent: string; grou
 export interface Timeline { hours: Array<{ label: string; left: number }>; now: number; rows: TimelineRow[] }
 
 const hourMs = 3_600_000;
-const labels: Record<TimelineRow["group"], string> = { needsYou: "Espera você", working: "Executando", done: "Pronto", open: "Aberto", past: "Encerrado" };
+const labels: Record<TimelineRow["group"], MessageKey> = { needsYou: "timeline.waiting", working: "timeline.running", done: "timeline.ready", open: "timeline.open", past: "timeline.closed" };
 const order: Array<TimelineRow["group"]> = ["needsYou", "working", "done", "open", "past"];
 
 /** Only what the Lumard saw: finished requests from the day's history plus the current stretch of each live session. */
@@ -26,10 +27,10 @@ export function buildTimeline(items: MissionItem[], turns: AgentHistoryTurn[], n
     const key = `${agent}:${project}`;
     const found = rows.get(key);
     if (found) {
-      if (order.indexOf(group) < order.indexOf(found.group)) Object.assign(found, { group, label: labels[group] });
+      if (order.indexOf(group) < order.indexOf(found.group)) Object.assign(found, { group, label: t(labels[group]) });
       return found;
     }
-    const row: TimelineRow = { key, project, agent: agentNames[agent] ?? agent, group, label: labels[group], segments: [] };
+    const row: TimelineRow = { key, project, agent: agentNames[agent] ?? agent, group, label: t(labels[group]), segments: [] };
     rows.set(key, row);
     return row;
   };

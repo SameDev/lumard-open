@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
@@ -146,14 +147,14 @@ async fn run_command(
             exit_code: None,
             timed_out: true,
             duration_ms: elapsed,
-            output: "tempo esgotado".to_string(),
+            output: tr("tempo esgotado", "timed out").to_string(),
         },
         Ok(Err(error)) => CheckResult {
             id: id.to_string(),
             exit_code: None,
             timed_out: false,
             duration_ms: elapsed,
-            output: format!("não consegui executar: {error}"),
+            output: trf!("não consegui executar: {error}", "could not run: {error}"),
         },
         Ok(Ok(output)) => {
             let mut text = String::from_utf8_lossy(&output.stdout).into_owned();

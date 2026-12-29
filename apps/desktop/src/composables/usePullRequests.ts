@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { onMounted, onUnmounted, ref } from "vue";
 import { pullStatusSchema, type PullStatus } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -29,7 +30,7 @@ export function usePullRequests() {
   async function setEnabled(enabled: boolean) {
     error.value = "";
     try { status.value = pullStatusSchema.parse(await request<unknown>("/v1/pull-requests", { method: "PUT", body: JSON.stringify({ enabled }) })); }
-    catch (cause) { error.value = cause instanceof Error ? cause.message : "Não foi possível mudar esta opção."; }
+    catch (cause) { error.value = cause instanceof Error ? cause.message : t("common.optionFailed"); }
     schedule();
   }
 

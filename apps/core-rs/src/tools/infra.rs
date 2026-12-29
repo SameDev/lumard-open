@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::{tr, trf};
 use serde_json::{json, Value};
 
 use crate::infra::{ContainerAction, InfraHub};
@@ -27,7 +28,7 @@ impl LumardTool for InfraStatusTool {
     }
 
     fn description(&self) -> &'static str {
-        "Lista os containers (Docker local e CasaOS) com estado, CPU e memória, mais CPU, RAM, disco e rede de cada máquina."
+        tr("Lista os containers (Docker local e CasaOS) com estado, CPU e memória, mais CPU, RAM, disco e rede de cada máquina.", "Lists the containers (local Docker and CasaOS) with state, CPU and memory, plus CPU, RAM, disk and network of each machine.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -57,7 +58,10 @@ impl LumardTool for InfraStatusTool {
             .sum();
         ToolOutcome::ok(
             serde_json::to_value(&snapshot).unwrap_or_else(|_| json!({})),
-            format!("{running} de {total} containers em execução"),
+            trf!(
+                "{running} de {total} containers em execução",
+                "{running} of {total} containers running"
+            ),
         )
     }
 }
@@ -69,7 +73,7 @@ impl LumardTool for InfraContainerActionTool {
     }
 
     fn description(&self) -> &'static str {
-        "Inicia, para ou reinicia um container do Docker (local ou do sistema, onde rodam os apps do CasaOS; source casaos age no Docker do sistema). Exige confirmação (GO)."
+        tr("Inicia, para ou reinicia um container do Docker (local ou do sistema, onde rodam os apps do CasaOS; source casaos age no Docker do sistema). Exige confirmação (GO).", "Starts, stops or restarts a Docker container (local or system, where the CasaOS apps run; source casaos acts on the system Docker). Requires confirmation (GO).")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -89,7 +93,7 @@ impl LumardTool for InfraContainerActionTool {
             "type": "object",
             "properties": {
                 "source": { "type": "string", "enum": ["docker", "docker-system", "casaos"] },
-                "container": { "type": "string", "description": "Nome ou id do container" },
+                "container": { "type": "string", "description": tr("Nome ou id do container", "Container name or id") },
                 "action": { "type": "string", "enum": ["start", "stop", "restart"] }
             },
             "required": ["source", "container", "action"],
@@ -104,8 +108,11 @@ impl LumardTool for InfraContainerActionTool {
         else {
             return ToolOutcome::err(
                 "INVALID_INPUT",
-                "action deve ser start, stop ou restart",
-                "Ação de container inválida",
+                tr(
+                    "action deve ser start, stop ou restart",
+                    "action must be start, stop or restart",
+                ),
+                tr("Ação de container inválida", "Invalid container action"),
             );
         };
         match self
@@ -115,7 +122,11 @@ impl LumardTool for InfraContainerActionTool {
         {
             Ok(name) => ToolOutcome::ok(
                 json!({ "container": name, "action": action.verb() }),
-                format!("Container {name}: {} concluído", action.verb()),
+                trf!(
+                    "Container {name}: {} concluído",
+                    "Container {name}: {} done",
+                    action.verb()
+                ),
             ),
             Err(message) => ToolOutcome::err("INFRA_ACTION_FAILED", message.clone(), message),
         }
@@ -129,7 +140,7 @@ impl LumardTool for InfraContainerRemoveTool {
     }
 
     fn description(&self) -> &'static str {
-        "Exclui um container do Docker que já está parado (docker rm, sem -f e sem apagar volumes). Ação perigosa: o usuário precisa digitar o nome da ferramenta para confirmar. Se estiver rodando, pare antes com infra.container_action."
+        tr("Exclui um container do Docker que já está parado (docker rm, sem -f e sem apagar volumes). Ação perigosa: o usuário precisa digitar o nome da ferramenta para confirmar. Se estiver rodando, pare antes com infra.container_action.", "Deletes a Docker container that is already stopped (docker rm, without -f and without deleting volumes). Dangerous action: the user has to type the tool name to confirm. If it is running, stop it first with infra.container_action.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -149,7 +160,7 @@ impl LumardTool for InfraContainerRemoveTool {
             "type": "object",
             "properties": {
                 "source": { "type": "string", "enum": ["docker", "docker-system", "casaos"] },
-                "container": { "type": "string", "description": "Nome ou id do container" }
+                "container": { "type": "string", "description": tr("Nome ou id do container", "Container name or id") }
             },
             "required": ["source", "container"],
             "additionalProperties": false
@@ -165,7 +176,7 @@ impl LumardTool for InfraContainerRemoveTool {
         {
             Ok(name) => ToolOutcome::ok(
                 json!({ "container": name, "action": "remove" }),
-                format!("Container {name} excluído"),
+                trf!("Container {name} excluído", "Container {name} deleted"),
             ),
             Err(message) => ToolOutcome::err("INFRA_ACTION_FAILED", message.clone(), message),
         }
@@ -179,7 +190,7 @@ impl LumardTool for InfraContainerProcessesTool {
     }
 
     fn description(&self) -> &'static str {
-        "Lista os processos que rodam dentro de um container (PID, usuário, CPU, memória, tempo, comando)."
+        tr("Lista os processos que rodam dentro de um container (PID, usuário, CPU, memória, tempo, comando).", "Lists the processes running inside a container (PID, user, CPU, memory, time, command).")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -199,7 +210,7 @@ impl LumardTool for InfraContainerProcessesTool {
             "type": "object",
             "properties": {
                 "source": { "type": "string", "enum": ["docker", "docker-system", "casaos"] },
-                "container": { "type": "string", "description": "Nome ou id do container" }
+                "container": { "type": "string", "description": tr("Nome ou id do container", "Container name or id") }
             },
             "required": ["source", "container"],
             "additionalProperties": false
@@ -215,7 +226,12 @@ impl LumardTool for InfraContainerProcessesTool {
         {
             Ok(processes) => ToolOutcome::ok(
                 json!({ "container": text("container"), "processes": processes }),
-                format!("{} processo(s) em {}", processes.len(), text("container")),
+                trf!(
+                    "{} processo(s) em {}",
+                    "{} process(es) in {}",
+                    processes.len(),
+                    text("container")
+                ),
             ),
             Err(message) => ToolOutcome::err("INFRA_PROCESSES_FAILED", message.clone(), message),
         }

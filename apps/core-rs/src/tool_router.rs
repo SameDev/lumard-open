@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::BTreeSet;
 
 use serde_json::{json, Value};
@@ -10,7 +11,8 @@ pub const ENABLE_GROUP_TOOL: &str = "tools.enable_group";
 
 struct ToolGroup {
     id: &'static str,
-    label: &'static str,
+    /// Portuguese, then English.
+    label: [&'static str; 2],
     prefixes: &'static [&'static str],
     keywords: &'static [&'static str],
 }
@@ -18,55 +20,55 @@ struct ToolGroup {
 const GROUPS: &[ToolGroup] = &[
     ToolGroup {
         id: "screen_panel",
-        label: "Mostrar um painel de texto na tela de voz (status, números)",
+        label: ["Mostrar um painel de texto na tela de voz (status, números)", "Show a text panel on the voice screen (status, numbers)"],
         prefixes: &["voice.show_panel"],
-        keywords: &["mostra na tela", "mostre na tela", "exibe na tela", "exiba na tela", "painel", "me mostra", "mostra pra mim", "mostra o status"],
+        keywords: &["mostra na tela", "mostre na tela", "exibe na tela", "exiba na tela", "painel", "me mostra", "mostra pra mim", "mostra o status", "show on screen", "on the screen", "show me", "panel"],
     },
     ToolGroup {
         id: "math",
-        label: "Matemática: calcular expressões e amostrar funções para gráficos",
+        label: ["Matemática: calcular expressões e amostrar funções para gráficos", "Math: calculate expressions and sample functions for charts"],
         prefixes: &["math"],
-        keywords: &["prisma", "matematica", "calculo", "equacao", "fracao", "adicao", "subtracao", "multiplicacao", "divisao", "porcentagem", "grafico", "derivada", "integral", "probabilidade", "quanto e", "quanto da", "calcule", "calcular", "seno", "cosseno", "tangente", "logaritmo"],
+        keywords: &["prisma", "matematica", "calculo", "equacao", "fracao", "adicao", "subtracao", "multiplicacao", "divisao", "porcentagem", "grafico", "derivada", "integral", "probabilidade", "quanto e", "quanto da", "calcule", "calcular", "seno", "cosseno", "tangente", "logaritmo", "math", "equation", "fraction", "percent", "derivative", "calculate", "how much is", "probability", "graph of", "logarithm", "cosine"],
     },
     ToolGroup {
         id: "media_generation",
-        label: "Gerar imagens, fala e vídeos com modelos OpenAI/Gemini",
+        label: ["Gerar imagens, fala e vídeos com modelos OpenAI/Gemini", "Generate images, speech and videos with OpenAI/Gemini models"],
         prefixes: &["media.generate", "media.get_result"],
-        keywords: &["imagem", "imagens", "image", "video", "audio", "tts", "gerar", "gere", "ilustrac", "narra", "sora", "banana", "imagen"],
+        keywords: &["imagem", "imagens", "image", "video", "audio", "tts", "gerar", "gere", "ilustrac", "narra", "sora", "banana", "imagen", "picture", "generate", " draw ", "illustrat", "narrat"],
     },
     ToolGroup {
         id: "tasks",
-        label: "Tarefas pessoais locais do Lumard: listar, criar e atualizar",
+        label: ["Tarefas pessoais locais do Lumard: listar, criar e atualizar", "Lumard's local personal tasks: list, create and update"],
         prefixes: &["task"],
-        keywords: &["tarefa", "task", "to do", "afazer", "pendenc"],
+        keywords: &["tarefa", "task", "to do", "afazer", "pendenc", "todo list"],
     },
     ToolGroup {
         id: "routine_alert",
-        label: "Avisos recorrentes da rotina do usuário (acordar, treino, encerrar trabalho, dormir): listar, criar e pular o dia",
+        label: ["Avisos recorrentes da rotina do usuário (acordar, treino, encerrar trabalho, dormir): listar, criar e pular o dia", "Recurring alerts for the user's routine (wake up, workout, end work, sleep): list, create and skip the day"],
         prefixes: &["routine_alert"],
-        keywords: &["rotina", "aviso", "avisos", "me avisa", "acordar", "dormir", "academia", "treino", "desacelerar", "pular o aviso"],
+        keywords: &["rotina", "aviso", "avisos", "me avisa", "acordar", "dormir", "academia", "treino", "desacelerar", "pular o aviso", "routine", "alert me", "notify me", "wake up", "bedtime", "workout", " gym ", "wind down", "skip the alert"],
     },
     ToolGroup {
         id: "focus",
-        label: "Sessões de foco do Lumard: planejar um bloco, iniciar, pausar, retomar, encerrar e ver quanto falta",
+        label: ["Sessões de foco do Lumard: planejar um bloco, iniciar, pausar, retomar, encerrar e ver quanto falta", "Lumard focus sessions: plan a block, start, pause, resume, finish and see how much time is left"],
         prefixes: &["focus"],
-        keywords: &["foco", "focar", "pomodoro", "ciclos", "bloco de trabalho", "quanto falta", "objetivo atual", "sessao de trabalho", "pausa longa", "descanso"],
+        keywords: &["foco", "focar", "pomodoro", "ciclos", "bloco de trabalho", "quanto falta", "objetivo atual", "sessao de trabalho", "pausa longa", "descanso", "focus", "cycles", "work block", "time is left", "time left", "current goal", "work session", "long break"],
     },
     ToolGroup {
         id: "agent",
-        label: "Terminais e delegações de agentes de código (Claude Code, Codex, OpenCode, Antigravity)",
+        label: ["Terminais e delegações de agentes de código (Claude Code, Codex, OpenCode, Antigravity)", "Terminals and delegations for coding agents (Claude Code, Codex, OpenCode, Antigravity)"],
         prefixes: &["agent"],
-        keywords: &["claude", "cloud", "caudi", "codex", "opencode", "agy", "antigravity", "terminal", "agente", "delega", "delegar", "delegação", "handoff", "continuar agente", "limite do agente", "limite de uso", "trocar agente", "implementa", "sessão do agente"],
+        keywords: &["claude", "cloud", "caudi", "codex", "opencode", "agy", "antigravity", "terminal", "agente", "delega", "delegar", "delegação", "handoff", "continuar agente", "limite do agente", "limite de uso", "trocar agente", "implementa", "sessão do agente", "agent", "delegate", "usage limit", "implement"],
     },
     ToolGroup {
         id: "code",
-        label: "Código: ler, buscar, editar arquivos de um projeto cadastrado e rodar lint/build/testes",
+        label: ["Código: ler, buscar, editar arquivos de um projeto cadastrado e rodar lint/build/testes", "Code: read, search and edit files of a registered project and run lint/build/tests"],
         prefixes: &["code"],
-        keywords: &["codigo", "implementa", "corrige", "conserta", "refator", "bug", "funcao", "componente", "teste", "lint", "build", "compila", "edita", "altera o arquivo"],
+        keywords: &["codigo", "implementa", "corrige", "conserta", "refator", "bug", "funcao", "componente", "teste", "lint", "build", "compila", "edita", "altera o arquivo", "code", " fix", "refactor", " function", "component", " test", "compile", " edit "],
     },
     ToolGroup {
         id: "github",
-        label: "GitHub: pull requests, issues e status de CI",
+        label: ["GitHub: pull requests, issues e status de CI", "GitHub: pull requests, issues and CI status"],
         prefixes: &["github"],
         keywords: &[
             "github",
@@ -78,42 +80,41 @@ const GROUPS: &[ToolGroup] = &[
             "issue",
             " ci ",
             "checks",
-            "pipeline",
-        ],
+            "pipeline"],
     },
     ToolGroup {
         id: "git",
-        label: "Git local: status e diff do projeto",
+        label: ["Git local: status e diff do projeto", "Local Git: project status and diff"],
         prefixes: &["git"],
-        keywords: &[" git", "diff", "branch", "commit", "alterac"],
+        keywords: &[" git", "diff", "branch", "commit", "alterac", " changes ", " changed "],
     },
     ToolGroup {
         id: "documents",
-        label: "Documentos locais: pesquisa lexical em projetos e notas",
+        label: ["Documentos locais: pesquisa lexical em projetos e notas", "Local documents: lexical search in projects and notes"],
         prefixes: &["documents"],
-        keywords: &["documento", "documentos", "manual", "documentação", "docs", "arquivo", "arquivos", "conteúdo do projeto"],
+        keywords: &["documento", "documentos", "manual", "documentação", "docs", "arquivo", "arquivos", "conteúdo do projeto", "document", " file ", " files "],
     },
     ToolGroup {
         id: "knowledge",
-        label: "Conhecimento local: fontes, indexação, embeddings e grafo",
+        label: ["Conhecimento local: fontes, indexação, embeddings e grafo", "Local knowledge: sources, indexing, embeddings and graph"],
         prefixes: &["knowledge"],
-        keywords: &["conhecimento local", "índice local", "indexar projetos", "grafo de código", "embeddings", "buscar nos projetos"],
+        keywords: &["conhecimento local", "índice local", "indexar projetos", "grafo de código", "embeddings", "buscar nos projetos", "local knowledge", "local index", "index projects", "index my projects", "code graph", "search my projects", "search the projects"],
     },
     ToolGroup {
         id: "obsidian",
-        label: "Obsidian: pesquisar, ler e escrever notas",
+        label: ["Obsidian: pesquisar, ler e escrever notas", "Obsidian: search, read and write notes"],
         prefixes: &["obsidian"],
-        keywords: &["obsidian", "nota", "vault", "anotac", "anote", "anota"],
+        keywords: &["obsidian", "nota", "vault", "anotac", "anote", "anota", " note ", " notes ", "write down"],
     },
     ToolGroup {
         id: "telegram",
-        label: "Telegram: status do bot, mensagens recebidas e envio",
+        label: ["Telegram: status do bot, mensagens recebidas e envio", "Telegram: bot status, received messages and sending"],
         prefixes: &["telegram"],
         keywords: &["telegram"],
     },
     ToolGroup {
         id: "filesystem",
-        label: "Arquivos locais: ler e escrever arquivos de texto",
+        label: ["Arquivos locais: ler e escrever arquivos de texto", "Local files: read and write text files"],
         prefixes: &["filesystem"],
         keywords: &[
             "arquivo",
@@ -125,30 +126,29 @@ const GROUPS: &[ToolGroup] = &[
             ".txt",
             ".json",
             ".rs",
-            ".ts",
-        ],
+            ".ts", " file ", " files ", "folder", "directory"],
     },
     ToolGroup {
         id: "undo",
-        label: "Desfazer: listar e reverter arquivos que o próprio Lumard criou ou alterou",
+        label: ["Desfazer: listar e reverter arquivos que o próprio Lumard criou ou alterou", "Undo: list and revert files Lumard itself created or changed"],
         prefixes: &["undo"],
-        keywords: &["desfaz", "desfac", "desfeit", "reverte", "reverter", "reverta", "restaura", "versao anterior", "como estava", "volta atras"],
+        keywords: &["desfaz", "desfac", "desfeit", "reverte", "reverter", "reverta", "restaura", "versao anterior", "como estava", "volta atras", "undo", "revert", "restore", "previous version", "roll back", "rollback"],
     },
     ToolGroup {
         id: "protocol",
-        label: "Protocolos personalizados: criar, listar e apagar sequências de ações ativadas por uma frase",
+        label: ["Protocolos personalizados: criar, listar e apagar sequências de ações ativadas por uma frase", "Custom protocols: create, list and delete sequences of actions triggered by a phrase"],
         prefixes: &["protocol"],
-        keywords: &["protocolo", "protocolos", "modo estudo", "rotina de voz", "quando eu disser"],
+        keywords: &["protocolo", "protocolos", "modo estudo", "rotina de voz", "quando eu disser", "protocol", "study mode", "when i say"],
     },
     ToolGroup {
         id: "infra",
-        label: "Infraestrutura: containers Docker (listar, processos, iniciar, parar, excluir), CasaOS, CPU, RAM, disco e rede, e processos da máquina (listar, encerrar)",
+        label: ["Infraestrutura: containers Docker (listar, processos, iniciar, parar, excluir), CasaOS, CPU, RAM, disco e rede, e processos da máquina (listar, encerrar)", "Infrastructure: Docker containers (list, processes, start, stop, delete), CasaOS, CPU, RAM, disk and network, and machine processes (list, end)"],
         prefixes: &["infra", "process"],
-        keywords: &["docker", "container", "casaos", "tailscale", "tail scale", "teu scale", "servidor", "infra", "processo", "pid", "encerra", "mata o", "travou", "travado", "consumindo", "memoria", "cpu"],
+        keywords: &["docker", "container", "casaos", "tailscale", "tail scale", "teu scale", "servidor", "infra", "processo", "pid", "encerra", "mata o", "travou", "travado", "consumindo", "memoria", "cpu", "server", "process", " kill ", "stuck", "frozen", "consuming", "memory usage"],
     },
     ToolGroup {
         id: "power",
-        label: "Energia do computador: desligar, reiniciar, suspender, agendar religamento, cancelar e ligar outros dispositivos (Wake-on-LAN)",
+        label: ["Energia do computador: desligar, reiniciar, suspender, agendar religamento, cancelar e ligar outros dispositivos (Wake-on-LAN)", "Computer power: shut down, restart, suspend, schedule a power-on, cancel and wake other devices (Wake-on-LAN)"],
         prefixes: &["power"],
         keywords: &[
             "deslig",
@@ -161,8 +161,7 @@ const GROUPS: &[ToolGroup] = &[
             "ligar o pc",
             "liga o computador",
             "acorda",
-            "wake",
-        ],
+            "wake", "shut down", "shutdown", "turn off", "power off", "restart", " turn on the "],
     },
 ];
 
@@ -262,12 +261,12 @@ pub fn visible_tools(
     if !hidden.is_empty() {
         let catalog = hidden
             .iter()
-            .map(|group| format!("{} ({})", group.id, group.label))
+            .map(|group| format!("{} ({})", group.id, tr(group.label[0], group.label[1])))
             .collect::<Vec<_>>()
             .join("; ");
         visible.push(LlmToolDefinition {
             name: ENABLE_GROUP_TOOL.to_string(),
-            description: format!("Carrega um grupo de ferramentas que não está visível agora; depois chame a ferramenta do grupo normalmente. Grupos: {catalog}."),
+            description: trf!("Carrega um grupo de ferramentas que não está visível agora; depois chame a ferramenta do grupo normalmente. Grupos: {catalog}.", "Loads a tool group that is not visible now; then call the group's tool normally. Groups: {catalog}."),
             parameters: json!({
                 "type": "object",
                 "properties": { "group": { "type": "string", "enum": hidden.iter().map(|group| group.id).collect::<Vec<_>>() } },
@@ -282,7 +281,7 @@ pub fn visible_tools(
 /// Result fed back to the model after it asks for a group.
 pub fn enable_group_result(group: &str, all: &[LlmToolDefinition]) -> Value {
     if group_id(group).is_none() {
-        return json!({ "ok": false, "code": "UNKNOWN_TOOL_GROUP", "message": "Grupo de ferramentas desconhecido." });
+        return json!({ "ok": false, "code": "UNKNOWN_TOOL_GROUP", "message": tr("Grupo de ferramentas desconhecido.", "Unknown tool group.") });
     }
     let names: Vec<&str> = all
         .iter()
@@ -290,7 +289,7 @@ pub fn enable_group_result(group: &str, all: &[LlmToolDefinition]) -> Value {
         .map(|tool| tool.name.as_str())
         .collect();
     if names.is_empty() {
-        return json!({ "ok": false, "code": "TOOL_GROUP_UNAVAILABLE", "message": "Esse grupo não tem ferramentas disponíveis nesta sessão (integração não configurada ou controle local desligado)." });
+        return json!({ "ok": false, "code": "TOOL_GROUP_UNAVAILABLE", "message": tr("Esse grupo não tem ferramentas disponíveis nesta sessão (integração não configurada ou controle local desligado).", "That group has no tools available in this session (integration not configured or local control turned off).") });
     }
     json!({ "ok": true, "group": group, "tools": names })
 }
@@ -358,6 +357,21 @@ mod tests {
             groups_for("o que mudou?", true),
             BTreeSet::from(["agent", "code", "git", "github"])
         );
+    }
+
+    #[test]
+    fn routes_english_requests() {
+        assert_eq!(groups_for("what time is it?", false), BTreeSet::new());
+        assert_eq!(
+            groups_for("play Back in Black by AC/DC", false),
+            BTreeSet::new()
+        );
+        assert!(groups_for("create a task to buy dog food", false).contains("tasks"));
+        assert!(groups_for("how much time is left?", false).contains("focus"));
+        assert!(groups_for("undo that change", false).contains("undo"));
+        assert!(groups_for("which containers are stuck?", false).contains("infra"));
+        assert!(groups_for("shut down the computer at 11", false).contains("power"));
+        assert!(groups_for("write down this idea in my notes", false).contains("obsidian"));
     }
 
     #[test]

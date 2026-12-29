@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed } from "vue";
 
 const props = defineProps<{ label: string; values: Array<number | null>; max?: number; format: (value: number) => string }>();
@@ -32,14 +33,14 @@ const ready = computed(() => props.values.length > 1);
     <div v-if="ready" class="plot">
     <span class="cota cota-top">{{ ceilingLabel }}</span>
     <span class="cota cota-bottom">{{ format(0) }}</span>
-    <svg :viewBox="`0 0 ${width} ${height}`" preserveAspectRatio="none" role="img" :aria-label="`${label}, últimas ${values.length} leituras`">
+    <svg :viewBox="`0 0 ${width} ${height}`" preserveAspectRatio="none" role="img" :aria-label="t('infra.seriesLabel', { label, count: values.length })">
       <line v-for="level in [0.25, 0.5, 0.75]" :key="level" class="grid" x1="0" x2="300" :y1="height * level" :y2="height * level" />
       <line v-for="column in [1, 2, 3, 4, 5]" :key="`c${column}`" class="grid grid-vertical" :x1="(width / 6) * column" :x2="(width / 6) * column" y1="0" :y2="height" />
       <polygon class="area" :points="area" />
       <polyline class="trace" :points="line" />
     </svg>
     </div>
-    <p v-else class="waiting">Coletando leituras…</p>
+    <p v-else class="waiting">{{ t("infra.collecting") }}</p>
   </div>
 </template>
 

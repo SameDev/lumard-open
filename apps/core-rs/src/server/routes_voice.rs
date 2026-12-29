@@ -4,6 +4,7 @@ use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use chrono::{DateTime, Duration as ChronoDuration, NaiveDate, Utc};
+use lumard_language::{tr, trf};
 use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -26,13 +27,34 @@ use crate::voice_intents::{self, VoiceIntent};
 
 fn voice_error(code: &'static str) -> ApiError {
     let message = match code {
-        "VOICE_AUDIO_INVALID" => "O áudio precisa ser um arquivo WAV válido.",
-        "VOICE_STT_NOT_INSTALLED" => "O whisper.cpp não está instalado ou configurado.",
-        "VOICE_STT_MODEL_MISSING" => "O modelo do whisper.cpp não está configurado.",
-        "VOICE_TTS_NOT_INSTALLED" => "Nenhum sintetizador de voz está instalado ou configurado.",
-        "VOICE_TTS_MODEL_MISSING" => "O modelo de voz não está configurado.",
-        "VOICE_TTS_FAILED" => "Não foi possível sintetizar a fala.",
-        _ => "Não foi possível transcrever o áudio.",
+        "VOICE_AUDIO_INVALID" => tr(
+            "O áudio precisa ser um arquivo WAV válido.",
+            "The audio must be a valid WAV file.",
+        ),
+        "VOICE_STT_NOT_INSTALLED" => tr(
+            "O whisper.cpp não está instalado ou configurado.",
+            "whisper.cpp is not installed or configured.",
+        ),
+        "VOICE_STT_MODEL_MISSING" => tr(
+            "O modelo do whisper.cpp não está configurado.",
+            "The whisper.cpp model is not configured.",
+        ),
+        "VOICE_TTS_NOT_INSTALLED" => tr(
+            "Nenhum sintetizador de voz está instalado ou configurado.",
+            "No speech synthesizer is installed or configured.",
+        ),
+        "VOICE_TTS_MODEL_MISSING" => tr(
+            "O modelo de voz não está configurado.",
+            "The voice model is not configured.",
+        ),
+        "VOICE_TTS_FAILED" => tr(
+            "Não foi possível sintetizar a fala.",
+            "Could not synthesize the speech.",
+        ),
+        _ => tr(
+            "Não foi possível transcrever o áudio.",
+            "Could not transcribe the audio.",
+        ),
     };
     ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, code, message)
 }
@@ -44,7 +66,10 @@ pub async fn transcribe(
     if body.len() > 5_000_000 || !voice::valid_wav(&body) {
         return Err(ApiError::bad_request(
             "VOICE_AUDIO_INVALID",
-            "O áudio precisa ser um arquivo WAV válido.",
+            tr(
+                "O áudio precisa ser um arquivo WAV válido.",
+                "The audio must be a valid WAV file.",
+            ),
         ));
     }
     let text = voice::transcribe(body.to_vec(), &state.config)
@@ -64,9 +89,10 @@ pub async fn speak(
 ) -> Result<Response, ApiError> {
     let text = input.text.trim().to_string();
     if text.is_empty() || text.chars().count() > 4_000 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "text deve ter entre 1 e 4000 caracteres",
-        ));
+            "text must have between 1 and 4000 characters",
+        )));
     }
     let (audio, mime) = voice::synthesize(text, &state.config)
         .await
@@ -126,13 +152,22 @@ fn spoken_failure(message: &str) -> String {
         .iter()
         .any(|word| lower.contains(word))
     {
-        "os modelos na nuvem estão sem crédito ou sem cota"
+        tr(
+            "os modelos na nuvem estão sem crédito ou sem cota",
+            "the cloud models are out of credit or quota",
+        )
     } else if lower.contains("error sending request") || lower.contains("timed out") {
-        "o modelo não respondeu a tempo"
+        tr(
+            "o modelo não respondeu a tempo",
+            "the model did not answer in time",
+        )
     } else {
-        "nenhum modelo respondeu"
+        tr("nenhum modelo respondeu", "no model answered")
     };
-    format!("Não consegui responder agora: {reason}. O detalhe ficou na conversa de voz.")
+    trf!(
+        "Não consegui responder agora: {reason}. O detalhe ficou na conversa de voz.",
+        "I could not answer now: {reason}. The detail is in the voice conversation."
+    )
 }
 
 async fn await_turn_reply(
@@ -167,7 +202,7 @@ async fn await_turn_reply(
                                 .payload
                                 .get("content")
                                 .and_then(Value::as_str)
-                                .unwrap_or("Não recebi conteúdo na resposta.")
+                                .unwrap_or(tr("Não recebi conteúdo na resposta.", "I got no content in the answer."))
                                 .to_string();
                         }
                         "assistant.message.failed" => {
@@ -184,7 +219,7 @@ async fn await_turn_reply(
                 }
                 Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
                 Err(broadcast::error::RecvError::Closed) => {
-                    return "O canal de eventos foi encerrado.".to_string();
+                    return tr("O canal de eventos foi encerrado.", "The event channel was closed.").to_string();
                 }
             }
         }
@@ -192,13 +227,13 @@ async fn await_turn_reply(
     .await;
     match outcome {
         Ok(reply) => VoiceTurnReply {
-            streamed: streamed_sentences > 0 && !reply.starts_with("Não consegui responder agora"),
+            streamed: streamed_sentences > 0 && !reply.starts_with(tr("Não consegui responder agora", "I could not answer now")),
             reply,
             confirmations,
             completed: true,
         },
         Err(_) => VoiceTurnReply {
-            reply: "Ainda estou trabalhando nisso. A resposta vai aparecer na conversa de voz quando terminar.".to_string(),
+            reply: tr("Ainda estou trabalhando nisso. A resposta vai aparecer na conversa de voz quando terminar.", "I am still working on it. The answer will show up in the voice conversation when it is done.").to_string(),
             confirmations,
             completed: false,
             streamed: false,
@@ -212,9 +247,10 @@ pub async fn turn(
 ) -> Result<Json<Value>, ApiError> {
     let text = input.text.trim().to_string();
     if text.is_empty() || text.chars().count() > 4_000 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "text deve ter entre 1 e 4000 caracteres",
-        ));
+            "text must have between 1 and 4000 characters",
+        )));
     }
     let session_id = voice_session(&state)?;
     let images = match fast_intent(&state, &text) {
@@ -268,9 +304,10 @@ pub async fn turn_stream(
 ) -> Result<Response, ApiError> {
     let text = input.text.trim().to_string();
     if text.is_empty() || text.chars().count() > 4_000 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "text deve ter entre 1 e 4000 caracteres",
-        ));
+            "text must have between 1 and 4000 characters",
+        )));
     }
     let session_id = voice_session(&state)?;
     let (lines, receiver) = tokio::sync::mpsc::unbounded_channel::<String>();
@@ -386,7 +423,7 @@ pub(crate) fn store_message(
     let conn = state.db.lock().expect("db mutex poisoned");
     let timestamp = now();
     let provider = (role == "assistant").then_some("Lumard");
-    let model = (role == "assistant").then_some("atalho de voz");
+    let model = (role == "assistant").then_some(tr("atalho de voz", "voice shortcut"));
     let message_id = new_id();
     conn.execute(
         "INSERT INTO messages (id,session_id,role,content,provider,model,token_usage_json,attachments_json,created_at) VALUES (?1,?2,?3,?4,?5,?6,NULL,NULL,?7)",
@@ -413,9 +450,15 @@ fn fast_intent(state: &SharedState, text: &str) -> Option<VoiceIntent> {
 
 fn snapshot_denial(state: &SharedState) -> Option<&'static str> {
     if (state.session_locked)() {
-        Some("A tela está bloqueada; desbloqueie-a para eu poder vê-la.")
+        Some(tr(
+            "A tela está bloqueada; desbloqueie-a para eu poder vê-la.",
+            "The screen is locked; unlock it so I can see it.",
+        ))
     } else if super::routes_terminals::enabled(state).is_err() {
-        Some("Ative o Controle local nas Configurações para eu poder ver a tela.")
+        Some(tr(
+            "Ative o Controle local nas Configurações para eu poder ver a tela.",
+            "Turn on Local control in Settings so I can see the screen.",
+        ))
     } else {
         None
     }
@@ -468,14 +511,23 @@ async fn run_intent(
         }
         VoiceIntent::ScreenToday | VoiceIntent::ScreenNow => Some(
             snapshot_denial(state)
-                .unwrap_or("Não consegui preparar a captura da tela.")
+                .unwrap_or(tr(
+                    "Não consegui preparar a captura da tela.",
+                    "I could not prepare the screen capture.",
+                ))
                 .to_string(),
         ),
         VoiceIntent::CustomProtocol { id } => Some(
             crate::custom_protocols::run(state, id)
                 .await
                 .map(|run| run.message())
-                .unwrap_or_else(|| "Esse protocolo não existe mais.".to_string()),
+                .unwrap_or_else(|| {
+                    tr(
+                        "Esse protocolo não existe mais.",
+                        "That protocol no longer exists.",
+                    )
+                    .to_string()
+                }),
         ),
         VoiceIntent::Protocol { kind, project } => {
             let kind = match kind.as_str() {
@@ -496,13 +548,17 @@ async fn run_intent(
             LumardEvent::new(
                 "assistant.message.completed",
                 Some(session_id.to_string()),
-                json!({ "content": reply, "provider": "Lumard", "model": "atalho de voz" }),
+                json!({ "content": reply, "provider": "Lumard", "model": tr("atalho de voz", "voice shortcut") }),
             ),
         );
         return Ok(reply);
     }
     let Some((tool, input)) = intent_tool(&intent) else {
-        return Ok("Essa ação não está disponível agora.".to_string());
+        return Ok(tr(
+            "Essa ação não está disponível agora.",
+            "That action is not available now.",
+        )
+        .to_string());
     };
     let outcome = execute_audited_tool(
         state,
@@ -520,7 +576,7 @@ async fn run_intent(
         LumardEvent::new(
             "assistant.message.completed",
             Some(session_id.to_string()),
-            json!({ "content": reply, "provider": "Lumard", "model": "atalho de voz" }),
+            json!({ "content": reply, "provider": "Lumard", "model": tr("atalho de voz", "voice shortcut") }),
         ),
     );
     Ok(reply)
@@ -578,15 +634,27 @@ async fn project_resume_reply(state: &SharedState, session_id: &str, name: Optio
         let wanted = crate::tool_router::normalize(name);
         let matches = {
             let Ok(conn) = state.db.lock() else {
-                return "Não consegui consultar os projetos agora.".to_string();
+                return tr(
+                    "Não consegui consultar os projetos agora.",
+                    "I could not look up the projects now.",
+                )
+                .to_string();
             };
             let Ok(mut statement) = conn.prepare("SELECT id, name FROM projects") else {
-                return "Não consegui consultar os projetos agora.".to_string();
+                return tr(
+                    "Não consegui consultar os projetos agora.",
+                    "I could not look up the projects now.",
+                )
+                .to_string();
             };
             let Ok(rows) = statement.query_map([], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             }) else {
-                return "Não consegui consultar os projetos agora.".to_string();
+                return tr(
+                    "Não consegui consultar os projetos agora.",
+                    "I could not look up the projects now.",
+                )
+                .to_string();
             };
             rows.filter_map(Result::ok)
                 .filter(|(_, title)| crate::tool_router::normalize(title) == wanted)
@@ -595,8 +663,19 @@ async fn project_resume_reply(state: &SharedState, session_id: &str, name: Optio
         };
         match matches.as_slice() {
             [id] => Some(id.clone()),
-            [] => return format!("Não encontrei o projeto {name}."),
-            _ => return "Encontrei mais de um projeto com esse nome. Qual deles?".to_string(),
+            [] => {
+                return trf!(
+                    "Não encontrei o projeto {name}.",
+                    "I did not find the project {name}."
+                )
+            }
+            _ => {
+                return tr(
+                    "Encontrei mais de um projeto com esse nome. Qual deles?",
+                    "I found more than one project with that name. Which one?",
+                )
+                .to_string()
+            }
         }
     } else {
         None
@@ -615,58 +694,74 @@ async fn project_resume_reply(state: &SharedState, session_id: &str, name: Optio
     .await;
     match outcome.map(|(_, result)| result) {
         Some(ToolOutcome::Ok { data, .. }) => {
-            let project = data["projectName"].as_str().unwrap_or("projeto");
+            let project = data["projectName"]
+                .as_str()
+                .unwrap_or(tr("projeto", "project"));
             if let Some(conflict) = data["conflicts"].as_array().and_then(|items| items.first()) {
-                let title = conflict["title"].as_str().unwrap_or("essa atividade");
+                let title = conflict["title"]
+                    .as_str()
+                    .unwrap_or(tr("essa atividade", "that activity"));
                 let focus_date = resume_date(&conflict["focus"]["recordedAt"]);
                 let task_date = resume_date(&conflict["task"]["updatedAt"]);
                 return if conflict["kind"] == "next_step_completed" {
-                    format!("No projeto {project}, encontrei registros divergentes: {title} aparece como próximo passo no foco{focus_date}, mas a tarefa está concluída{task_date}. Você quer refazer essa atividade ou o próximo passo ficou desatualizado?")
+                    trf!("No projeto {project}, encontrei registros divergentes: {title} aparece como próximo passo no foco{focus_date}, mas a tarefa está concluída{task_date}. Você quer refazer essa atividade ou o próximo passo ficou desatualizado?", "In project {project}, I found conflicting records: {title} shows up as the next step in focus{focus_date}, but the task is completed{task_date}. Do you want to redo that activity or is the next step out of date?")
                 } else {
-                    format!("No projeto {project}, o foco de {title} foi marcado como concluído{focus_date}, mas a tarefa continua aberta{task_date}. Essa tarefa já terminou ou ainda falta algo?")
+                    trf!("No projeto {project}, o foco de {title} foi marcado como concluído{focus_date}, mas a tarefa continua aberta{task_date}. Essa tarefa já terminou ou ainda falta algo?", "In project {project}, the focus on {title} was marked as completed{focus_date}, but the task is still open{task_date}. Is that task finished or is something still missing?")
                 };
             }
             let focus_step = data["nextStep"].as_str();
             let task = data["openTasks"].as_array().and_then(|tasks| tasks.first());
             let next = focus_step.or_else(|| task.and_then(|task| task["title"].as_str()));
             let next_source = if focus_step.is_some() {
-                format!(
+                trf!(
                     "na sessão de foco{}",
+                    "in the focus session{}",
                     resume_date(&data["nextStepSource"]["recordedAt"])
                 )
             } else if let Some(task) = task {
-                format!("na tarefa aberta{}", resume_date(&task["updatedAt"]))
+                trf!(
+                    "na tarefa aberta{}",
+                    "in the open task{}",
+                    resume_date(&task["updatedAt"])
+                )
             } else {
                 String::new()
             };
             let decision = data["lastDecision"]["title"].as_str();
             let last = data["lastSession"]["title"].as_str();
-            let mut reply = format!("No projeto {project}, ");
+            let mut reply = trf!("No projeto {project}, ", "In project {project}, ");
             match (next, decision, last) {
                 (Some(next), Some(decision), _) => {
-                    reply.push_str(&format!(
+                    reply.push_str(&trf!(
                         "a última decisão foi {decision}, registrada na memória{}",
+                        "the last decision was {decision}, recorded in memory{}",
                         resume_date(&data["lastDecision"]["updatedAt"])
                     ));
-                    reply.push_str(&format!(
-                        ". O próximo passo é {next}, registrado {next_source}."
+                    reply.push_str(&trf!(
+                        ". O próximo passo é {next}, registrado {next_source}.",
+                        ". The next step is {next}, recorded {next_source}."
                     ));
                 }
                 (Some(next), None, _) => {
-                    reply.push_str(&format!(
-                        "o próximo passo é {next}, registrado {next_source}."
+                    reply.push_str(&trf!(
+                        "o próximo passo é {next}, registrado {next_source}.",
+                        "the next step is {next}, recorded {next_source}."
                     ));
                 }
                 (None, Some(decision), _) => {
-                    reply.push_str(&format!("a última decisão foi {decision}, registrada na memória{}. Ainda não há um próximo passo anotado.", resume_date(&data["lastDecision"]["updatedAt"])));
+                    reply.push_str(&trf!("a última decisão foi {decision}, registrada na memória{}. Ainda não há um próximo passo anotado.", "the last decision was {decision}, recorded in memory{}. There is no next step noted yet.", resume_date(&data["lastDecision"]["updatedAt"])));
                 }
                 (None, None, Some(last)) => {
-                    reply.push_str(&format!(
+                    reply.push_str(&trf!(
                         "a última conversa foi {last}{}. Ainda não há um próximo passo anotado.",
+                        "the last conversation was {last}{}. There is no next step noted yet.",
                         resume_date(&data["lastSession"]["updatedAt"])
                     ));
                 }
-                _ => reply.push_str("ainda não há um próximo passo registrado."),
+                _ => reply.push_str(tr(
+                    "ainda não há um próximo passo registrado.",
+                    "there is no next step recorded yet.",
+                )),
             }
             let commit_at = data["lastCommit"]["at"].as_str();
             let session_at = data["lastSession"]["updatedAt"].as_str();
@@ -681,13 +776,17 @@ async fn project_resume_reply(state: &SharedState, session_id: &str, name: Optio
                     }
                 });
                 if is_newer {
-                    reply.push_str(&format!(" Também observei um commit{}{}; isso mostra atividade, mas não confirma que a tarefa foi concluída.", resume_date(&data["lastCommit"]["at"]), if session_at.is_some() { " após a última conversa" } else { "" }));
+                    reply.push_str(&trf!(" Também observei um commit{}{}; isso mostra atividade, mas não confirma que a tarefa foi concluída.", " I also saw a commit{}{}; that shows activity, but does not confirm the task was finished.", resume_date(&data["lastCommit"]["at"]), if session_at.is_some() { tr(" após a última conversa", " after the last conversation") } else { "" }));
                 }
             }
             reply
         }
         Some(ToolOutcome::Err { message, .. }) => message,
-        None => "Não consegui consultar o projeto agora.".to_string(),
+        None => tr(
+            "Não consegui consultar o projeto agora.",
+            "I could not look up the project now.",
+        )
+        .to_string(),
     }
 }
 
@@ -696,7 +795,7 @@ fn resume_date(value: &Value) -> String {
         .as_str()
         .and_then(|raw| raw.get(..10))
         .and_then(|date| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
-        .map(|date| format!(" em {}", date.format("%d/%m/%Y")))
+        .map(|date| trf!(" em {}", " on {}", date.format(tr("%d/%m/%Y", "%Y-%m-%d"))))
         .unwrap_or_default()
 }
 
@@ -716,7 +815,11 @@ async fn focus_reply(state: &SharedState, session_id: &str, tool: &str) -> Strin
     match outcome.map(|(_, outcome)| outcome) {
         Some(ToolOutcome::Ok { summary, .. }) => summary,
         Some(ToolOutcome::Err { message, .. }) => message,
-        None => "Essa ação não está disponível agora.".to_string(),
+        None => tr(
+            "Essa ação não está disponível agora.",
+            "That action is not available now.",
+        )
+        .to_string(),
     }
 }
 
@@ -728,8 +831,14 @@ fn save_reminder(
     when: &str,
 ) -> String {
     match crate::reminders::create(state, text, due.with_timezone(&Utc), Some(session_id)) {
-        Ok(_) => format!("Combinado, te lembro {when}: {text}."),
-        Err(error) => format!("Não consegui criar o lembrete: {error}"),
+        Ok(_) => trf!(
+            "Combinado, te lembro {when}: {text}.",
+            "Got it, I will remind you {when}: {text}."
+        ),
+        Err(error) => trf!(
+            "Não consegui criar o lembrete: {error}",
+            "I could not create the reminder: {error}"
+        ),
     }
 }
 
@@ -756,14 +865,13 @@ async fn save_memory(
         source_session_id: Some(session_id.to_string()),
     };
     match create_memory(State(state.clone()), Json(input)).await {
-        Ok(_) if pending => format!(
-            "Anotado nas pendências: {content}. Se quiser que eu avise num horário, diga \"me lembra às 15h de…\"."
+        Ok(_) if pending => trf!("Anotado nas pendências: {content}. Se quiser que eu avise num horário, diga \"me lembra às 15h de…\".", "Added to your to-dos: {content}. If you want me to alert you at a time, say \"remind me at 3 pm to…\"."
         ),
         Ok(_) if content.lines().count() > 2 => {
-            format!("Anotado, {} linhas guardadas na memória.", content.lines().count())
+            trf!("Anotado, {} linhas guardadas na memória.", "Noted, {} lines kept in memory.", content.lines().count())
         }
-        Ok(_) => format!("Anotado: {content}."),
-        Err(error) => format!("Não consegui salvar: {}", error.message),
+        Ok(_) => trf!("Anotado: {content}.", "Noted: {content}."),
+        Err(error) => trf!("Não consegui salvar: {}", "I could not save it: {}", error.message),
     }
 }
 
@@ -773,7 +881,11 @@ async fn save_memory(
 /// say it.
 async fn answer_confirmation(state: &SharedState, accept: bool) -> String {
     if (state.session_locked)() {
-        return "A tela está bloqueada; confirme pelo desktop ou pelo Telegram.".to_string();
+        return tr(
+            "A tela está bloqueada; confirme pelo desktop ou pelo Telegram.",
+            "The screen is locked; confirm on the desktop or on Telegram.",
+        )
+        .to_string();
     }
     let pending: Option<(String, String)> = {
         let conn = state.db.lock().expect("db mutex poisoned");
@@ -787,17 +899,22 @@ async fn answer_confirmation(state: &SharedState, accept: bool) -> String {
         .flatten()
     };
     let Some((id, description)) = pending else {
-        return "Não há nenhuma ação esperando confirmação agora.".to_string();
+        return tr(
+            "Não há nenhuma ação esperando confirmação agora.",
+            "There is no action waiting for confirmation now.",
+        )
+        .to_string();
     };
     if !accept {
         return match reject_id(state, &id) {
-            Ok(_) => format!("Cancelado: {description}."),
+            Ok(_) => trf!("Cancelado: {description}.", "Cancelled: {description}."),
             Err(error) => error.message,
         };
     }
     match confirm_voice_id(state, &id).await {
-        Ok((status, value)) if status.is_success() => format!(
+        Ok((status, value)) if status.is_success() => trf!(
             "Feito. {}.",
+            "Done. {}.",
             value
                 .get("summary")
                 .and_then(Value::as_str)
@@ -806,7 +923,7 @@ async fn answer_confirmation(state: &SharedState, accept: bool) -> String {
         Ok((_, value)) => value
             .get("message")
             .and_then(Value::as_str)
-            .unwrap_or("A ação não foi executada.")
+            .unwrap_or(tr("A ação não foi executada.", "The action was not run."))
             .to_string(),
         Err(error) => error.message,
     }
@@ -819,28 +936,32 @@ fn media_reply(action: &str, data: &Value) -> String {
             .and_then(Value::as_str)
             .filter(|artist| !artist.is_empty())
         {
-            Some(artist) => format!("{title}, de {artist}"),
+            Some(artist) => trf!("{title}, de {artist}", "{title}, by {artist}"),
             None => title.to_string(),
         }
     });
     match (action, track) {
-        ("pause", _) => "Pausado.".to_string(),
-        ("resume", _) => "Continuando.".to_string(),
-        ("next", Some(track)) => format!("Próxima: {track}."),
-        ("next", None) => "Pulando para a próxima.".to_string(),
-        ("previous", Some(track)) => format!("Voltando para {track}."),
-        _ => "Voltando para a anterior.".to_string(),
+        ("pause", _) => tr("Pausado.", "Paused.").to_string(),
+        ("resume", _) => tr("Continuando.", "Resuming.").to_string(),
+        ("next", Some(track)) => trf!("Próxima: {track}.", "Next: {track}."),
+        ("next", None) => tr("Pulando para a próxima.", "Skipping to the next one.").to_string(),
+        ("previous", Some(track)) => trf!("Voltando para {track}.", "Going back to {track}."),
+        _ => tr(
+            "Voltando para a anterior.",
+            "Going back to the previous one.",
+        )
+        .to_string(),
     }
 }
 
 fn app_label(app: &str) -> &str {
     match app {
-        "spotify" => "o Spotify",
-        "obsidian" => "o Obsidian",
-        "discord" => "o Discord",
-        "firefox" => "o Firefox",
-        "chrome" => "o Chrome",
-        "code" => "o VS Code",
+        "spotify" => tr("o Spotify", "Spotify"),
+        "obsidian" => tr("o Obsidian", "Obsidian"),
+        "discord" => tr("o Discord", "Discord"),
+        "firefox" => tr("o Firefox", "Firefox"),
+        "chrome" => tr("o Chrome", "Chrome"),
+        "code" => tr("o VS Code", "VS Code"),
         other => other,
     }
 }
@@ -851,28 +972,38 @@ fn intent_reply(intent: &VoiceIntent, outcome: Option<ToolOutcome>) -> String {
             let name = data
                 .get("name")
                 .and_then(Value::as_str)
-                .unwrap_or("a faixa");
+                .unwrap_or(tr("a faixa", "the track"));
             match data
                 .get("artists")
                 .and_then(Value::as_str)
                 .filter(|artists| !artists.is_empty())
             {
-                Some(artists) => format!("Tocando {name}, de {artists}, no Spotify."),
-                None => format!("Tocando {name} no Spotify."),
+                Some(artists) => trf!(
+                    "Tocando {name}, de {artists}, no Spotify.",
+                    "Playing {name}, by {artists}, on Spotify."
+                ),
+                None => trf!("Tocando {name} no Spotify.", "Playing {name} on Spotify."),
             }
         }
         (VoiceIntent::PlayPlaylist(_), Some(ToolOutcome::Ok { data, .. })) => {
             let name = data
                 .get("name")
                 .and_then(Value::as_str)
-                .unwrap_or("a playlist");
-            format!("Tocando a playlist {name} no Spotify.")
+                .unwrap_or(tr("a playlist", "the playlist"));
+            trf!(
+                "Tocando a playlist {name} no Spotify.",
+                "Playing the playlist {name} on Spotify."
+            )
         }
         (VoiceIntent::OpenApp(app), Some(ToolOutcome::Ok { .. })) => {
-            format!("Abrindo {}.", app_label(app))
+            trf!("Abrindo {}.", "Opening {}.", app_label(app))
         }
         (VoiceIntent::OpenSite { site, query: None }, Some(ToolOutcome::Ok { .. })) => {
-            format!("Abrindo {}.", crate::local::web_sites::site_label(site))
+            trf!(
+                "Abrindo {}.",
+                "Opening {}.",
+                crate::local::web_sites::site_label(site)
+            )
         }
         (
             VoiceIntent::OpenSite {
@@ -881,13 +1012,14 @@ fn intent_reply(intent: &VoiceIntent, outcome: Option<ToolOutcome>) -> String {
             },
             Some(ToolOutcome::Ok { .. }),
         ) => {
-            format!(
+            trf!(
                 "Pesquisando {query} {}.",
+                "Searching for {query} {}.",
                 crate::local::web_sites::site_in(site)
             )
         }
         (VoiceIntent::FocusWindow(query), Some(ToolOutcome::Ok { .. })) => {
-            format!("Foquei {query}.")
+            trf!("Foquei {query}.", "Focused {query}.")
         }
         (VoiceIntent::Workspace(number), Some(ToolOutcome::Ok { .. })) => {
             format!("Workspace {number}.")
@@ -909,7 +1041,11 @@ fn intent_reply(intent: &VoiceIntent, outcome: Option<ToolOutcome>) -> String {
             | VoiceIntent::CustomProtocol { .. },
             Some(ToolOutcome::Ok { summary, .. }),
         ) => summary,
-        (_, None) => "Essa ação não está disponível agora.".to_string(),
+        (_, None) => tr(
+            "Essa ação não está disponível agora.",
+            "That action is not available now.",
+        )
+        .to_string(),
     }
 }
 
@@ -927,7 +1063,10 @@ pub async fn command(
     Json(input): Json<VoiceCommandInput>,
 ) -> Result<StatusCode, ApiError> {
     if !VOICE_COMMANDS.contains(&input.command.as_str()) {
-        return Err(ApiError::invalid_request("command inválido"));
+        return Err(ApiError::invalid_request(tr(
+            "command inválido",
+            "invalid command",
+        )));
     }
     state.bus.publish(LumardEvent::new(
         "voice.command",
@@ -963,7 +1102,10 @@ pub async fn set_level(
 
 fn level_event(level: f64) -> Result<LumardEvent, ApiError> {
     if !level.is_finite() || !(0.0..=1.0).contains(&level) {
-        return Err(ApiError::invalid_request("level deve estar entre 0 e 1"));
+        return Err(ApiError::invalid_request(tr(
+            "level deve estar entre 0 e 1",
+            "level must be between 0 and 1",
+        )));
     }
     Ok(LumardEvent::new(
         "voice.level",
@@ -977,7 +1119,10 @@ pub async fn set_state(
     Json(input): Json<VoiceStateInput>,
 ) -> Result<StatusCode, ApiError> {
     if !VOICE_STATES.contains(&input.state.as_str()) {
-        return Err(ApiError::invalid_request("state inválido"));
+        return Err(ApiError::invalid_request(tr(
+            "state inválido",
+            "invalid state",
+        )));
     }
     // Ephemeral UI signal from lumard-ear: broadcast only, never persisted,
     // so a day of listening doesn't flood the `events` table.

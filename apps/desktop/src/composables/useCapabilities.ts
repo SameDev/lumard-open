@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { ref } from "vue";
 import type { ToolDescriptor } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -11,7 +12,7 @@ export function useCapabilities() {
       capabilities.value = await request<ToolDescriptor[]>("/v1/tools");
       pageError.value = "";
     } catch (error: unknown) {
-      pageError.value = error instanceof Error ? error.message : "Não foi possível carregar capacidades.";
+      pageError.value = error instanceof Error ? error.message : t("capabilities.loadFailed");
     }
   }
 

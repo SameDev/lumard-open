@@ -14,7 +14,7 @@ DEFAULT_VOICE = os.environ.get("SUPERTONIC_VOICE", "M5")
 BASE_SPEED = float(os.environ.get("SUPERTONIC_SPEED", "1.25"))
 SILENCE = float(os.environ.get("SUPERTONIC_SILENCE", "0.15"))
 STEPS = int(os.environ.get("SUPERTONIC_STEPS", "8"))
-LANG = "pt"
+DEFAULT_LANG = "pt"
 MAX_TEXT = 4000
 
 RESPELLINGS = [
@@ -25,7 +25,7 @@ RESPELLINGS = [
 
 tts = TTS(auto_download=True)
 styles = {name: tts.get_voice_style(name) for name in tts.voice_style_names}
-tts.synthesize("Olá.", voice_style=styles[DEFAULT_VOICE], total_steps=STEPS, speed=BASE_SPEED, lang=LANG)
+tts.synthesize("Olá.", voice_style=styles[DEFAULT_VOICE], total_steps=STEPS, speed=BASE_SPEED, lang=DEFAULT_LANG)
 
 
 def respell(text):
@@ -39,14 +39,14 @@ def resolve_voice(spec):
     return styles.get(spec) or styles[DEFAULT_VOICE]
 
 
-def synthesize(text, voice, speed):
+def synthesize(text, voice, speed, lang):
     samples, _ = tts.synthesize(
-        respell(text),
+        respell(text) if lang == "pt" else text,
         voice_style=resolve_voice(voice),
         total_steps=STEPS,
         speed=BASE_SPEED * speed,
         silence_duration=SILENCE,
-        lang=LANG,
+        lang=lang,
     )
     buffer = io.BytesIO()
     soundfile.write(buffer, samples.squeeze(), tts.sample_rate, format="WAV", subtype="PCM_16")
@@ -79,7 +79,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, b'{"error":"text vazio"}')
             voice = str(payload.get("voice") or DEFAULT_VOICE)
             speed = float(payload.get("speed") or 1.0)
-            self.reply(200, synthesize(text, voice, speed), "audio/wav")
+            # o Core manda "pt-br" ou "en-us"; aqui o código é só o idioma
+            lang = str(payload.get("lang") or DEFAULT_LANG).split("-")[0]
+            self.reply(200, synthesize(text, voice, speed, lang), "audio/wav")
         except Exception as failure:
             print(f"falha na síntese: {failure}", file=sys.stderr, flush=True)
             self.reply(500, b'{"error":"falha na sintese"}')

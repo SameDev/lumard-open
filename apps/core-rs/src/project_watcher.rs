@@ -1,3 +1,4 @@
+use lumard_language::trf;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -100,7 +101,7 @@ async fn check_project(
             LumardEvent::new(
                 "project.file_changed",
                 None,
-                json!({ "projectId": project_id, "projectName": project_name, "message": format!("Mudanças não commitadas em {project_name}") }),
+                json!({ "projectId": project_id, "projectName": project_name, "message": trf!("Mudanças não commitadas em {project_name}", "Uncommitted changes in {project_name}") }),
             ),
         );
     }
@@ -114,7 +115,7 @@ async fn check_project(
                     LumardEvent::new(
                         "project.commit_created",
                         None,
-                        json!({ "projectId": project_id, "projectName": project_name, "commit": current_head, "message": format!("Novo commit em {project_name}") }),
+                        json!({ "projectId": project_id, "projectName": project_name, "commit": current_head, "message": trf!("Novo commit em {project_name}", "New commit in {project_name}") }),
                     ),
                 );
             }

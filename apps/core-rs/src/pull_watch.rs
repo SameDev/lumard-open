@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -160,7 +161,7 @@ fn failed_check(check: &Value) -> Option<String> {
     failed.then(|| {
         text("name")
             .or(text("context"))
-            .unwrap_or("verificação")
+            .unwrap_or(tr("verificação", "check"))
             .chars()
             .take(60)
             .collect()
@@ -241,13 +242,17 @@ fn compose(pull: &PullRequest) -> (String, String) {
         .next()
         .unwrap_or(&pull.repository);
     let result = if pull.ci == CiState::Passed {
-        "passou"
+        tr("passou", "passed")
     } else {
-        "falhou"
+        tr("falhou", "failed")
     };
     (
-        format!("CI {result} em {name}"),
-        format!("O CI do PR {} {result}.", pull.number),
+        trf!("CI {result} em {name}", "CI {result} in {name}"),
+        trf!(
+            "O CI do PR {} {result}.",
+            "The CI of PR {} {result}.",
+            pull.number
+        ),
     )
 }
 

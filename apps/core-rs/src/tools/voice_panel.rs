@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::{tr, trf};
 use serde_json::{json, Value};
 
 use crate::events::bus::{EventBus, LumardEvent};
@@ -20,7 +21,7 @@ impl LumardTool for VoiceShowPanelTool {
     }
 
     fn description(&self) -> &'static str {
-        "Mostra um painel de texto na tela cheia de voz enquanto você responde falando: título e até 8 linhas rótulo/valor (status, números). É só exibição em texto puro; a resposta falada continua sendo o principal."
+        tr("Mostra um painel de texto na tela cheia de voz enquanto você responde falando: título e até 8 linhas rótulo/valor (status, números). É só exibição em texto puro; a resposta falada continua sendo o principal.", "Shows a text panel on the full voice screen while you answer by speaking: title and up to 8 label/value lines (status, numbers). It is display only, in plain text; the spoken answer remains the main one.")
     }
 
     fn risk(&self) -> RiskLevel {
@@ -62,10 +63,10 @@ impl LumardTool for VoiceShowPanelTool {
 
     async fn execute(&self, _ctx: &ToolContext, input: Value) -> ToolOutcome {
         let Some(title) = clipped(input.get("title"), MAX_TITLE_CHARS) else {
-            return invalid("Informe o título do painel.");
+            return invalid(tr("Informe o título do painel.", "Give the panel title."));
         };
         let Some(raw_items) = input.get("items").and_then(Value::as_array) else {
-            return invalid("Informe as linhas do painel.");
+            return invalid(tr("Informe as linhas do painel.", "Give the panel lines."));
         };
         let items: Vec<Value> = raw_items
             .iter()
@@ -77,7 +78,10 @@ impl LumardTool for VoiceShowPanelTool {
             })
             .collect();
         if items.is_empty() {
-            return invalid("O painel precisa de ao menos uma linha com rótulo e valor.");
+            return invalid(tr(
+                "O painel precisa de ao menos uma linha com rótulo e valor.",
+                "The panel needs at least one line with a label and a value.",
+            ));
         }
         self.bus.publish(LumardEvent::new(
             "voice.panel",
@@ -86,7 +90,7 @@ impl LumardTool for VoiceShowPanelTool {
         ));
         ToolOutcome::ok(
             json!({ "title": title, "items": items.len() }),
-            format!("Painel mostrado: {title}"),
+            trf!("Painel mostrado: {title}", "Panel shown: {title}"),
         )
     }
 }
@@ -101,7 +105,7 @@ fn invalid(message: &str) -> ToolOutcome {
     ToolOutcome::err(
         "INVALID_PANEL_INPUT",
         message,
-        "Não consegui montar o painel",
+        tr("Não consegui montar o painel", "Could not build the panel"),
     )
 }
 

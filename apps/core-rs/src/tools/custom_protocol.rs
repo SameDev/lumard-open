@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::{tr, trf};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -30,7 +31,10 @@ impl LumardTool for ProtocolListTool {
     }
 
     fn description(&self) -> &'static str {
-        "Lista os protocolos personalizados do usuário (frases de ativação e passos)."
+        tr(
+            "Lista os protocolos personalizados do usuário (frases de ativação e passos).",
+            "Lists the user's custom protocols (trigger phrases and steps).",
+        )
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -47,12 +51,16 @@ impl LumardTool for ProtocolListTool {
 
     async fn execute(&self, _ctx: &ToolContext, _input: Value) -> ToolOutcome {
         let Ok(conn) = self.services.db.lock() else {
-            return invalid("Banco indisponível.");
+            return invalid(tr("Banco indisponível.", "Database unavailable."));
         };
         let protocols = custom_protocols::load(&conn);
         ToolOutcome::ok(
             json!({ "protocols": protocols }),
-            format!("{} protocolos personalizados", protocols.len()),
+            trf!(
+                "{} protocolos personalizados",
+                "{} custom protocols",
+                protocols.len()
+            ),
         )
     }
 }
@@ -64,7 +72,7 @@ impl LumardTool for ProtocolSaveTool {
     }
 
     fn description(&self) -> &'static str {
-        "Cria ou substitui um protocolo personalizado: uma frase falada que executa uma sequência de ações locais. Passos permitidos: desktop.open_app {app: spotify|obsidian|discord|firefox|chrome|code}, desktop.open_url {site: youtube|google|github|maps|wikipedia, query} ou {url: https://…}, desktop.focus_window {app}, desktop.set_workspace {number}, agent.open_project {agent: claude|codex|opencode|agy, projectName, repo?, prompt?}, media.play_playlist {playlist}, media.control {action: pause|resume|next|previous}. Exige confirmação (GO)."
+        tr("Cria ou substitui um protocolo personalizado: uma frase falada que executa uma sequência de ações locais. Passos permitidos: desktop.open_app {app: spotify|obsidian|discord|firefox|chrome|code}, desktop.open_url {site: youtube|google|github|maps|wikipedia, query} ou {url: https://…}, desktop.focus_window {app}, desktop.set_workspace {number}, agent.open_project {agent: claude|codex|opencode|agy, projectName, repo?, prompt?}, media.play_playlist {playlist}, media.control {action: pause|resume|next|previous}. Exige confirmação (GO).", "Creates or replaces a custom protocol: a spoken phrase that runs a sequence of local actions. Allowed steps: desktop.open_app {app: spotify|obsidian|discord|firefox|chrome|code}, desktop.open_url {site: youtube|google|github|maps|wikipedia, query} or {url: https://…}, desktop.focus_window {app}, desktop.set_workspace {number}, agent.open_project {agent: claude|codex|opencode|agy, projectName, repo?, prompt?}, media.play_playlist {playlist}, media.control {action: pause|resume|next|previous}. Requires confirmation (GO).")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -83,9 +91,9 @@ impl LumardTool for ProtocolSaveTool {
         json!({
             "type": "object",
             "properties": {
-                "id": { "type": "string", "description": "identificador curto: letras minúsculas, números e _" },
+                "id": { "type": "string", "description": tr("identificador curto: letras minúsculas, números e _", "short identifier: lowercase letters, numbers and _") },
                 "name": { "type": "string" },
-                "phrases": { "type": "array", "items": { "type": "string" }, "description": "frases que ativam o protocolo, ex.: \"protocolo estudo\"" },
+                "phrases": { "type": "array", "items": { "type": "string" }, "description": tr("frases que ativam o protocolo, ex.: \"protocolo estudo\"", "phrases that trigger the protocol, e.g. \"study protocol\"") },
                 "steps": {
                     "type": "array",
                     "items": {
@@ -146,12 +154,12 @@ impl LumardTool for ProtocolSaveTool {
             steps,
         };
         let Ok(conn) = self.services.db.lock() else {
-            return invalid("Banco indisponível.");
+            return invalid(tr("Banco indisponível.", "Database unavailable."));
         };
         match custom_protocols::upsert(&conn, &protocol) {
             Ok(saved) => ToolOutcome::ok(
                 json!({ "protocol": saved }),
-                format!("Protocolo {} salvo", saved.name),
+                trf!("Protocolo {} salvo", "Protocol {} saved", saved.name),
             ),
             Err(message) => invalid(message),
         }
@@ -165,7 +173,10 @@ impl LumardTool for ProtocolDeleteTool {
     }
 
     fn description(&self) -> &'static str {
-        "Apaga um protocolo personalizado pelo id. Exige confirmação (GO)."
+        tr(
+            "Apaga um protocolo personalizado pelo id. Exige confirmação (GO).",
+            "Deletes a custom protocol by id. Requires confirmation (GO).",
+        )
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -192,11 +203,17 @@ impl LumardTool for ProtocolDeleteTool {
     async fn execute(&self, _ctx: &ToolContext, input: Value) -> ToolOutcome {
         let id = input.get("id").and_then(Value::as_str).unwrap_or("");
         let Ok(conn) = self.services.db.lock() else {
-            return invalid("Banco indisponível.");
+            return invalid(tr("Banco indisponível.", "Database unavailable."));
         };
         match custom_protocols::delete(&conn, id) {
-            Ok(true) => ToolOutcome::ok(json!({ "id": id }), format!("Protocolo {id} apagado")),
-            Ok(false) => invalid(format!("Não existe protocolo personalizado com o id {id}.")),
+            Ok(true) => ToolOutcome::ok(
+                json!({ "id": id }),
+                trf!("Protocolo {id} apagado", "Protocol {id} deleted"),
+            ),
+            Ok(false) => invalid(trf!(
+                "Não existe protocolo personalizado com o id {id}.",
+                "There is no custom protocol with the id {id}."
+            )),
             Err(message) => invalid(message),
         }
     }

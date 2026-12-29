@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../i18n/index.js";
 import { computed } from "vue";
 import DOMPurify from "dompurify";
 import { Marked } from "marked";
@@ -34,12 +35,12 @@ async function onClick(event: MouseEvent) {
   if (!button || code === undefined || code === null) return;
   try {
     await navigator.clipboard.writeText(code);
-    button.textContent = "Copiado";
+    button.textContent = t("common.copied");
     button.classList.add("copied");
   } catch {
-    button.textContent = "Falhou";
+    button.textContent = t("common.failed");
   }
-  window.setTimeout(() => { button.textContent = "Copiar"; button.classList.remove("copied"); }, 1500);
+  window.setTimeout(() => { button.textContent = t("common.copy"); button.classList.remove("copied"); }, 1500);
 }
 </script>
 

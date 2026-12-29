@@ -1,6 +1,9 @@
 use crate::llm::LlmMode;
+use lumard_language::{tr, trf};
 
-pub(super) const FINAL_ROUND_NOTICE: &str = "O orçamento de ferramentas desta resposta acabou: responda agora só com texto, usando o que já foi obtido, sem chamar ferramentas.";
+pub(super) fn final_round_notice() -> &'static str {
+    tr("O orçamento de ferramentas desta resposta acabou: responda agora só com texto, usando o que já foi obtido, sem chamar ferramentas.", "This reply's tool budget is used up: answer now with text only, using what was already obtained, without calling tools.")
+}
 
 /// Rounds of tool-calling / total tool calls allowed in one reply before
 /// the agent must stop calling tools and answer in text. A single fixed
@@ -36,13 +39,11 @@ pub(super) fn budget_exhausted_message(
     plan_trace: &[String],
 ) -> String {
     if plan_trace.is_empty() {
-        format!(
-            "Atingi o orçamento de ferramentas do modo {} nesta resposta ({max_rounds} rounds / {max_calls} chamadas) sem executar nada ainda; me diga para continuar se precisar.",
+        trf!("Atingi o orçamento de ferramentas do modo {} nesta resposta ({max_rounds} rounds / {max_calls} chamadas) sem executar nada ainda; me diga para continuar se precisar.", "I used up the tool budget of {} mode in this reply ({max_rounds} rounds / {max_calls} calls) without running anything yet; tell me to continue if you need it.",
             mode_label(mode)
         )
     } else {
-        format!(
-            "Atingi o orçamento de ferramentas do modo {} nesta resposta ({max_rounds} rounds / {max_calls} chamadas). O que tentei até aqui: {}. Me diga para continuar se ainda precisar de mais passos.",
+        trf!("Atingi o orçamento de ferramentas do modo {} nesta resposta ({max_rounds} rounds / {max_calls} chamadas). O que tentei até aqui: {}. Me diga para continuar se ainda precisar de mais passos.", "I used up the tool budget of {} mode in this reply ({max_rounds} rounds / {max_calls} calls). What I tried so far: {}. Tell me to continue if you still need more steps.",
             mode_label(mode),
             plan_trace.join("; ")
         )

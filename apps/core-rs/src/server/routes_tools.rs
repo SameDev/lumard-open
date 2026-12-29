@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::time::Duration;
 
 use axum::extract::{Path, State};
@@ -225,8 +226,11 @@ async fn execute_audited_tool_internal(
         Ok(outcome) => outcome,
         Err(_) => ToolOutcome::err(
             "TOOL_TIMEOUT",
-            "A ferramenta excedeu o tempo limite.",
-            "Tempo limite excedido.",
+            tr(
+                "A ferramenta excedeu o tempo limite.",
+                "The tool went over the time limit.",
+            ),
+            tr("Tempo limite excedido.", "Time limit exceeded."),
         ),
     };
 
@@ -240,11 +244,11 @@ async fn execute_audited_tool_internal(
                     "{} · {}",
                     data.get("agent")
                         .and_then(Value::as_str)
-                        .unwrap_or("agente"),
+                        .unwrap_or(tr("agente", "agent")),
                     data.get("project")
                         .or_else(|| data.get("projectName"))
                         .and_then(Value::as_str)
-                        .unwrap_or("projeto")
+                        .unwrap_or(tr("projeto", "project"))
                 );
                 crate::agent_watch::watch(
                     state.clone(),
@@ -324,15 +328,20 @@ pub async fn execute_tool(
     Path(name): Path<String>,
     Json(input): Json<ExecuteToolInput>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let tool = state
-        .tools
-        .get(&name)
-        .ok_or_else(|| ApiError::not_found("TOOL_NOT_FOUND", "Ferramenta não encontrada."))?;
+    let tool = state.tools.get(&name).ok_or_else(|| {
+        ApiError::not_found(
+            "TOOL_NOT_FOUND",
+            tr("Ferramenta não encontrada.", "Tool not found."),
+        )
+    })?;
     if tool.risk() != crate::tool_sdk::RiskLevel::Read {
         return Err(ApiError::new(
             StatusCode::FORBIDDEN,
             "TOOL_REQUIRES_CONFIRMATION",
-            "Esta rota executa somente ferramentas de leitura.",
+            tr(
+                "Esta rota executa somente ferramentas de leitura.",
+                "This route only runs read tools.",
+            ),
         ));
     }
 
@@ -341,7 +350,7 @@ pub async fn execute_tool(
     else {
         return Err(ApiError::not_found(
             "TOOL_NOT_FOUND",
-            "Ferramenta não encontrada.",
+            tr("Ferramenta não encontrada.", "Tool not found."),
         ));
     };
 

@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -254,8 +255,11 @@ async fn tick_system(
                 pending,
                 pending_alert(
                     hour_key,
-                    "Atenção ao Sistema",
-                    format!("A memória RAM livre está crítica: {free_gb:.1} gigabytes restantes."),
+                    tr("Atenção ao Sistema", "System warning"),
+                    trf!(
+                        "A memória RAM livre está crítica: {free_gb:.1} gigabytes restantes.",
+                        "Free RAM is critically low: {free_gb:.1} gigabytes left."
+                    ),
                     Utc::now() + ChronoDuration::minutes(15),
                     true,
                 ),
@@ -320,7 +324,7 @@ async fn tick(
             pending,
             pending_alert(
                 "morning-briefing".to_string(),
-                "Bom dia",
+                tr("Bom dia", "Good morning"),
                 report.spoken,
                 Utc::now() + ChronoDuration::hours(1),
                 false,
@@ -341,7 +345,13 @@ pub fn start(state: SharedState) {
         let state = state.clone();
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(15)).await;
-            alert(&state, "Configuração", &problem, "essential").await;
+            alert(
+                &state,
+                tr("Configuração", "Configuration"),
+                &problem,
+                "essential",
+            )
+            .await;
         });
     }
     tokio::spawn(async move {

@@ -1,3 +1,5 @@
+import { t } from "../i18n/index.js";
+import type { NavKey } from "../lib/nav.js";
 import { computed, reactive, ref } from "vue";
 import { projectResumeSchema, type Project, type ProjectFile, type ProjectResume } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -26,7 +28,7 @@ export interface UseProjectsDeps {
   loadProjectSessions: (projectId: string) => Promise<void>;
   refreshSessionLists: () => Promise<void>;
   newConversation: (projectId?: string) => void | Promise<void>;
-  setActiveNav: (nav: string) => void;
+  setActiveNav: (nav: NavKey) => void;
 }
 
 export function useProjects(deps: UseProjectsDeps) {
@@ -55,25 +57,25 @@ export function useProjects(deps: UseProjectsDeps) {
   }
 
   async function moveMission(source: MissionDragSource, targetPath: string, newName?: string) {
-    const targetLabel = targetPath || "raiz";
+    const targetLabel = targetPath || t("files.root");
     try {
       if (source.kind === "project") {
         const project = projects.value.find((item) => item.id === source.id);
         if (!project) return;
-        if (pathDepth(targetPath) > maxGroupDepth) throw new Error(`Limite de ${maxGroupDepth} níveis de pasta.`);
+        if (pathDepth(targetPath) > maxGroupDepth) throw new Error(t("projects.depthLimit", { count: maxGroupDepth }));
         await patchGroupPath(project.id, targetPath);
-        activity.value.push(`${project.name} movido para ${targetLabel}`);
+        activity.value.push(t("projects.moved", { name: project.name, target: targetLabel }));
       } else {
         const nextPath = newName ? `${targetPath ? `${targetPath}/` : ""}${newName}` : movedGroupPath(source.path, targetPath);
         const affected = projects.value.filter((item) => item.groupPath === source.path || item.groupPath?.startsWith(`${source.path}/`));
         const moves = affected.map((item) => ({ id: item.id, groupPath: rebaseGroupPath(item.groupPath ?? "", source.path, nextPath) }));
-        if (moves.some((move) => pathDepth(move.groupPath) > maxGroupDepth)) throw new Error(`Limite de ${maxGroupDepth} níveis de pasta.`);
+        if (moves.some((move) => pathDepth(move.groupPath) > maxGroupDepth)) throw new Error(t("projects.depthLimit", { count: maxGroupDepth }));
         await Promise.all(moves.map((move) => patchGroupPath(move.id, move.groupPath)));
-        activity.value.push(newName ? `Pasta ${source.path} renomeada para ${nextPath}` : `Pasta ${source.path} movida para ${targetLabel} (${moves.length} projeto(s))`);
+        activity.value.push(newName ? t("projects.folderRenamed", { path: source.path, target: nextPath }) : t("projects.folderMoved", { path: source.path, target: targetLabel, count: moves.length }));
       }
       await loadProjects();
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível mover.");
+      activity.value.push(error instanceof Error ? error.message : t("projects.moveFailed"));
       await loadProjects();
     }
   }
@@ -95,14 +97,14 @@ export function useProjects(deps: UseProjectsDeps) {
       const snapshot = projectResumeSchema.parse(await request(`/v1/projects/${projectId}/resume`));
       if (activeProjectId.value === projectId) projectResume.value = snapshot;
     } catch (error: unknown) {
-      if (activeProjectId.value === projectId) projectError.value = error instanceof Error ? error.message : "Não consegui retomar o projeto.";
+      if (activeProjectId.value === projectId) projectError.value = error instanceof Error ? error.message : t("projects.resumeFailed");
     } finally {
       if (activeProjectId.value === projectId) projectResumeLoading.value = false;
     }
   }
 
   function selectProject(projectId: string) {
-    deps.setActiveNav("Projetos");
+    deps.setActiveNav("projects");
     activeProjectId.value = projectId;
     void deps.loadProjectSessions(projectId);
     void loadProjectFiles(projectId);
@@ -127,9 +129,9 @@ export function useProjects(deps: UseProjectsDeps) {
     try {
       for (const file of files) await uploadContextFile(activeProject.value.id, file);
       await loadProjectFiles(activeProject.value.id);
-      activity.value.push(`${files.length} arquivo(s) adicionado(s) ao projeto`);
+      activity.value.push(t("projects.filesAdded", { count: files.length }));
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível adicionar os arquivos.");
+      activity.value.push(error instanceof Error ? error.message : t("projects.filesFailed"));
     }
     input.value = "";
   }
@@ -143,9 +145,9 @@ export function useProjects(deps: UseProjectsDeps) {
       selectProject(created.id);
       showProjectForm.value = false;
       resetProjectForm();
-      activity.value = [`Projeto criado: ${created.name}`];
+      activity.value = [t("projects.created", { name: created.name })];
     } catch (error: unknown) {
-      projectError.value = error instanceof Error ? error.message : "Não foi possível criar o projeto.";
+      projectError.value = error instanceof Error ? error.message : t("projects.createFailed");
     }
   }
 
@@ -193,9 +195,9 @@ export function useProjects(deps: UseProjectsDeps) {
       await request<Project>(`/v1/projects/${editingProjectId.value}`, { method: "PATCH", body: JSON.stringify({ name: projectForm.name, path: projectForm.path, repositoryUrl: projectForm.repositoryUrl, defaultBranch: projectForm.defaultBranch, groupPath: projectForm.groupPath }) });
       await loadProjects();
       closeProjectForm();
-      activity.value.push("Projeto atualizado");
+      activity.value.push(t("projects.updated"));
     } catch (error: unknown) {
-      projectError.value = error instanceof Error ? error.message : "Não foi possível atualizar o projeto.";
+      projectError.value = error instanceof Error ? error.message : t("projects.updateFailed");
     }
   }
 
@@ -206,7 +208,7 @@ export function useProjects(deps: UseProjectsDeps) {
   async function deleteProject(projectId?: string) {
     const project = projectId ? projects.value.find((item) => item.id === projectId) : activeProject.value;
     if (!project) return;
-    if (!(await confirmDialog({ title: "Excluir projeto", message: `Excluir o projeto "${project.name}"? As conversas e tarefas dele ficam como gerais; os arquivos do diretório não são tocados.`, confirmLabel: "Excluir", danger: true }))) return;
+    if (!(await confirmDialog({ title: t("projects.deleteTitle"), message: t("projects.deleteMessage", { name: project.name }), confirmLabel: t("common.delete"), danger: true }))) return;
     try {
       await request<void>(`/v1/projects/${project.id}`, { method: "DELETE" });
       if (activeProjectId.value === project.id) {
@@ -216,9 +218,9 @@ export function useProjects(deps: UseProjectsDeps) {
       }
       await loadProjects();
       await deps.refreshSessionLists();
-      activity.value.push(`Projeto removido: ${project.name}`);
+      activity.value.push(t("projects.deleted", { name: project.name }));
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível remover o projeto.");
+      activity.value.push(error instanceof Error ? error.message : t("projects.deleteFailed"));
     }
   }
 
@@ -234,9 +236,9 @@ export function useProjects(deps: UseProjectsDeps) {
     try {
       await request<Project>(`/v1/projects/${projectId}`, { method: "PATCH", body: JSON.stringify({ name: nextName }) });
       await loadProjects();
-      activity.value.push(`Projeto renomeado: ${project.name} → ${nextName}`);
+      activity.value.push(t("projects.renamed", { name: project.name, nextName }));
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível renomear.");
+      activity.value.push(error instanceof Error ? error.message : t("projects.renameFailed"));
     }
   }
 
@@ -252,9 +254,9 @@ export function useProjects(deps: UseProjectsDeps) {
     try {
       await patchGroupPath(projectId, "");
       await loadProjects();
-      activity.value.push(`${project.name} movido para raiz`);
+      activity.value.push(t("projects.movedToRoot", { name: project.name }));
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível mover.");
+      activity.value.push(error instanceof Error ? error.message : t("projects.moveFailed"));
     }
   }
 
@@ -264,9 +266,9 @@ export function useProjects(deps: UseProjectsDeps) {
     try {
       await Promise.all(affected.map((item) => patchGroupPath(item.id, item.groupPath === path ? parent : `${parent ? `${parent}/` : ""}${item.groupPath!.slice(path.length + 1)}`)));
       await loadProjects();
-      activity.value.push(`Pasta ${path} desfeita (${affected.length} projeto(s) subiram um nível)`);
+      activity.value.push(t("projects.folderDissolved", { path, count: affected.length }));
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível desfazer a pasta.");
+      activity.value.push(error instanceof Error ? error.message : t("projects.dissolveFailed"));
       await loadProjects();
     }
   }

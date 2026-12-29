@@ -1,6 +1,7 @@
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
+use lumard_language::{tr, trf};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -72,7 +73,10 @@ fn load_run(state: &SharedState, id: &str) -> Result<RunRecord, ApiError> {
             ApiError::new(
                 StatusCode::NOT_FOUND,
                 "RUN_NOT_FOUND",
-                "Sessão de agente não encontrada.",
+                tr(
+                    "Sessão de agente não encontrada.",
+                    "Agent session not found.",
+                ),
             )
         })
 }
@@ -112,7 +116,10 @@ pub async fn feedback(
     if text.is_empty() || text.chars().count() > 2_000 {
         return Err(ApiError::bad_request(
             "FEEDBACK_INVALID",
-            "Escreva de 1 a 2000 caracteres.",
+            tr(
+                "Escreva de 1 a 2000 caracteres.",
+                "Write 1 to 2000 characters.",
+            ),
         ));
     }
     if !refresh(&state.db, &state.terminals, &mut run)
@@ -122,14 +129,20 @@ pub async fn feedback(
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "RUN_NOT_ACTIVE",
-            "O agente já não está rodando; não há para quem mandar o ajuste.",
+            tr(
+                "O agente já não está rodando; não há para quem mandar o ajuste.",
+                "The agent is no longer running; there is no one to send the feedback to.",
+            ),
         ));
     }
     if !state.terminals.paste(&run.terminal_id, text) {
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "TERMINAL_UNAVAILABLE",
-            "Não consegui escrever no terminal do agente.",
+            tr(
+                "Não consegui escrever no terminal do agente.",
+                "Could not write to the agent terminal.",
+            ),
         ));
     }
     tokio::time::sleep(std::time::Duration::from_millis(150)).await;
@@ -164,7 +177,10 @@ pub async fn review(
                 return Err(ApiError::new(
                     StatusCode::CONFLICT,
                     "RUN_STILL_ACTIVE",
-                    "O agente ainda está rodando; aceite depois que ele terminar.",
+                    tr(
+                        "O agente ainda está rodando; aceite depois que ele terminar.",
+                        "The agent is still running; accept after it finishes.",
+                    ),
                 ));
             }
             let committed = match body.commit_message.as_deref() {
@@ -186,7 +202,10 @@ pub async fn review(
             if !body.confirm {
                 return Err(ApiError::bad_request(
                     "CONFIRM_REQUIRED",
-                    "Descartar apaga as mudanças do agente; confirme explicitamente.",
+                    tr(
+                        "Descartar apaga as mudanças do agente; confirme explicitamente.",
+                        "Discarding deletes the agent's changes; confirm explicitly.",
+                    ),
                 ));
             }
             if active {
@@ -204,7 +223,10 @@ pub async fn review(
         _ => {
             return Err(ApiError::bad_request(
                 "DECISION_INVALID",
-                "A decisão deve ser accepted ou discarded.",
+                tr(
+                    "A decisão deve ser accepted ou discarded.",
+                    "The decision must be accepted or discarded.",
+                ),
             ))
         }
     };
@@ -253,7 +275,10 @@ pub async fn answer(
         _ => {
             return Err(ApiError::bad_request(
                 "CHOICE_INVALID",
-                "A escolha deve ser approve, allow_session ou deny.",
+                tr(
+                    "A escolha deve ser approve, allow_session ou deny.",
+                    "The choice must be approve, allow_session or deny.",
+                ),
             ))
         }
     };
@@ -265,7 +290,10 @@ pub async fn answer(
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "NO_PROMPT",
-            "O agente não está mostrando um pedido agora; nada foi enviado.",
+            tr(
+                "O agente não está mostrando um pedido agora; nada foi enviado.",
+                "The agent is not showing a request now; nothing was sent.",
+            ),
         ));
     };
     let excerpt = agent_runs::prompt_excerpt(&screen);
@@ -273,28 +301,38 @@ pub async fn answer(
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "PROMPT_CHANGED",
-            "O pedido na tela mudou desde que você o viu; leia de novo antes de responder.",
+            tr("O pedido na tela mudou desde que você o viu; leia de novo antes de responder.", "The request on the screen changed since you saw it; read it again before answering."),
         ));
     }
     let commit_request = agent_runs::is_commit_request(&excerpt);
     if session_commit && !commit_request {
         return Err(ApiError::bad_request(
             "COMMIT_REQUEST_REQUIRED",
-            "A autorização desta sessão só vale para um pedido visível de git commit.",
+            tr(
+                "A autorização desta sessão só vale para um pedido visível de git commit.",
+                "The authorization for this session only applies to a visible git commit request.",
+            ),
         ));
     }
     let required_word = if commit_request {
-        "commitar"
+        ["commitar", "commit"]
     } else {
-        "aprovar"
+        ["aprovar", "approve"]
     };
     if approve
         && (agent_runs::looks_destructive(&excerpt) || commit_request)
-        && body.confirm_text.as_deref().map(str::trim) != Some(required_word)
+        && !body
+            .confirm_text
+            .as_deref()
+            .is_some_and(|typed| required_word.contains(&typed.trim()))
     {
         return Err(ApiError::bad_request(
             "CONFIRM_TEXT_REQUIRED",
-            format!("Este pedido exige confirmação; digite \"{required_word}\"."),
+            trf!(
+                "Este pedido exige confirmação; digite \"{}\".",
+                "This request requires confirmation; type \"{}\".",
+                tr(required_word[0], required_word[1])
+            ),
         ));
     }
     let newly_allowed_session = session_commit && !run.commit_approval_session;
@@ -326,7 +364,10 @@ pub async fn answer(
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "TERMINAL_UNAVAILABLE",
-            "Não consegui escrever no terminal do agente.",
+            tr(
+                "Não consegui escrever no terminal do agente.",
+                "Could not write to the agent terminal.",
+            ),
         ));
     }
     Ok(Json(json!({ "sent": keys })))
@@ -345,7 +386,10 @@ pub async fn release(
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "RUN_STILL_ACTIVE",
-            "O agente ainda está rodando.",
+            tr(
+                "O agente ainda está rodando.",
+                "The agent is still running.",
+            ),
         ));
     }
     agent_review::release_worktree(&run)
@@ -367,13 +411,19 @@ pub async fn apply_conflict_resolution(
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "RUN_STILL_ACTIVE",
-            "Espere o agente terminar antes de aplicar a resolução.",
+            tr(
+                "Espere o agente terminar antes de aplicar a resolução.",
+                "Wait for the agent to finish before applying the resolution.",
+            ),
         ));
     }
     if run.conflicts_applied {
         return Err(ApiError::bad_request(
             "CONFLICTS_ALREADY_APPLIED",
-            "Esta resolução já foi aplicada.",
+            tr(
+                "Esta resolução já foi aplicada.",
+                "This resolution was already applied.",
+            ),
         ));
     }
     let outcome = agent_review::apply_conflict_resolution(&run)
@@ -420,7 +470,10 @@ pub async fn run_check(
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "RUN_STILL_ACTIVE",
-            "Espere o agente terminar antes de rodar as verificações.",
+            tr(
+                "Espere o agente terminar antes de rodar as verificações.",
+                "Wait for the agent to finish before running the checks.",
+            ),
         ));
     }
     let Some(check) = checks_for(&run)
@@ -429,7 +482,10 @@ pub async fn run_check(
     else {
         return Err(ApiError::bad_request(
             "CHECK_UNKNOWN",
-            "Essa verificação não é uma das que o projeto declara.",
+            tr(
+                "Essa verificação não é uma das que o projeto declara.",
+                "That check is not one the project declares.",
+            ),
         ));
     };
     Ok(Json(json!(agent_checks::run(&check).await)))
@@ -449,7 +505,10 @@ pub async fn start(
         return Err(ApiError::new(
             StatusCode::NOT_FOUND,
             "TOOL_NOT_FOUND",
-            "A delegação não está disponível.",
+            tr(
+                "A delegação não está disponível.",
+                "Delegation is not available.",
+            ),
         ));
     };
     match outcome {
@@ -546,13 +605,19 @@ pub async fn clean_orphan(
             } else {
                 Err(ApiError::bad_request(
                     "CLEAN_REFUSED",
-                    "Essa sessão não é órfã (ou não existe).",
+                    tr(
+                        "Essa sessão não é órfã (ou não existe).",
+                        "That session is not orphaned (or does not exist).",
+                    ),
                 ))
             }
         }
         _ => Err(ApiError::bad_request(
             "CLEAN_REFUSED",
-            "O tipo deve ser worktree ou session.",
+            tr(
+                "O tipo deve ser worktree ou session.",
+                "The type must be worktree or session.",
+            ),
         )),
     }
 }
@@ -577,14 +642,20 @@ pub async fn discard_hunk(
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "RUN_STILL_ACTIVE",
-            "Espere o agente terminar antes de descartar trechos.",
+            tr(
+                "Espere o agente terminar antes de descartar trechos.",
+                "Wait for the agent to finish before discarding hunks.",
+            ),
         ));
     }
     if run.review.is_some() {
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "RUN_ALREADY_REVIEWED",
-            "Esta sessão já foi revisada.",
+            tr(
+                "Esta sessão já foi revisada.",
+                "This session was already reviewed.",
+            ),
         ));
     }
     agent_review::discard_hunk(&run, &body.path, body.index)

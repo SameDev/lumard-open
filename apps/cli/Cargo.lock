@@ -653,6 +653,7 @@ dependencies = [
  "clap",
  "dirs",
  "futures-util",
+ "lumard-language",
  "reqwest",
  "rpassword",
  "serde",
@@ -661,6 +662,10 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
 ]
+
+[[package]]
+name = "lumard-language"
+version = "0.1.0"
 
 [[package]]
 name = "memchr"

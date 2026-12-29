@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -42,21 +43,21 @@ fn clean_step(step: &ProtocolStep) -> Result<ProtocolStep, String> {
         "desktop.open_app" => {
             let app = text("app").map(str::to_ascii_lowercase).unwrap_or_default();
             if !APPS.contains(&app.as_str()) {
-                return Err(format!("app inválido: escolha entre {}", APPS.join(", ")));
+                return Err(trf!("app inválido: escolha entre {}", "invalid app: choose one of {}", APPS.join(", ")));
             }
             json!({ "app": app })
         }
         "media.play_playlist" => {
             let playlist = text("playlist").unwrap_or_default();
             if playlist.is_empty() || playlist.chars().count() > 100 {
-                return Err("playlist deve ter entre 1 e 100 caracteres".to_string());
+                return Err(tr("playlist deve ter entre 1 e 100 caracteres", "playlist must have between 1 and 100 characters").to_string());
             }
             json!({ "playlist": playlist })
         }
         "media.control" => {
             let action = text("action").unwrap_or_default();
             if !MEDIA_ACTIONS.contains(&action) {
-                return Err(format!("ação de mídia inválida: {}", MEDIA_ACTIONS.join(", ")));
+                return Err(trf!("ação de mídia inválida: {}", "invalid media action: {}", MEDIA_ACTIONS.join(", ")));
             }
             json!({ "action": action })
         }
@@ -66,11 +67,11 @@ fn clean_step(step: &ProtocolStep) -> Result<ProtocolStep, String> {
             } else {
                 let site = text("site").unwrap_or_default();
                 if !crate::local::web_sites::SITES.contains(&site) {
-                    return Err(format!("site inválido: escolha entre {}", crate::local::web_sites::SITES.join(", ")));
+                    return Err(trf!("site inválido: escolha entre {}", "invalid site: choose one of {}", crate::local::web_sites::SITES.join(", ")));
                 }
                 let query = text("query").unwrap_or_default();
                 if query.chars().count() > 200 {
-                    return Err("query deve ter até 200 caracteres".to_string());
+                    return Err(tr("query deve ter até 200 caracteres", "query must have up to 200 characters").to_string());
                 }
                 json!({ "site": site, "query": query })
             }
@@ -78,44 +79,43 @@ fn clean_step(step: &ProtocolStep) -> Result<ProtocolStep, String> {
         "desktop.focus_window" => {
             let app = text("app").unwrap_or_default();
             if app.is_empty() || app.chars().count() > 80 {
-                return Err("app deve ter entre 1 e 80 caracteres".to_string());
+                return Err(tr("app deve ter entre 1 e 80 caracteres", "app must have between 1 and 80 characters").to_string());
             }
             json!({ "app": app })
         }
         "desktop.set_workspace" => {
             let number = step.input.get("number").and_then(Value::as_u64).filter(|n| (1..=20).contains(n));
             let Some(number) = number else {
-                return Err("number deve estar entre 1 e 20".to_string());
+                return Err(tr("number deve estar entre 1 e 20", "number must be between 1 and 20").to_string());
             };
             json!({ "number": number })
         }
         "agent.open_project" => {
             let agent = text("agent").unwrap_or_default();
             if !["claude", "codex", "opencode", "agy"].contains(&agent) {
-                return Err("agent inválido: claude, codex, opencode ou agy".to_string());
+                return Err(tr("agent inválido: claude, codex, opencode ou agy", "invalid agent: claude, codex, opencode or agy").to_string());
             }
             let project = text("projectName").unwrap_or_default();
             if project.is_empty() || project.chars().count() > 80 {
-                return Err("projectName deve ter entre 1 e 80 caracteres".to_string());
+                return Err(tr("projectName deve ter entre 1 e 80 caracteres", "projectName must have between 1 and 80 characters").to_string());
             }
             let mut cleaned = json!({ "agent": agent, "projectName": project });
             if let Some(repo) = text("repo").filter(|repo| !repo.is_empty()) {
                 if repo.chars().count() > 80 {
-                    return Err("repo deve ter até 80 caracteres".to_string());
+                    return Err(tr("repo deve ter até 80 caracteres", "repo must have up to 80 characters").to_string());
                 }
                 cleaned["repo"] = json!(repo);
             }
             if let Some(prompt) = text("prompt").filter(|prompt| !prompt.is_empty()) {
                 if prompt.chars().count() > 500 {
-                    return Err("prompt deve ter até 500 caracteres".to_string());
+                    return Err(tr("prompt deve ter até 500 caracteres", "prompt must have up to 500 characters").to_string());
                 }
                 cleaned["prompt"] = json!(prompt);
             }
             cleaned
         }
         other => {
-            return Err(format!(
-                "passo não permitido: {other}. Use desktop.open_app, desktop.open_url, desktop.focus_window, desktop.set_workspace, agent.open_project, media.play_playlist ou media.control"
+            return Err(trf!("passo não permitido: {other}. Use desktop.open_app, desktop.open_url, desktop.focus_window, desktop.set_workspace, agent.open_project, media.play_playlist ou media.control", "step not allowed: {other}. Use desktop.open_app, desktop.open_url, desktop.focus_window, desktop.set_workspace, agent.open_project, media.play_playlist or media.control"
             ))
         }
     };
@@ -136,11 +136,19 @@ pub fn validate(protocol: &CustomProtocol) -> Result<CustomProtocol, String> {
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
     {
-        return Err("id deve ter de 1 a 32 caracteres: letras minúsculas, números e _".to_string());
+        return Err(tr(
+            "id deve ter de 1 a 32 caracteres: letras minúsculas, números e _",
+            "id must have 1 to 32 characters: lowercase letters, numbers and _",
+        )
+        .to_string());
     }
     let name = protocol.name.trim().to_string();
     if name.is_empty() || name.chars().count() > 40 {
-        return Err("name deve ter entre 1 e 40 caracteres".to_string());
+        return Err(tr(
+            "name deve ter entre 1 e 40 caracteres",
+            "name must have between 1 and 40 characters",
+        )
+        .to_string());
     }
     let mut phrases: Vec<String> = Vec::new();
     for raw in &protocol.phrases {
@@ -149,24 +157,34 @@ pub fn validate(protocol: &CustomProtocol) -> Result<CustomProtocol, String> {
             continue;
         }
         if voice_intents::parse(&spoken).is_some() {
-            return Err(format!("a frase \"{raw}\" já é um comando do Lumard"));
+            return Err(trf!(
+                "a frase \"{raw}\" já é um comando do Lumard",
+                "the phrase \"{raw}\" is already a Lumard command"
+            ));
         }
         if !phrases.contains(&spoken) {
             phrases.push(spoken);
         }
     }
     if phrases.is_empty() || phrases.len() > MAX_PHRASES {
-        return Err(format!("informe de 1 a {MAX_PHRASES} frases de ativação"));
+        return Err(trf!(
+            "informe de 1 a {MAX_PHRASES} frases de ativação",
+            "give 1 to {MAX_PHRASES} trigger phrases"
+        ));
     }
     if protocol.steps.is_empty() || protocol.steps.len() > MAX_STEPS {
-        return Err(format!("informe de 1 a {MAX_STEPS} passos"));
+        return Err(trf!(
+            "informe de 1 a {MAX_STEPS} passos",
+            "give 1 to {MAX_STEPS} steps"
+        ));
     }
     let steps = protocol
         .steps
         .iter()
         .enumerate()
         .map(|(index, step)| {
-            clean_step(step).map_err(|error| format!("passo {}: {error}", index + 1))
+            clean_step(step)
+                .map_err(|error| trf!("passo {}: {error}", "step {}: {error}", index + 1))
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(CustomProtocol {
@@ -207,8 +225,9 @@ pub fn upsert(conn: &Connection, protocol: &CustomProtocol) -> Result<CustomProt
             .iter()
             .find(|phrase| other.phrases.contains(phrase))
         {
-            return Err(format!(
+            return Err(trf!(
                 "a frase \"{shared}\" já ativa o protocolo {}",
+                "the phrase \"{shared}\" already triggers the protocol {}",
                 other.name
             ));
         }
@@ -216,8 +235,9 @@ pub fn upsert(conn: &Connection, protocol: &CustomProtocol) -> Result<CustomProt
     match all.iter().position(|existing| existing.id == protocol.id) {
         Some(position) => all[position] = protocol.clone(),
         None if all.len() >= MAX_PROTOCOLS => {
-            return Err(format!(
-                "limite de {MAX_PROTOCOLS} protocolos personalizados atingido"
+            return Err(trf!(
+                "limite de {MAX_PROTOCOLS} protocolos personalizados atingido",
+                "limit of {MAX_PROTOCOLS} custom protocols reached"
             ))
         }
         None => all.push(protocol.clone()),
@@ -263,11 +283,23 @@ pub struct ProtocolRun {
 impl ProtocolRun {
     pub fn message(&self) -> String {
         match &self.first_error {
-            None if self.total == 1 => format!("Protocolo {}: uma ação feita.", self.name),
-            None => format!("Protocolo {}: {} ações feitas.", self.name, self.total),
-            Some(error) => format!(
+            None if self.total == 1 => trf!(
+                "Protocolo {}: uma ação feita.",
+                "Protocol {}: one action done.",
+                self.name
+            ),
+            None => trf!(
+                "Protocolo {}: {} ações feitas.",
+                "Protocol {}: {} actions done.",
+                self.name,
+                self.total
+            ),
+            Some(error) => trf!(
                 "Protocolo {}: fiz {} de {}. Falhou: {error}",
-                self.name, self.done, self.total
+                "Protocol {}: did {} of {}. Failed: {error}",
+                self.name,
+                self.done,
+                self.total
             ),
         }
     }
@@ -290,7 +322,9 @@ pub async fn run(state: &SharedState, id: &str) -> Option<ProtocolRun> {
                 first_error.get_or_insert(message);
             }
             None => {
-                first_error.get_or_insert_with(|| format!("{} não está disponível", step.tool));
+                first_error.get_or_insert_with(|| {
+                    trf!("{} não está disponível", "{} is not available", step.tool)
+                });
             }
         }
     }

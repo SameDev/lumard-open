@@ -1,21 +1,24 @@
-export function modelPurpose(model: string): { label: string; detail: string } {
+import { t } from "../i18n/index.js";
+type PurposeKind = "embeddings" | "moderation" | "image" | "video" | "transcription" | "voice" | "audio" | "legacy" | "research" | "code" | "reasoning" | "chat" | "unknown";
+
+export function modelPurpose(model: string): { kind: PurposeKind; label: string; detail: string } {
   const name = model.toLowerCase();
-  const purpose = (label: string, detail = "Finalidade estimada pelo nome do modelo; a disponibilidade depende do provedor.") => ({ label, detail });
-  if (/embedding|embed-|bge-|nomic-embed/.test(name)) return purpose("Embeddings", "Busca semântica e vetores; não responde a conversas.");
-  if (/moderation/.test(name)) return purpose("Moderação", "Classificação de conteúdo; não responde a conversas.");
-  if (/image|imagen|dall-e|nano-banana/.test(name)) return purpose("Imagem", "Geração de imagem pela descrição enviada; o envio inicia a geração e pode gerar cobrança.");
-  if (/sora|veo|omni-/.test(name)) return purpose("Vídeo", "Geração de vídeo; o envio inicia a geração e pode gerar cobrança. O resultado aparece junto do pedido no chat.");
-  if (/transcribe|whisper/.test(name)) return purpose("Transcrição", "Converte áudio em texto; não é um modelo de conversa.");
-  if (/tts|speech|supertonic|kokoro/.test(name)) return purpose("Voz", "Síntese de fala a partir do texto enviado; o envio inicia a geração e pode gerar cobrança.");
-  if (/realtime|live-|native-audio|audio/.test(name)) return purpose("Áudio", "Entrada ou saída de áudio; exige uma integração específica.");
-  if (/babbage|davinci|gpt-3\.5-turbo-instruct/.test(name)) return purpose("Texto legado", "Completa texto pela API legada; não é um modelo de chat. Davinci não gera imagens.");
-  if (/deep-research/.test(name)) return purpose("Pesquisa", "Pesquisa aprofundada; pode exigir ferramentas e API específicas.");
-  if (/codex|coder|codegemma|starcoder|deepseek-coder/.test(name)) return purpose("Código");
-  if (/reason|thinking|qwq|deepseek-r1|^o[134](?:-|$)/.test(name)) return purpose("Raciocínio");
-  if (/gpt|chat|gemini|gemma|claude|llama|qwen|mistral|deepseek|phi/.test(name)) return purpose("Chat");
-  return purpose("Não informada", "O catálogo não informa a finalidade deste modelo.");
+  const purpose = (kind: PurposeKind, detail = t("purpose.estimated")) => ({ kind, label: t(`purpose.${kind}`), detail });
+  if (/embedding|embed-|bge-|nomic-embed/.test(name)) return purpose("embeddings", t("purpose.embeddingsDetail"));
+  if (/moderation/.test(name)) return purpose("moderation", t("purpose.moderationDetail"));
+  if (/image|imagen|dall-e|nano-banana/.test(name)) return purpose("image", t("purpose.imageDetail"));
+  if (/sora|veo|omni-/.test(name)) return purpose("video", t("purpose.videoDetail"));
+  if (/transcribe|whisper/.test(name)) return purpose("transcription", t("purpose.transcriptionDetail"));
+  if (/tts|speech|supertonic|kokoro/.test(name)) return purpose("voice", t("purpose.voiceDetail"));
+  if (/realtime|live-|native-audio|audio/.test(name)) return purpose("audio", t("purpose.audioDetail"));
+  if (/babbage|davinci|gpt-3\.5-turbo-instruct/.test(name)) return purpose("legacy", t("purpose.legacyDetail"));
+  if (/deep-research/.test(name)) return purpose("research", t("purpose.researchDetail"));
+  if (/codex|coder|codegemma|starcoder|deepseek-coder/.test(name)) return purpose("code");
+  if (/reason|thinking|qwq|deepseek-r1|^o[134](?:-|$)/.test(name)) return purpose("reasoning");
+  if (/gpt|chat|gemini|gemma|claude|llama|qwen|mistral|deepseek|phi/.test(name)) return purpose("chat");
+  return purpose("unknown", t("purpose.unknownDetail"));
 }
 
 export function modelSelectable(model: string): boolean {
-  return !["Embeddings", "Moderação", "Texto legado", "Transcrição", "Áudio", "Pesquisa"].includes(modelPurpose(model).label);
+  return !["embeddings", "moderation", "legacy", "transcription", "audio", "research"].includes(modelPurpose(model).kind);
 }

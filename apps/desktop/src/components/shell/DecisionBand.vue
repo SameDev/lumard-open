@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, ref } from "vue";
 import type { Confirmation } from "@lumard/contracts";
 import { pageError } from "../../lib/pageError.js";
@@ -27,29 +28,29 @@ function refuse(item: Confirmation) {
 </script>
 
 <template>
-  <section v-if="current" class="decision" :class="[{ compact }, `size-${decisionSize(text.title)}`]" aria-label="Decisão pendente" aria-live="polite">
+  <section v-if="current" class="decision" :class="[{ compact }, `size-${decisionSize(text.title)}`]" :aria-label="t('decision.label')" aria-live="polite">
     <div class="ask">
-      <p>O Lumard espera sua aprovação</p>
+      <p>{{ t("decision.waiting") }}</p>
       <h2>{{ text.title }}</h2>
       <p v-if="text.warning" class="warning">{{ text.warning }}</p>
       <dl v-if="text.fields.length"><div v-for="field in text.fields" :key="field.name"><dt>{{ field.name }}</dt><dd>{{ field.value }}</dd></div></dl>
     </div>
     <div class="acts">
       <Ele v-if="mascot" class="perch" mood="alert" :size="70" talk />
-      <button type="button" @click="refuse(current)">Recusar</button>
-      <button v-if="current.risk === 'dangerous'" type="button" class="go" @click="emit('confirm', current)">Revisar e aprovar</button>
-      <button v-else type="button" class="go" @click="approve(current)">Aprovar</button>
+      <button type="button" @click="refuse(current)">{{ t("common.reject") }}</button>
+      <button v-if="current.risk === 'dangerous'" type="button" class="go" @click="emit('confirm', current)">{{ t("decision.reviewAndApprove") }}</button>
+      <button v-else type="button" class="go" @click="approve(current)">{{ t("common.approve") }}</button>
     </div>
     <div class="facts">
-      <span>{{ current.risk === "dangerous" ? "Ação sensível, pede o nome da ação" : "Nada foi executado ainda" }}</span>
-      <span>Ação: <code>{{ current.toolName }}</code></span>
+      <span>{{ current.risk === "dangerous" ? t("decision.dangerous") : t("decision.nothingRan") }}</span>
+      <span>{{ t("decision.action") }} <code>{{ current.toolName }}</code></span>
       <span>{{ expiryText(current.expiresAt, Date.now()) }}</span>
-      <button v-if="pending.length > 1" type="button" @click="emit('see-all')">Ver as {{ pending.length }} decisões</button>
+      <button v-if="pending.length > 1" type="button" @click="emit('see-all')">{{ t("decision.seeAll", { count: pending.length }) }}</button>
       <span v-if="pageError" role="alert">{{ pageError }}</span>
     </div>
   </section>
   <section v-else-if="settled" class="settled" :class="{ compact }" role="status">
-    <p>{{ settled.approved ? "Aprovado por você" : "Recusado por você. Nada foi executado." }}</p>
+    <p>{{ settled.approved ? t("decision.approved") : t("decision.rejected") }}</p>
     <h2>{{ settledText.title.replace(/\?$/, "") }} <span v-if="settledRest">{{ settledRest }}</span></h2>
     <p v-if="pageError" class="failed" role="alert">{{ pageError }}</p>
   </section>

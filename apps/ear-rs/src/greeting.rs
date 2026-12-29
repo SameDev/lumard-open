@@ -1,6 +1,7 @@
+use lumard_language::tr;
 use std::path::PathBuf;
 
-const PHRASES: &[&str] = &[
+const PHRASES: [&str; 7] = [
     "{saudacao}{nome}. Seja bem-vindo de volta. O que você gostaria de criar hoje?",
     "{saudacao}{nome}. Sistemas no ar. Por onde começamos?",
     "Bem-vindo de volta{nome}. O que vamos construir hoje?",
@@ -10,16 +11,27 @@ const PHRASES: &[&str] = &[
     "{saudacao}{nome}. Núcleo online e ouvidos atentos. O que vem primeiro?",
 ];
 
+const PHRASES_EN: [&str; 7] = [
+    "{saudacao}{nome}. Welcome back. What would you like to create today?",
+    "{saudacao}{nome}. Systems up. Where do we start?",
+    "Welcome back{nome}. What are we going to build today?",
+    "{saudacao}{nome}. Everything is ready here. What is the plan for today?",
+    "{saudacao}{nome}. I am listening. Just say Lumard.",
+    "Back to work{nome}? Tell me how I can help.",
+    "{saudacao}{nome}. Core online and listening. What comes first?",
+];
+
 fn salutation(hour: u32) -> &'static str {
     match hour {
-        5..=11 => "Bom dia",
-        12..=17 => "Boa tarde",
-        _ => "Boa noite",
+        5..=11 => tr("Bom dia", "Good morning"),
+        12..=17 => tr("Boa tarde", "Good afternoon"),
+        _ => tr("Boa noite", "Good evening"),
     }
 }
 
 pub fn phrase(hour: u32, seed: u64, name: Option<&str>) -> String {
-    let template = PHRASES[(seed % PHRASES.len() as u64) as usize];
+    let phrases = tr(PHRASES, PHRASES_EN);
+    let template = phrases[(seed % phrases.len() as u64) as usize];
     let name = name.map(|name| format!(", {name}")).unwrap_or_default();
     template
         .replace("{saudacao}", salutation(hour))

@@ -6,7 +6,7 @@ O Lumard é um agente pessoal para devs que roda na sua própria máquina Linux.
 
 Ele acompanha seus agentes de código, repositórios, tarefas e containers, e avisa quando algo precisa de você. Dá para falar ou digitar, e ele pode passar trabalho para Claude Code, Codex, OpenCode ou Antigravity e depois mostrar o diff. Fora algumas ações locais que você mesmo libera, ele pede o seu GO antes de mudar qualquer coisa.
 
-> O Lumard fala português do Brasil: interface, comandos de voz e respostas.
+> O Lumard fala português do Brasil e inglês: interface, respostas, avisos, linha de comando e voz. Ele começa em inglês; para trocar, abra Settings → Preferences → Language.
 
 ![A página Agentes: um agente esperando permissão com os botões Permitir e Negar, dois trabalhando, um pronto e os limites dos planos ao lado](docs/images/agents-page.png)
 
@@ -83,7 +83,7 @@ Depois que o Lumard lê conteúdo de fora (web, GitHub, ClickUp, Telegram), o co
 
 ```bash
 pnpm install
-pnpm demo
+pnpm demo pt
 ```
 
 O Lumard abre no navegador em `http://127.0.0.1:5199`, com projetos e tarefas de mentira. Você precisa das versões de Rust, Node.js e pnpm listadas acima, mas não de chave de API nem de modelo. As respostas do chat já vêm prontas. As ferramentas rodam de verdade, em uma pasta temporária que é apagada quando você aperta Ctrl+C.
@@ -133,6 +133,7 @@ pnpm build
 | `apps/ear-rs` | Microfone, palavra de ativação e reprodução |
 | `apps/cli` | `lumard`, a linha de comando remota |
 | `apps/brain-rs` | Pequeno classificador local de intenções |
+| `apps/language-rs` | Textos em inglês e português do lado Rust |
 | `packages/contracts` | Tipos compartilhados entre interface e Core |
 | `packages/database` | Migrations SQL |
 

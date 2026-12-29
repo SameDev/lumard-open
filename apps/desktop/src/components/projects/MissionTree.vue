@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import type { Project } from "@lumard/contracts";
 import { missionCode } from "../../lib/format.js";
@@ -65,8 +66,8 @@ function dropOn(event: DragEvent, path: string) {
 function describeDrag(): string {
   const source = missionDrag.value;
   if (!source) return "";
-  if (source.kind === "project") return `Movendo ${props.projects.find((item) => item.id === source.id)?.name ?? "projeto"}`;
-  return `Movendo pasta ${source.path}`;
+  if (source.kind === "project") return t("projects.moving", { name: props.projects.find((item) => item.id === source.id)?.name ?? t("projects.projectLower") });
+  return t("projects.movingFolder", { path: source.path });
 }
 
 const renameInput = ref<HTMLInputElement[] | HTMLInputElement | null>(null);
@@ -124,7 +125,7 @@ onBeforeUnmount(() => clearTimeout(expandTimer));
         class="mission-rename"
         :style="{ marginLeft: `${10 + depth * 14}px` }"
         maxlength="40"
-        aria-label="Novo nome da pasta"
+        :aria-label="t('projects.newFolderName')"
         @keydown.enter.prevent="commitRename({ kind: 'group', path: group.path })"
         @keydown.esc.prevent="cancelRename"
         @blur="commitRename({ kind: 'group', path: group.path })"
@@ -136,7 +137,7 @@ onBeforeUnmount(() => clearTimeout(expandTimer));
         :style="{ paddingLeft: `${10 + depth * 14}px` }"
         :aria-expanded="!collapsedPaths.includes(group.path)"
         draggable="true"
-        title="Arraste para mover a pasta · solte projetos aqui dentro · botão direito para opções"
+        :title="t('projects.folderHint')"
         @click="emit('toggle', group.path)"
         @contextmenu="showMenu($event, { kind: 'group', path: group.path })"
         @dragstart="startDrag($event, { kind: 'group', path: group.path })"
@@ -150,7 +151,7 @@ onBeforeUnmount(() => clearTimeout(expandTimer));
         <span>{{ group.name }}</span>
         <small>{{ countProjects(group) }}</small>
       </button>
-      <button type="button" class="mission-more" aria-label="Opções da pasta" title="Opções" @click="showMenuFromButton($event, { kind: 'group', path: group.path })"><i class="icon-[lucide--ellipsis]" /></button>
+      <button type="button" class="mission-more" :aria-label="t('projects.folderOptions')" :title="t('projects.options')" @click="showMenuFromButton($event, { kind: 'group', path: group.path })"><i class="icon-[lucide--ellipsis]" /></button>
     </div>
     <MissionTree v-if="!collapsedPaths.includes(group.path)" :groups="group.groups" :projects="group.projects" :active-project-id="activeProjectId" :collapsed-paths="collapsedPaths" :depth="depth + 1" @select="emit('select', $event)" @toggle="emit('toggle', $event)" @move="(source, target) => emit('move', source, target)" @rename-project="(id, name) => emit('renameProject', id, name)" @rename-group="(path, name) => emit('renameGroup', path, name)" />
   </div>
@@ -162,7 +163,7 @@ onBeforeUnmount(() => clearTimeout(expandTimer));
       class="mission-rename"
       :style="{ marginLeft: `${10 + depth * 14}px` }"
       maxlength="120"
-      aria-label="Novo nome do projeto"
+      :aria-label="t('projects.newProjectName')"
       @keydown.enter.prevent="commitRename({ kind: 'project', id: project.id })"
       @keydown.esc.prevent="cancelRename"
       @blur="commitRename({ kind: 'project', id: project.id })"
@@ -172,14 +173,14 @@ onBeforeUnmount(() => clearTimeout(expandTimer));
       type="button"
       :class="['mission-item', { active: activeProjectId === project.id, dragging: missionDrag?.kind === 'project' && missionDrag.id === project.id }]"
       :style="{ paddingLeft: `${10 + depth * 14}px` }"
-      :title="`${project.name} · arraste para uma pasta · botão direito para opções`"
+      :title="t('projects.projectHint', { name: project.name })"
       draggable="true"
       @click="emit('select', project.id)"
       @contextmenu="showMenu($event, { kind: 'project', id: project.id })"
       @dragstart="startDrag($event, { kind: 'project', id: project.id, groupPath: project.groupPath ?? '' })"
       @dragend="endDrag"
     ><code>{{ missionCode(project.name) }}</code><span>{{ project.name }}</span></button>
-    <button type="button" class="mission-more" aria-label="Opções do projeto" title="Opções" @click="showMenuFromButton($event, { kind: 'project', id: project.id })"><i class="icon-[lucide--ellipsis]" /></button>
+    <button type="button" class="mission-more" :aria-label="t('projects.projectOptions')" :title="t('projects.options')" @click="showMenuFromButton($event, { kind: 'project', id: project.id })"><i class="icon-[lucide--ellipsis]" /></button>
   </div>
   <div
     v-if="depth === 0 && missionDrag"
@@ -189,6 +190,6 @@ onBeforeUnmount(() => clearTimeout(expandTimer));
     @drop="dropOn($event, '')"
   >
     <strong>{{ describeDrag() }}</strong>
-    <span>{{ rootDropAllowed ? 'Solte numa pasta para mover · ou aqui para tirar de qualquer pasta' : 'Solte numa pasta para mover' }}</span>
+    <span>{{ rootDropAllowed ? t("projects.dropRootHint") : t("projects.dropHint") }}</span>
   </div>
 </template>

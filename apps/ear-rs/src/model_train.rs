@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::HashMap;
 
 use rustpotter::{
@@ -97,15 +98,15 @@ pub fn run(config: &EarConfig, epochs: usize) -> Result<(), String> {
     let positive_paths = wav_files(&positives_dir);
     let negative_paths = wav_files(&negatives_dir(config));
     if positive_paths.len() < 10 {
-        return Err(format!(
+        return Err(trf!(
             "poucas gravações de \"Lumard\" em {} ({}); rode `lumard-ear train add 10`.",
+            "too few recordings of \"Lumard\" in {} ({}); run `lumard-ear train add 10`.",
             positives_dir.display(),
             positive_paths.len()
         ));
     }
     if negative_paths.len() < MIN_NEGATIVES {
-        return Err(format!(
-            "faltam sons que NÃO devem chamar o Lumard ({} de pelo menos {MIN_NEGATIVES}). Grave com `lumard-ear negatives 120 musica`, `... palmas`, `... conversa`, `... ambiente`.",
+        return Err(trf!("faltam sons que NÃO devem chamar o Lumard ({} de pelo menos {MIN_NEGATIVES}). Grave com `lumard-ear negatives 120 musica`, `... palmas`, `... conversa`, `... ambiente`.", "sounds that must NOT call Lumard are missing ({} of at least {MIN_NEGATIVES}). Record with `lumard-ear negatives 120 musica`, `... palmas`, `... conversa`, `... ambiente`.",
             negative_paths.len()
         ));
     }
@@ -168,11 +169,15 @@ pub fn run(config: &EarConfig, epochs: usize) -> Result<(), String> {
     }
 
     println!(
-        "Treinando com {} clipes ({} positivos originais, {} negativos) e testando com {}.",
-        train.len(),
-        positives.len(),
-        negatives.len(),
-        test.len()
+        "{}",
+        trf!(
+            "Treinando com {} clipes ({} positivos originais, {} negativos) e testando com {}.",
+            "Training with {} clips ({} original positives, {} negatives) and testing with {}.",
+            train.len(),
+            positives.len(),
+            negatives.len(),
+            test.len()
+        )
     );
     let model = WakewordModel::train_from_buffers(
         WakewordModelTrainOptions::new(ModelType::Small, 0.001, epochs, 10, 16),
@@ -185,14 +190,17 @@ pub fn run(config: &EarConfig, epochs: usize) -> Result<(), String> {
     // Never goes live by itself: an unvalidated model can fire on everything.
     let path = config.wakeword_model_path.with_extension("rpw.candidate");
     model
-        .save_to_file(path.to_str().ok_or("caminho do modelo inválido")?)
+        .save_to_file(
+            path.to_str()
+                .ok_or(tr("caminho do modelo inválido", "invalid model path"))?,
+        )
         .map_err(|error| error.to_string())?;
     println!(
-        "Candidato salvo em {}.\nNada foi ativado. Para medir: EAR_WAKEWORD_MODEL={} lumard-ear calibrate; só ative (renomeie para {}) se os falsos alarmes caírem sem perder acertos.",
+        "{}", trf!("Candidato salvo em {}.\nNada foi ativado. Para medir: EAR_WAKEWORD_MODEL={} lumard-ear calibrate; só ative (renomeie para {}) se os falsos alarmes caírem sem perder acertos.", "Candidate saved to {}.\nNothing was activated. To measure: EAR_WAKEWORD_MODEL={} lumard-ear calibrate; only activate it (rename to {}) if the false alarms drop without losing hits.",
         path.display(),
         path.display(),
         config.wakeword_model_path.display()
-    );
+    ));
     Ok(())
 }
 

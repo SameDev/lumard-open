@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import type { VoicePanel } from "@lumard/contracts";
 import type { VoiceStageName } from "../../lib/voiceStage.js";
@@ -22,7 +23,7 @@ const root = ref<HTMLDivElement | null>(null);
 const lastLevel = computed(() => props.levels.at(-1) ?? 0);
 const hasLevels = computed(() => props.levels.length > 0 && (props.stage === "listening" || props.stage === "speaking"));
 const readout = computed(() => (hasLevels.value ? lastLevel.value.toFixed(2) : "—"));
-const channel = computed(() => (props.stage === "speaking" ? "Saída" : props.stage === "listening" ? "Entrada" : "Sem áudio"));
+const channel = computed(() => (props.stage === "speaking" ? t("voice.output") : props.stage === "listening" ? t("voice.input") : t("voice.noAudio")));
 
 function onKey(event: KeyboardEvent) {
   if (event.key === "Escape") emit("close");
@@ -36,25 +37,25 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <template>
-  <div ref="root" class="stage band" :class="stage" tabindex="-1" role="dialog" aria-modal="true" aria-label="Voz do Lumard em tela cheia">
-    <button v-if="canMute" class="stage-icon stage-mic" type="button" :class="{ active: stage === 'muted' }" :disabled="!earOnline" :aria-pressed="stage === 'muted'" :aria-label="stage === 'muted' ? 'Reativar microfone' : 'Mutar microfone'" @click="emit('mute')"><i :class="stage === 'muted' ? 'icon-[lucide--mic-off]' : 'icon-[lucide--mic]'" /></button>
-    <button class="stage-icon stage-close" type="button" aria-label="Fechar tela de voz" title="Fechar (Esc)" @click="emit('close')"><i class="icon-[lucide--x]" /></button>
+  <div ref="root" class="stage band" :class="stage" tabindex="-1" role="dialog" aria-modal="true" :aria-label="t('voice.stageLabel')">
+    <button v-if="canMute" class="stage-icon stage-mic" type="button" :class="{ active: stage === 'muted' }" :disabled="!earOnline" :aria-pressed="stage === 'muted'" :aria-label="stage === 'muted' ? t('voice.unmute') : t('voice.mute')" @click="emit('mute')"><i :class="stage === 'muted' ? 'icon-[lucide--mic-off]' : 'icon-[lucide--mic]'" /></button>
+    <button class="stage-icon stage-close" type="button" :aria-label="t('voice.closeStage')" :title="t('common.closeEsc')" @click="emit('close')"><i class="icon-[lucide--x]" /></button>
 
     <dl class="readout" aria-hidden="true">
-      <div><dt>Canal</dt><dd>{{ channel }}</dd></div>
-      <div><dt>Nível</dt><dd>{{ readout }}</dd></div>
-      <div><dt>Ouvido</dt><dd>{{ earOnline ? "Ligado" : "Desligado" }}</dd></div>
+      <div><dt>{{ t("voice.channel") }}</dt><dd>{{ channel }}</dd></div>
+      <div><dt>{{ t("voice.level") }}</dt><dd>{{ readout }}</dd></div>
+      <div><dt>{{ t("voice.ear") }}</dt><dd>{{ earOnline ? t("voice.on") : t("voice.off") }}</dd></div>
     </dl>
 
     <div class="stage-center">
-      <div class="stage-mask" role="button" tabindex="0" :aria-label="stage === 'listening' ? 'Falar com o Lumard' : 'Interromper Lumard'" @click="emit('interrupt')" @keydown.enter="emit('interrupt')" @keydown.space.prevent="emit('interrupt')">
+      <div class="stage-mask" role="button" tabindex="0" :aria-label="stage === 'listening' ? t('voice.talkToLumard') : t('voice.interruptLumard')" @click="emit('interrupt')" @keydown.enter="emit('interrupt')" @keydown.space.prevent="emit('interrupt')">
         <Ele :mood="stage" :size="224" />
       </div>
       <h2 class="stage-label">{{ label }}</h2>
-      <AsciiLevel :levels="levels" :columns="levelHistorySize" :rows="5" :live="hasLevels" :label="hasLevels ? 'Nível de áudio real' : 'Sem áudio sendo captado'" />
+      <AsciiLevel :levels="levels" :columns="levelHistorySize" :rows="5" :live="hasLevels" :label="hasLevels ? t('voice.realLevel') : t('voice.noAudioCaptured')" />
       <p class="stage-caption" role="status">{{ caption }}</p>
     </div>
-    <aside v-if="panel" class="stage-panel" aria-label="Painel do Lumard">
+    <aside v-if="panel" class="stage-panel" :aria-label="t('voice.panel')">
       <h3>{{ panel.title }}</h3>
       <dl>
         <div v-for="(item, index) in panel.items" :key="index"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div>

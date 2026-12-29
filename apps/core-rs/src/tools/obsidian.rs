@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::{tr, trf};
 use serde_json::{json, Value};
 
 use crate::obsidian::ObsidianClient;
@@ -33,7 +34,10 @@ impl LumardTool for ObsidianSearchTool {
         "obsidian.search_notes"
     }
     fn description(&self) -> &'static str {
-        "Pesquisa notas Markdown no vault local do Obsidian."
+        tr(
+            "Pesquisa notas Markdown no vault local do Obsidian.",
+            "Searches Markdown notes in the local Obsidian vault.",
+        )
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -52,9 +56,16 @@ impl LumardTool for ObsidianSearchTool {
         match self.client.search(query).await {
             Ok(notes) => ToolOutcome::ok(
                 json!({ "notes": notes }),
-                format!("{} nota(s) encontrada(s) no Obsidian", notes.len()),
+                trf!(
+                    "{} nota(s) encontrada(s) no Obsidian",
+                    "{} note(s) found in Obsidian",
+                    notes.len()
+                ),
             ),
-            Err(error) => failure(error, "Busca no Obsidian falhou"),
+            Err(error) => failure(
+                error,
+                tr("Busca no Obsidian falhou", "Obsidian search failed"),
+            ),
         }
     }
 }
@@ -65,7 +76,10 @@ impl LumardTool for ObsidianReadTool {
         "obsidian.read_note"
     }
     fn description(&self) -> &'static str {
-        "Lê uma nota Markdown específica do vault local do Obsidian."
+        tr(
+            "Lê uma nota Markdown específica do vault local do Obsidian.",
+            "Reads a specific Markdown note from the local Obsidian vault.",
+        )
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -84,9 +98,12 @@ impl LumardTool for ObsidianReadTool {
         match self.client.read_note(path).await {
             Ok(content) => ToolOutcome::ok(
                 json!({ "path": path, "content": content }),
-                format!("Nota lida: {path}"),
+                trf!("Nota lida: {path}", "Note read: {path}"),
             ),
-            Err(error) => failure(error, "Leitura do Obsidian falhou"),
+            Err(error) => failure(
+                error,
+                tr("Leitura do Obsidian falhou", "Obsidian read failed"),
+            ),
         }
     }
 }
@@ -97,7 +114,10 @@ impl LumardTool for ObsidianWriteTool {
         "obsidian.write_note"
     }
     fn description(&self) -> &'static str {
-        "Cria ou sobrescreve uma nota Markdown no vault do Obsidian; exige confirmação."
+        tr(
+            "Cria ou sobrescreve uma nota Markdown no vault do Obsidian; exige confirmação.",
+            "Creates or overwrites a Markdown note in the Obsidian vault; requires confirmation.",
+        )
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -119,8 +139,14 @@ impl LumardTool for ObsidianWriteTool {
             .write_note(&self.undo, self.name(), path, content)
             .await
         {
-            Ok(note) => ToolOutcome::ok(json!({ "note": note }), format!("Nota escrita: {path}")),
-            Err(error) => failure(error, "Escrita no Obsidian falhou"),
+            Ok(note) => ToolOutcome::ok(
+                json!({ "note": note }),
+                trf!("Nota escrita: {path}", "Note written: {path}"),
+            ),
+            Err(error) => failure(
+                error,
+                tr("Escrita no Obsidian falhou", "Obsidian write failed"),
+            ),
         }
     }
 }

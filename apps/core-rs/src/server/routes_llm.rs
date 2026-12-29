@@ -2,6 +2,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use futures_util::StreamExt;
+use lumard_language::{tr, trf};
 use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -70,9 +71,10 @@ pub async fn update_preference(
     let provider_id = input.provider_id.trim();
     let model = input.model.trim();
     if provider_id.is_empty() || provider_id.len() > 80 || model.is_empty() || model.len() > 200 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "providerId e model são obrigatórios",
-        ));
+            "providerId and model are required",
+        )));
     }
     let provider = state
         .llm
@@ -82,19 +84,28 @@ pub async fn update_preference(
         .ok_or_else(|| {
             ApiError::bad_request(
                 "LLM_PROVIDER_NOT_CONFIGURED",
-                "Este provedor ainda não está configurado no Core.",
+                tr(
+                    "Este provedor ainda não está configurado no Core.",
+                    "This provider is not configured in the Core yet.",
+                ),
             )
         })?;
     if !provider.configured {
         return Err(ApiError::bad_request(
             "LLM_PROVIDER_NOT_CONFIGURED",
-            "Este provedor ainda não está configurado no Core.",
+            tr(
+                "Este provedor ainda não está configurado no Core.",
+                "This provider is not configured in the Core yet.",
+            ),
         ));
     }
     if !provider.models.iter().any(|known| known == model) {
         return Err(ApiError::bad_request(
             "LLM_MODEL_NOT_CONFIGURED",
-            "Este modelo não está configurado para o provedor selecionado.",
+            tr(
+                "Este modelo não está configurado para o provedor selecionado.",
+                "This model is not configured for the selected provider.",
+            ),
         ));
     }
     let value = json!({ "providerId": provider_id, "model": model });
@@ -105,9 +116,10 @@ pub async fn update_preference(
 fn validate_model_name(name: &str) -> Result<String, ApiError> {
     let name = name.trim();
     if name.is_empty() || name.len() > 160 || name.contains(['/', '\\', '\n', '\r']) {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "name deve ser um nome de modelo válido",
-        ));
+            "name must be a valid model name",
+        )));
     }
     Ok(name.to_string())
 }
@@ -133,14 +145,18 @@ pub async fn pull_ollama_model(
             ApiError::new(
                 StatusCode::BAD_GATEWAY,
                 "OLLAMA_UNAVAILABLE",
-                "Ollama está indisponível.",
+                tr("Ollama está indisponível.", "Ollama is unavailable."),
             )
         })?;
     if !response.status().is_success() {
         return Err(ApiError::new(
             StatusCode::BAD_GATEWAY,
             "OLLAMA_PULL_FAILED",
-            format!("Ollama recusou o download (HTTP {}).", response.status()),
+            trf!(
+                "Ollama recusou o download (HTTP {}).",
+                "Ollama refused the download (HTTP {}).",
+                response.status()
+            ),
         ));
     }
     let stream = response.bytes_stream();
@@ -152,7 +168,13 @@ pub async fn pull_ollama_model(
         let mut last_error: Option<String> = None;
         while let Some(chunk) = stream.next().await {
             let Ok(chunk) = chunk else {
-                last_error = Some("Falha ao ler o progresso do Ollama.".to_string());
+                last_error = Some(
+                    tr(
+                        "Falha ao ler o progresso do Ollama.",
+                        "Failed to read the Ollama progress.",
+                    )
+                    .to_string(),
+                );
                 break;
             };
             buffer.push_str(&String::from_utf8_lossy(&chunk));
@@ -224,14 +246,20 @@ pub async fn delete_ollama_model(
             ApiError::new(
                 StatusCode::BAD_GATEWAY,
                 "OLLAMA_DELETE_FAILED",
-                "Não foi possível remover o modelo no Ollama.",
+                tr(
+                    "Não foi possível remover o modelo no Ollama.",
+                    "Could not remove the model from Ollama.",
+                ),
             )
         })?;
     if !response.status().is_success() {
         return Err(ApiError::new(
             StatusCode::BAD_GATEWAY,
             "OLLAMA_DELETE_FAILED",
-            "Não foi possível remover o modelo no Ollama.",
+            tr(
+                "Não foi possível remover o modelo no Ollama.",
+                "Could not remove the model from Ollama.",
+            ),
         ));
     }
     publish_event(

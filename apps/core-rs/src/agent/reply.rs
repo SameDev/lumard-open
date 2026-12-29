@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use rusqlite::params;
 use serde_json::json;
 
@@ -25,9 +26,14 @@ pub(super) fn verify_reply(content: String, pending_confirmation_tools: &[String
         let mut tools = pending_confirmation_tools.to_vec();
         tools.sort();
         tools.dedup();
-        let verb = if tools.len() == 1 { "está" } else { "estão" };
-        let note = format!(
+        let verb = if tools.len() == 1 {
+            tr("está", "is")
+        } else {
+            tr("estão", "are")
+        };
+        let note = trf!(
             "Nota: {} ainda {verb} aguardando sua confirmação antes de ser executada.",
+            "Note: {} {verb} still waiting for your confirmation before running.",
             tools.join(", ")
         );
         if content.is_empty() {
@@ -39,7 +45,7 @@ pub(super) fn verify_reply(content: String, pending_confirmation_tools: &[String
     }
     if content.trim().is_empty() {
         content =
-            "Não consegui gerar uma resposta para essa mensagem; pode reformular ou tentar de novo?"
+            tr("Não consegui gerar uma resposta para essa mensagem; pode reformular ou tentar de novo?", "I could not come up with an answer to that message; can you rephrase it or try again?")
                 .to_string();
     }
     content
@@ -74,7 +80,7 @@ pub(super) fn store_reply(
     let conn = state
         .db
         .lock()
-        .map_err(|_| "Banco indisponível.".to_string())?;
+        .map_err(|_| tr("Banco indisponível.", "Database unavailable.").to_string())?;
     conn.execute(
         "INSERT INTO messages (id, session_id, role, content, provider, model, token_usage_json, attachments_json, created_at, turn_id) VALUES (?1,?2,'assistant',?3,?4,?5,?6,NULL,?7,?8)",
         params![new_id(), session_id, content, provider, model, token_usage_json, now(), turn_id],

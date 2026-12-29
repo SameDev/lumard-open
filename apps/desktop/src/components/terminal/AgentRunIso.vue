@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { intlLocale, t } from "../../i18n/index.js";
 import { computed } from "vue";
-import type { AgentRun, AgentRunState } from "@lumard/contracts";
+import type { AgentRun } from "@lumard/contracts";
+import { runStateText } from "../../lib/agentReview.js";
 import { cubeFaces } from "../../lib/isoProject.js";
 
 const props = defineProps<{ run: AgentRun }>();
@@ -11,17 +13,6 @@ const spacing = 2.6;
 
 type NodeMode = "solid" | "burning" | "hollow";
 
-const stateText: Record<AgentRunState, string> = {
-  created: "criado",
-  starting: "iniciando",
-  running: "rodando",
-  waiting_for_input: "esperando você",
-  completed: "concluído",
-  failed: "falhou",
-  interrupted: "interrompido",
-  unknown: "estado desconhecido"
-};
-
 const agentMode = computed<NodeMode>(() => {
   if (props.run.state === "running" || props.run.state === "starting") return "burning";
   if (props.run.state === "completed" || props.run.state === "failed") return "solid";
@@ -31,9 +22,9 @@ const reportMode = computed<NodeMode>(() => (props.run.state === "completed" || 
 const pulsing = computed(() => props.run.state === "running" || props.run.state === "starting");
 
 const nodes = computed(() => [
-  { key: "task", label: "tarefa", sub: props.run.task, mode: "solid" as NodeMode },
-  { key: "agent", label: props.run.agent, sub: stateText[props.run.state], mode: agentMode.value },
-  { key: "report", label: "relatório", sub: reportMode.value === "solid" ? "com exit code" : "aguardando exit code", mode: reportMode.value }
+  { key: "task", label: t("runs.taskNode"), sub: props.run.task, mode: "solid" as NodeMode },
+  { key: "agent", label: props.run.agent, sub: t(runStateText[props.run.state]), mode: agentMode.value },
+  { key: "report", label: t("runs.reportNode"), sub: reportMode.value === "solid" ? t("runs.withExitCode") : t("runs.waitingExitCode"), mode: reportMode.value }
 ].map((node, index) => ({ ...node, faces: cubeFaces(index * spacing, -index * spacing, height, scale) })));
 
 const box = computed(() => {
@@ -50,16 +41,16 @@ const edges = computed(() => nodes.value.slice(1).map((node, index) => {
   return { key: node.key, x1: from.x, y1: from.y, x2: node.faces.center.x, y2: node.faces.center.y, active: pulsing.value };
 }));
 
-const stamp = computed(() => new Date(props.run.startedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+const stamp = computed(() => new Date(props.run.startedAt).toLocaleTimeString(intlLocale.value, { hour: "2-digit", minute: "2-digit" }));
 </script>
 
 <template>
   <figure class="iso" :class="`state-${run.state}`">
     <figcaption>
-      <b>Agente mais recente</b>
+      <b>{{ t("runs.latest") }}</b>
       <span>{{ run.project }}, {{ stamp }}. {{ run.stateReason }}</span>
     </figcaption>
-    <svg :viewBox="`${box.x} ${box.y} ${box.width} ${box.height}`" role="img" :aria-label="`${run.agent}: ${stateText[run.state]}`">
+    <svg :viewBox="`${box.x} ${box.y} ${box.width} ${box.height}`" role="img" :aria-label="`${run.agent}: ${t(runStateText[run.state])}`">
       <line v-for="edge in edges" :key="edge.key" class="edge" :class="{ pulse: edge.active }" :x1="edge.x1" :y1="edge.y1" :x2="edge.x2" :y2="edge.y2" />
       <g v-for="(node, index) in nodes" :key="node.key" class="cube" :class="node.mode" :style="{ animationDelay: `${index * 120}ms` }">
         <polygon class="face-left" :points="node.faces.left" />

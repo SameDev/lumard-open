@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::io::IsTerminal;
 
 use serde_json::Value;
@@ -27,7 +28,7 @@ pub fn short_id(id: &str) -> &str {
 }
 
 pub fn decimal(value: f64) -> String {
-    format!("{value:.1}").replace('.', ",")
+    format!("{value:.1}").replace('.', tr(",", "."))
 }
 
 pub fn bytes(value: u64) -> String {
@@ -59,8 +60,9 @@ pub fn host_line(host: &Value) -> String {
     );
     if let (Some(used), Some(total)) = (used, total) {
         if total > 0.0 {
-            parts.push(format!(
+            parts.push(trf!(
                 "RAM {} de {}",
+                "RAM {} of {}",
                 bytes(used as u64),
                 bytes(total as u64)
             ));
@@ -72,8 +74,9 @@ pub fn host_line(host: &Value) -> String {
     );
     if let (Some(used), Some(total)) = (used, total) {
         if total > 0.0 {
-            parts.push(format!(
+            parts.push(trf!(
                 "disco {} de {}",
+                "disk {} of {}",
                 bytes(used as u64),
                 bytes(total as u64)
             ));
@@ -98,7 +101,7 @@ pub fn infra(snapshot: &Value) -> String {
             let error = source
                 .get("error")
                 .and_then(Value::as_str)
-                .unwrap_or("sem resposta");
+                .unwrap_or(tr("sem resposta", "no answer"));
             out.push_str(&format!("{} {label}: offline ({error})\n\n", bold("✗")));
             continue;
         }
@@ -111,8 +114,9 @@ pub fn infra(snapshot: &Value) -> String {
             .iter()
             .filter(|container| container.get("state").and_then(Value::as_str) == Some("running"))
             .collect();
-        out.push_str(&format!(
+        out.push_str(&trf!(
             "{} {label}  ({} de {} rodando)\n",
+            "{} {label}  ({} of {} running)\n",
             bold("●"),
             running.len(),
             containers.len()
@@ -150,7 +154,10 @@ pub fn pending(confirmations: &Value) -> String {
                 .and_then(Value::as_str)
                 .unwrap_or("");
             let sensitive = if risk == "dangerous" {
-                "  [sensível: exige o nome da ferramenta]"
+                tr(
+                    "  [sensível: exige o nome da ferramenta]",
+                    "  [sensitive: requires the tool name]",
+                )
             } else {
                 ""
             };
@@ -158,7 +165,7 @@ pub fn pending(confirmations: &Value) -> String {
         })
         .collect();
     if rows.is_empty() {
-        "Nada esperando seu GO.\n".to_string()
+        tr("Nada esperando seu GO.\n", "Nothing waiting for your GO.\n").to_string()
     } else {
         rows.join("\n") + "\n"
     }

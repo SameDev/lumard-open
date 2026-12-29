@@ -3,6 +3,7 @@ use axum::extract::{Path, State, WebSocketUpgrade};
 use axum::http::StatusCode;
 use axum::Json;
 use futures_util::{SinkExt, StreamExt};
+use lumard_language::tr;
 use rusqlite::OptionalExtension;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -31,7 +32,10 @@ pub(super) fn enabled(state: &SharedState) -> Result<(), ApiError> {
         Err(ApiError::new(
             StatusCode::FORBIDDEN,
             "LOCAL_CONTROL_DISABLED",
-            "Ative Controle local nas Configurações para usar terminais e ações no computador.",
+            tr(
+                "Ative Controle local nas Configurações para usar terminais e ações no computador.",
+                "Turn on Local control in Settings to use terminals and actions on the computer.",
+            ),
         ))
     }
 }
@@ -59,7 +63,10 @@ pub async fn create(
     if input.project_id.is_none() && input.repo_id.is_some() {
         return Err(ApiError::bad_request(
             "REPO_NEEDS_PROJECT",
-            "Um repositório cadastrado exige projeto.",
+            tr(
+                "Um repositório cadastrado exige projeto.",
+                "A registered repository requires a project.",
+            ),
         ));
     }
     let mut repo_name: Option<String> = None;
@@ -75,13 +82,16 @@ pub async fn create(
         let Some((path, name)) = row else {
             return Err(ApiError::not_found(
                 "PROJECT_NOT_FOUND",
-                "Projeto não encontrado.",
+                tr("Projeto não encontrado.", "Project not found."),
             ));
         };
         let root = validate_project_path(&path).map_err(|_| {
             ApiError::bad_request(
                 "PROJECT_PATH_NOT_ALLOWED",
-                "O caminho cadastrado do projeto não pode ser acessado com segurança.",
+                tr(
+                    "O caminho cadastrado do projeto não pode ser acessado com segurança.",
+                    "The registered project path cannot be accessed safely.",
+                ),
             )
         })?;
         let cwd = match input.repo_id.as_deref() {
@@ -90,7 +100,10 @@ pub async fn create(
                     .ok_or_else(|| {
                         ApiError::not_found(
                             "REPO_NOT_FOUND",
-                            "Repositório não encontrado neste projeto.",
+                            tr(
+                                "Repositório não encontrado neste projeto.",
+                                "Repository not found in this project.",
+                            ),
                         )
                     })?;
                 repo_name = Some(name);
@@ -107,7 +120,10 @@ pub async fn create(
             crate::local::scratchpad::directory(&state.config.data_dir).map_err(|_| {
                 ApiError::bad_request(
                     "SCRATCHPAD_UNAVAILABLE",
-                    "Não consegui preparar o scratchpad do Lumard.",
+                    tr(
+                        "Não consegui preparar o scratchpad do Lumard.",
+                        "Could not prepare the Lumard scratchpad.",
+                    ),
                 )
             })?,
         )
@@ -133,11 +149,18 @@ pub async fn create(
     };
     let terminal = result.map_err(|code| {
         let message = match code.as_str() {
-            "TERMINAL_LIMIT_REACHED" => "O limite de terminais abertos foi atingido.",
-            "AGENT_NOT_INSTALLED" => {
-                "Esta CLI não está instalada ou não foi encontrada no PATH do usuário."
-            }
-            _ => "Não foi possível iniciar o terminal local.",
+            "TERMINAL_LIMIT_REACHED" => tr(
+                "O limite de terminais abertos foi atingido.",
+                "The limit of open terminals was reached.",
+            ),
+            "AGENT_NOT_INSTALLED" => tr(
+                "Esta CLI não está instalada ou não foi encontrada no PATH do usuário.",
+                "This CLI is not installed or was not found in the user's PATH.",
+            ),
+            _ => tr(
+                "Não foi possível iniciar o terminal local.",
+                "Could not start the local terminal.",
+            ),
         };
         ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -163,7 +186,7 @@ pub async fn close(
     if !state.terminals.close(&id) {
         return Err(ApiError::not_found(
             "TERMINAL_NOT_FOUND",
-            "Terminal não encontrado.",
+            tr("Terminal não encontrado.", "Terminal not found."),
         ));
     }
     Ok(StatusCode::NO_CONTENT)
@@ -190,7 +213,7 @@ pub async fn stream(
     if state.terminals.replay(&id).is_none() {
         return Err(ApiError::not_found(
             "TERMINAL_NOT_FOUND",
-            "Terminal não encontrado.",
+            tr("Terminal não encontrado.", "Terminal not found."),
         ));
     }
     let offered = headers
@@ -227,6 +250,6 @@ async fn handle_stream(socket: WebSocket, state: SharedState, id: String) {
             .await;
     }
     loop {
-        tokio::select! { received = output.recv() => { if let Ok(data) = received { if sender.send(Message::Text(json!({ "type": "output", "data": data }).to_string())).await.is_err() { break; } } }, incoming = receiver.next() => { match incoming { Some(Ok(Message::Text(text))) => { match serde_json::from_str::<Control>(&text) { Ok(Control::Input { data }) => { let _ = state.terminals.write(&id, &data); }, Ok(Control::Resize { cols, rows }) => { let _ = state.terminals.resize(&id, cols, rows); }, Ok(Control::Close) => { state.terminals.close(&id); break; }, Err(_) => { let _ = sender.send(Message::Text(json!({ "type": "error", "message": "Comando de terminal inválido." }).to_string())).await; } } }, Some(Ok(Message::Close(_))) | None => break, _ => {} } } }
+        tokio::select! { received = output.recv() => { if let Ok(data) = received { if sender.send(Message::Text(json!({ "type": "output", "data": data }).to_string())).await.is_err() { break; } } }, incoming = receiver.next() => { match incoming { Some(Ok(Message::Text(text))) => { match serde_json::from_str::<Control>(&text) { Ok(Control::Input { data }) => { let _ = state.terminals.write(&id, &data); }, Ok(Control::Resize { cols, rows }) => { let _ = state.terminals.resize(&id, cols, rows); }, Ok(Control::Close) => { state.terminals.close(&id); break; }, Err(_) => { let _ = sender.send(Message::Text(json!({ "type": "error", "message": tr("Comando de terminal inválido.", "Invalid terminal command.") }).to_string())).await; } } }, Some(Ok(Message::Close(_))) | None => break, _ => {} } } }
     }
 }

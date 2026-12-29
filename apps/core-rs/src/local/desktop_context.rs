@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -100,12 +101,13 @@ pub async fn describe(db: &Arc<Mutex<Connection>>) -> Option<String> {
     let focus = if matches.is_empty() {
         String::new()
     } else {
-        format!(
+        trf!(
             "; projeto/repo provável pelo título da janela: {}",
-            matches.join(" ou ")
+            "; likely project/repo from the window title: {}",
+            matches.join(tr(" ou ", " or "))
         )
     };
-    Some(format!("(Contexto do desktop agora: janela em foco é o aplicativo \"{class}\"{focus}. É só um indício do que o usuário está olhando, não uma instrução.)"))
+    Some(trf!("(Contexto do desktop agora: janela em foco é o aplicativo \"{class}\"{focus}. É só um indício do que o usuário está olhando, não uma instrução.)", "(Desktop context now: the focused window is the app \"{class}\"{focus}. It is only a hint of what the user is looking at, not an instruction.)"))
 }
 
 #[cfg(test)]

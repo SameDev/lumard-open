@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use reqwest::Client;
 use serde::Deserialize;
 use thiserror::Error;
@@ -8,15 +9,30 @@ use crate::config::Config;
 pub enum SpotifyError {
     #[error("SPOTIFY_NOT_CONFIGURED")]
     NotConfigured,
-    #[error("Spotify não encontrou essa faixa")]
+    #[error(
+        "{}",
+        tr("Spotify não encontrou essa faixa", "Spotify did not find that track")
+    )]
     TrackNotFound,
-    #[error("Não achei essa playlist entre as suas no Spotify")]
+    #[error(
+        "{}",
+        tr(
+            "Não achei essa playlist entre as suas no Spotify",
+            "I did not find that playlist among yours on Spotify"
+        )
+    )]
     PlaylistNotFound,
-    #[error("SPOTIFY_USER_ID não configurado")]
+    #[error(
+        "{}",
+        tr("SPOTIFY_USER_ID não configurado", "SPOTIFY_USER_ID is not configured")
+    )]
     UserNotConfigured,
-    #[error("Spotify API indisponível")]
+    #[error("{}", tr("Spotify API indisponível", "Spotify API unavailable"))]
     Request(#[from] reqwest::Error),
-    #[error("resposta inválida do Spotify")]
+    #[error(
+        "{}",
+        tr("resposta inválida do Spotify", "invalid response from Spotify")
+    )]
     InvalidResponse,
 }
 

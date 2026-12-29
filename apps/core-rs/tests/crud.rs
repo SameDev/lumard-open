@@ -684,6 +684,7 @@ async fn settings_roundtrip() {
     assert_eq!(updated["preferences"]["defaultMode"], "fast");
     assert_eq!(updated["preferences"]["voiceReplies"], true);
     assert_eq!(updated["preferences"]["theme"], "system");
+    assert_eq!(updated["preferences"]["language"], "pt-BR");
 
     let themed = body_json(
         app.clone()
@@ -691,13 +692,22 @@ async fn settings_roundtrip() {
                 "PATCH",
                 "/v1/settings",
                 "secret",
-                json!({ "defaultMode": "fast", "voiceReplies": true, "theme": "dark" }),
+                json!({ "defaultMode": "fast", "voiceReplies": true, "theme": "dark", "language": "pt-BR" }),
             ))
             .await
             .unwrap(),
     )
     .await;
     assert_eq!(themed["preferences"]["theme"], "dark");
+
+    let stored = body_json(
+        app.clone()
+            .oneshot(get_req("/v1/settings", "secret"))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(stored["preferences"]["theme"], "dark");
 }
 
 #[tokio::test]

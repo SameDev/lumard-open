@@ -2,6 +2,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::{DateTime, Duration, Utc};
+use lumard_language::{tr, trf};
 use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -161,27 +162,36 @@ pub(crate) fn create_pending_confirmation(
     description: String,
     session_id: Option<String>,
 ) -> Result<Value, ApiError> {
-    let tool = state
-        .tools
-        .get(tool_name)
-        .ok_or_else(|| ApiError::not_found("TOOL_NOT_FOUND", "Ferramenta não encontrada."))?;
+    let tool = state.tools.get(tool_name).ok_or_else(|| {
+        ApiError::not_found(
+            "TOOL_NOT_FOUND",
+            tr("Ferramenta não encontrada.", "Tool not found."),
+        )
+    })?;
     if tool.risk() == crate::tool_sdk::RiskLevel::Read {
         return Err(ApiError::bad_request(
             "TOOL_DOES_NOT_REQUIRE_CONFIRMATION",
-            "Ferramentas de leitura não passam por confirmação.",
+            tr(
+                "Ferramentas de leitura não passam por confirmação.",
+                "Read tools do not go through confirmation.",
+            ),
         ));
     }
     if tool.requires_local_control() {
         return Err(ApiError::bad_request(
             "TOOL_NOT_CONFIRMABLE",
-            "Esta ferramenta é liberada pelo Controle local.",
+            tr(
+                "Esta ferramenta é liberada pelo Controle local.",
+                "This tool is allowed by Local control.",
+            ),
         ));
     }
     let description = description.trim().to_string();
     if description.is_empty() || description.chars().count() > 400 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "description deve ter entre 1 e 400 caracteres",
-        ));
+            "description must have between 1 and 400 characters",
+        )));
     }
     let row = ConfirmationRow {
         id: new_id(),
@@ -211,7 +221,7 @@ pub(crate) fn create_pending_confirmation(
         LumardEvent::new(
             "system.notification",
             session_id,
-            json!({ "message": format!("Confirmação pendente: {}", row.description), "confirmation": true, "confirmationId": row.id, "description": row.description, "toolName": row.tool_name, "risk": row.risk }),
+            json!({ "message": trf!("Confirmação pendente: {}", "Pending confirmation: {}", row.description), "confirmation": true, "confirmationId": row.id, "description": row.description, "toolName": row.tool_name, "risk": row.risk }),
         ),
     );
     Ok(to_view(&row))
@@ -224,25 +234,34 @@ pub async fn request_confirmation(
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let description = input.description.trim().to_string();
     if description.is_empty() || description.chars().count() > 400 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "description deve ter entre 1 e 400 caracteres",
-        ));
+            "description must have between 1 and 400 characters",
+        )));
     }
 
-    let tool = state
-        .tools
-        .get(&name)
-        .ok_or_else(|| ApiError::not_found("TOOL_NOT_FOUND", "Ferramenta não encontrada."))?;
+    let tool = state.tools.get(&name).ok_or_else(|| {
+        ApiError::not_found(
+            "TOOL_NOT_FOUND",
+            tr("Ferramenta não encontrada.", "Tool not found."),
+        )
+    })?;
     if tool.risk() == crate::tool_sdk::RiskLevel::Read {
         return Err(ApiError::bad_request(
             "TOOL_DOES_NOT_REQUIRE_CONFIRMATION",
-            "Ferramentas de leitura não passam por confirmação; use a rota de execução direta.",
+            tr(
+                "Ferramentas de leitura não passam por confirmação; use a rota de execução direta.",
+                "Read tools do not go through confirmation; use the direct execution route.",
+            ),
         ));
     }
     if tool.requires_local_control() {
         return Err(ApiError::bad_request(
             "TOOL_NOT_CONFIRMABLE",
-            "Esta ferramenta é liberada pelo Controle local, não por confirmação manual.",
+            tr(
+                "Esta ferramenta é liberada pelo Controle local, não por confirmação manual.",
+                "This tool is allowed by Local control, not by manual confirmation.",
+            ),
         ));
     }
 
@@ -272,7 +291,7 @@ pub async fn request_confirmation(
         )?;
     }
 
-    let payload = json!({ "message": format!("Confirmação pendente: {}", row.description), "confirmation": true, "confirmationId": row.id, "toolName": row.tool_name, "risk": row.risk });
+    let payload = json!({ "message": trf!("Confirmação pendente: {}", "Pending confirmation: {}", row.description), "confirmation": true, "confirmationId": row.id, "toolName": row.tool_name, "risk": row.risk });
     publish_event(
         &state,
         LumardEvent::new("system.notification", input.session_id, payload),
@@ -290,14 +309,22 @@ fn load_confirmation(state: &SharedState, id: &str) -> Result<ConfirmationRow, A
     )
     .optional()
     .map_err(ApiError::from)?
-    .ok_or_else(|| ApiError::not_found("CONFIRMATION_NOT_FOUND", "Confirmação não encontrada."))
+    .ok_or_else(|| {
+        ApiError::not_found(
+            "CONFIRMATION_NOT_FOUND",
+            tr("Confirmação não encontrada.", "Confirmation not found."),
+        )
+    })
 }
 
 fn not_pending_error(status: &str) -> ApiError {
     ApiError::new(
         StatusCode::CONFLICT,
         "CONFIRMATION_NOT_PENDING",
-        format!("Esta confirmação já não está pendente. (status: {status})"),
+        trf!(
+            "Esta confirmação já não está pendente. (status: {status})",
+            "This confirmation is no longer pending. (status: {status})"
+        ),
     )
 }
 
@@ -348,8 +375,9 @@ async fn confirm_id_by(
         return Err(ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             "CONFIRMATION_TEXT_MISMATCH",
-            format!(
+            trf!(
                 "Esta é uma ação sensível: confirme digitando o nome exato da ferramenta ({}).",
+                "This is a sensitive action: confirm by typing the exact tool name ({}).",
                 row.tool_name
             ),
         ));
@@ -376,7 +404,7 @@ async fn confirm_id_by(
     else {
         return Err(ApiError::not_found(
             "TOOL_NOT_FOUND",
-            "Ferramenta não encontrada.",
+            tr("Ferramenta não encontrada.", "Tool not found."),
         ));
     };
 

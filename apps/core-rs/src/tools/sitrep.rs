@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::tr;
 use serde_json::json;
 use std::sync::Arc;
 
@@ -17,7 +18,7 @@ impl LumardTool for SystemSitrepTool {
     }
 
     fn description(&self) -> &'static str {
-        "Gera um relatório tático consolidado (sitrep): status do Git nos projetos, telemetria e Docker."
+        tr("Gera um relatório tático consolidado (sitrep): status do Git nos projetos, telemetria e Docker.", "Generates a consolidated situation report (sitrep): Git status of the projects, telemetry and Docker.")
     }
 
     fn output_trust(&self) -> ContentTrust {

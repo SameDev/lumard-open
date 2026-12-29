@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../i18n/index.js";
 import type { Confirmation } from "@lumard/contracts";
 import { readDecision } from "../lib/decision.js";
 import type { HudTerminal } from "../composables/useTerminalHud.js";
@@ -12,8 +13,8 @@ function decisionLine(item: Confirmation): string {
 }
 
 function agentState(item: HudTerminal): { label: string; tone: string } {
-  if (item.running) return { label: "Trabalhando", tone: "live" };
-  return item.exitCode === 0 ? { label: "Concluído", tone: "ok" } : { label: "Falhou", tone: "fail" };
+  if (item.running) return { label: t("hud.working"), tone: "live" };
+  return item.exitCode === 0 ? { label: t("hud.done"), tone: "ok" } : { label: t("common.failed"), tone: "fail" };
 }
 </script>
 
@@ -22,16 +23,16 @@ function agentState(item: HudTerminal): { label: string; tone: string } {
     <section v-for="item in pending.slice(0, 2)" :key="item.id" class="dock-confirm">
       <p>{{ decisionLine(item) }}</p>
       <div v-if="item.risk === 'dangerous'" class="dock-actions">
-        <small>Ação sensível: confirme no app.</small>
-        <button type="button" @click="emit('openApp')">Abrir</button>
-        <button type="button" @click="emit('reject', item.id)">Recusar</button>
+        <small>{{ t("widget.confirmInApp") }}</small>
+        <button type="button" @click="emit('openApp')">{{ t("common.open") }}</button>
+        <button type="button" @click="emit('reject', item.id)">{{ t("common.reject") }}</button>
       </div>
       <div v-else class="dock-actions">
-        <button type="button" @click="emit('reject', item.id)">Recusar</button>
-        <button type="button" class="dock-go" @click="emit('confirm', item.id)">Aprovar</button>
+        <button type="button" @click="emit('reject', item.id)">{{ t("common.reject") }}</button>
+        <button type="button" class="dock-go" @click="emit('confirm', item.id)">{{ t("common.approve") }}</button>
       </div>
     </section>
-    <p v-if="pending.length > 2" class="dock-more">+ {{ pending.length - 2 }} esperando no app</p>
+    <p v-if="pending.length > 2" class="dock-more">{{ t("widget.moreWaiting", { count: pending.length - 2 }) }}</p>
     <div v-for="agent in agents" :key="agent.id" class="dock-agent">
       <span class="dock-dot" :class="`dock-${agentState(agent).tone}`" aria-hidden="true" />
       <strong>{{ agent.title }}</strong>

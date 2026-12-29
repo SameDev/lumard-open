@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use url::Url;
 
 const MAX_URL_CHARS: usize = 2_000;
@@ -7,23 +8,23 @@ pub const SITES: &[&str] = &["youtube", "google", "github", "maps", "wikipedia"]
 /// The site with its article for "pesquisando X <em> …": "no YouTube", "na Wikipédia".
 pub fn site_in(site: &str) -> &'static str {
     match site {
-        "youtube" => "no YouTube",
-        "google" => "no Google",
-        "github" => "no GitHub",
-        "maps" => "no Google Maps",
-        "wikipedia" => "na Wikipédia",
-        _ => "no site",
+        "youtube" => tr("no YouTube", "on YouTube"),
+        "google" => tr("no Google", "on Google"),
+        "github" => tr("no GitHub", "on GitHub"),
+        "maps" => tr("no Google Maps", "on Google Maps"),
+        "wikipedia" => tr("na Wikipédia", "on Wikipedia"),
+        _ => tr("no site", "on the site"),
     }
 }
 
 pub fn site_label(site: &str) -> &'static str {
     match site {
-        "youtube" => "o YouTube",
-        "google" => "o Google",
-        "github" => "o GitHub",
-        "maps" => "o Google Maps",
-        "wikipedia" => "a Wikipédia",
-        _ => "o site",
+        "youtube" => tr("o YouTube", "YouTube"),
+        "google" => tr("o Google", "Google"),
+        "github" => tr("o GitHub", "GitHub"),
+        "maps" => tr("o Google Maps", "Google Maps"),
+        "wikipedia" => tr("a Wikipédia", "Wikipedia"),
+        _ => tr("o site", "the site"),
     }
 }
 
@@ -72,17 +73,26 @@ pub fn site_url(site: &str, query: Option<&str>) -> Option<String> {
 pub fn validate_https_url(input: &str) -> Result<String, &'static str> {
     let input = input.trim();
     if input.is_empty() || input.chars().count() > MAX_URL_CHARS {
-        return Err("URL vazia ou longa demais.");
+        return Err(tr(
+            "URL vazia ou longa demais.",
+            "Empty or overly long URL.",
+        ));
     }
-    let url = Url::parse(input).map_err(|_| "URL inválida.")?;
+    let url = Url::parse(input).map_err(|_| tr("URL inválida.", "Invalid URL."))?;
     if url.scheme() != "https" {
-        return Err("Só abro endereços https://.");
+        return Err(tr(
+            "Só abro endereços https://.",
+            "I only open https:// addresses.",
+        ));
     }
     if !url.username().is_empty() || url.password().is_some() {
-        return Err("Não abro endereços com usuário ou senha embutidos.");
+        return Err(tr(
+            "Não abro endereços com usuário ou senha embutidos.",
+            "I do not open addresses with an embedded user or password.",
+        ));
     }
     if url.host_str().is_none_or(str::is_empty) {
-        return Err("URL sem domínio.");
+        return Err(tr("URL sem domínio.", "URL without a domain."));
     }
     Ok(url.into())
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, ref, watch } from "vue";
 import type { Project, ProjectRepo } from "@lumard/contracts";
 import { request } from "../../lib/api.js";
@@ -55,12 +56,12 @@ async function submit() {
       method: "POST",
       body: JSON.stringify(buildDelegation({ project: project.value?.slug ?? "", agent: agent.value, objective: objective.value, criteria: criteria.value, repo: repoName.value, isolated: Boolean(project.value) && isolated.value, linkDependencies: linkDependencies.value, autonomy: autonomy.value, autoChecks: autoChecks.value, ...(taskRef.value ? { taskRef: taskRef.value } : {}) }))
     });
-    note.value = `Sessão ${started.runId ?? ""} iniciada.${started.warnings?.length ? ` ${started.warnings.join(" ")}` : ""}`;
+    note.value = t("runs.started", { id: started.runId ?? "", warnings: started.warnings?.length ? ` ${started.warnings.join(" ")}` : "" });
     objective.value = "";
     criteria.value = "";
     emit("started");
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Não foi possível iniciar a delegação.";
+    error.value = cause instanceof Error ? cause.message : t("runs.startFailed");
   } finally {
     busy.value = false;
   }
@@ -69,33 +70,33 @@ async function submit() {
 
 <template>
   <details class="delegate" @toggle="onDelegateToggle">
-    <summary><i class="icon-[lucide--send]" /> Delegar uma tarefa a um agente <i class="summary-chevron icon-[lucide--chevron-right]" /></summary>
+    <summary><i class="icon-[lucide--send]" /> {{ t("runs.delegateTitle") }} <i class="summary-chevron icon-[lucide--chevron-right]" /></summary>
     <form @submit.prevent="submit">
-      <p v-if="!project" class="hint">No scratchpad: uma pasta própria para esta tarefa, com revisão Git local.</p>
-      <p v-else class="hint">Em <b>{{ project.name }}</b>{{ repoName ? ` · ${repoName}` : "" }}</p>
-      <label>Agente
+      <p v-if="!project" class="hint">{{ t("runs.scratchpadHint") }}</p>
+      <p v-else class="hint">{{ t("runs.inFolder") }} <b>{{ project.name }}</b>{{ repoName ? ` · ${repoName}` : "" }}</p>
+      <label>{{ t("common.agent") }}
         <select v-model="agent" class="select"><option v-for="[kind, label] in installed" :key="kind" :value="kind">{{ label }}</option></select>
       </label>
-      <label>Objetivo
-        <textarea v-model="objective" rows="3" maxlength="3000" placeholder="O que o agente deve fazer" />
+      <label>{{ t("runs.objective") }}
+        <textarea v-model="objective" rows="3" maxlength="3000" :placeholder="t('runs.objectivePlaceholder')" />
       </label>
-      <label>Critérios de aceitação <small>um por linha (opcional)</small>
-        <textarea v-model="criteria" rows="2" placeholder="Os testes passam&#10;Sem mudar a API pública" />
+      <label>{{ t("runs.criteria") }} <small>{{ t("runs.criteriaHint") }}</small>
+        <textarea v-model="criteria" rows="2" :placeholder="t('runs.criteriaPlaceholder')" />
       </label>
-      <label>Tarefa relacionada <small>opcional; injeta detalhes atuais e contexto relevante</small>
+      <label>{{ t("runs.relatedTask") }} <small>{{ t("runs.relatedTaskHint") }}</small>
         <select v-model="selectedTask" class="select">
-          <option value="">Sem tarefa</option>
+          <option value="">{{ t("runs.noTask") }}</option>
           <option v-for="task in taskOptions" :key="`${task.source}:${task.id}`" :value="`${task.source}:${task.id}`">ClickUp · {{ task.code ? `${task.code} · ` : "" }}{{ task.title }}{{ task.status ? ` · ${task.status}` : "" }}</option>
         </select>
       </label>
-      <label v-if="project" class="check"><input v-model="isolated" type="checkbox" /> Worktree próprio (não mexe na sua árvore e permite vários ao mesmo tempo)</label>
-      <label v-if="project && isolated" class="check"><input v-model="linkDependencies" type="checkbox" /> Ligar o node_modules do repositório quando existir <small>(alterações feitas nele também afetam o repo)</small></label>
-      <label v-if="agent === 'claude' || agent === 'codex' || agent === 'agy'" class="check"><input v-model="autonomy" type="checkbox" /> Modo auto <small v-if="agent !== 'agy'">executa edições e comandos comuns sem pedir aprovação. Ações destrutivas e commit/push/merge/deploy continuam aguardando você.</small><small v-else>inicia o Antigravity sem prompts de permissão, como no modo normal dele.</small></label>
-      <p v-if="agent === 'agy'" class="warning">O Antigravity usa <code>--dangerously-skip-permissions</code>: comandos destrutivos podem executar sem confirmação, inclusive antes da revisão. Confira o diff e os commits antes de aceitar o resultado.</p>
-      <p v-if="autonomy && !isolated" class="warning">O agente trabalhará diretamente na árvore do repositório. O Lumard vai registrar a contagem de arquivos que já estavam alterados e separá-los no review.</p>
-      <label class="check"><input v-model="autoChecks" type="checkbox" /> Rodar as verificações do projeto (lint, testes, build) quando o agente terminar bem</label>
+      <label v-if="project" class="check"><input v-model="isolated" type="checkbox" /> {{ t("runs.ownWorktree") }}</label>
+      <label v-if="project && isolated" class="check"><input v-model="linkDependencies" type="checkbox" /> {{ t("runs.linkModules") }} <small>{{ t("runs.linkModulesHint") }}</small></label>
+      <label v-if="agent === 'claude' || agent === 'codex' || agent === 'agy'" class="check"><input v-model="autonomy" type="checkbox" /> {{ t("runs.autoMode") }} <small v-if="agent !== 'agy'">{{ t("runs.autoModeHint") }}</small><small v-else>{{ t("runs.autoModeAntigravity") }}</small></label>
+      <p v-if="agent === 'agy'" class="warning">{{ t("runs.antigravityBefore") }} <code>--dangerously-skip-permissions</code>{{ t("runs.antigravityAfter") }}</p>
+      <p v-if="autonomy && !isolated" class="warning">{{ t("runs.directTree") }}</p>
+      <label class="check"><input v-model="autoChecks" type="checkbox" /> {{ t("runs.autoChecks") }}</label>
       <div class="row">
-        <button class="panel-action primary-action" type="submit" :disabled="!ready"><i :class="busy ? 'icon-[lucide--loader-circle] spin' : 'icon-[lucide--play]'" /> Delegar</button>
+        <button class="panel-action primary-action" type="submit" :disabled="!ready"><i :class="busy ? 'icon-[lucide--loader-circle] spin' : 'icon-[lucide--play]'" /> {{ t("runs.delegate") }}</button>
       </div>
       <p v-if="note" class="note">{{ note }}</p>
       <p v-if="error" class="page-error">{{ error }}</p>

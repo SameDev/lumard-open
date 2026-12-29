@@ -20,6 +20,7 @@ pub use self::types::*;
 
 use self::helpers::unique;
 use self::policy::{cooldown_for, fallback_order, is_retryable};
+use lumard_language::{tr, trf};
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -149,7 +150,7 @@ impl LlmRouter {
         vec![
             LlmProviderInfo {
                 id: "ollama".into(),
-                label: "Ollama local".into(),
+                label: tr("Ollama local", "Local Ollama").into(),
                 kind: "ollama".into(),
                 configured: !self.config.ollama_model.trim().is_empty(),
                 models: ollama_models,
@@ -195,7 +196,11 @@ impl LlmRouter {
         if matches!(mode, LlmMode::Private) {
             if self.config.ollama_model.trim().is_empty() {
                 return Err(LlmError::Message(
-                    "Nenhum modelo local do Ollama está configurado.".into(),
+                    tr(
+                        "Nenhum modelo local do Ollama está configurado.",
+                        "No local Ollama model is configured.",
+                    )
+                    .into(),
                 ));
             }
             return Ok(ProviderSelection {
@@ -214,8 +219,9 @@ impl LlmRouter {
             "ollama"
         };
         if !matches!(selected_id, "openai" | "anthropic" | "gemini" | "ollama") {
-            return Err(LlmError::Message(format!(
-                "Provedor LLM desconhecido: {selected_id}"
+            return Err(LlmError::Message(trf!(
+                "Provedor LLM desconhecido: {selected_id}",
+                "Unknown LLM provider: {selected_id}"
             )));
         }
         let candidate = self.candidate_for(selected_id, mode, model);
@@ -224,7 +230,7 @@ impl LlmRouter {
                 .as_ref()
                 .is_none_or(|candidate| candidate.model != requested)
             {
-                return Err(LlmError::Message(format!("O modelo selecionado {selected_id}/{requested} não está disponível para conversa. Atualize o catálogo ou selecione outro modelo.")));
+                return Err(LlmError::Message(trf!("O modelo selecionado {selected_id}/{requested} não está disponível para conversa. Atualize o catálogo ou selecione outro modelo.", "The selected model {selected_id}/{requested} is not available for conversation. Refresh the catalog or pick another model.")));
             }
         }
         candidate
@@ -344,7 +350,13 @@ impl LlmRouter {
                 model: self.config.ollama_model.clone(),
             });
         }
-        Err(LlmError::Message("Nenhum provedor LLM configurado.".into()))
+        Err(LlmError::Message(
+            tr(
+                "Nenhum provedor LLM configurado.",
+                "No LLM provider configured.",
+            )
+            .into(),
+        ))
     }
 
     /// Tries the selected provider first (with retries on transient
@@ -385,7 +397,11 @@ impl LlmRouter {
                     && self.candidate_for(id, mode, None).is_some()
             });
         let mut last_error = if skip_primary {
-            LlmError::Message(format!("{} em pausa após falha recente", primary.name))
+            LlmError::Message(trf!(
+                "{} em pausa após falha recente",
+                "{} paused after a recent failure",
+                primary.name
+            ))
         } else {
             match self.attempt(&primary, mode, messages, tools, sink).await {
                 Ok(result) => return Ok(result),

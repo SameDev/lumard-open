@@ -1,6 +1,7 @@
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
+use lumard_language::tr;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -20,12 +21,12 @@ pub async fn integrations_status(State(state): State<SharedState>) -> Json<Value
     Json(json!({
         "envFileError": config.env_file_error,
         "integrations": [
-            item("github", "GitHub (PRs e CI)", present(&config.github_token), &["GITHUB_TOKEN"]),
+            item("github", tr("GitHub (PRs e CI)", "GitHub (PRs and CI)"), present(&config.github_token), &["GITHUB_TOKEN"]),
             item("clickup", "ClickUp", present(&config.clickup_api_token), &["CLICKUP_API_TOKEN"]),
             item("telegram", "Telegram", present(&config.telegram_bot_token), &["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"]),
             item("spotify", "Spotify", present(&config.spotify_client_id) && present(&config.spotify_client_secret), &["SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET"]),
             item("obsidian", "Obsidian", state.obsidian.configured, &["OBSIDIAN_VAULT_PATH"]),
-            item("browser", "Busca na web (Chromium)", state.browser.configured, &["CHROMIUM_PATH"]),
+            item("browser", tr("Busca na web (Chromium)", "Web search (Chromium)"), state.browser.configured, &["CHROMIUM_PATH"]),
             item("infra", "Infra (CasaOS)", present(&config.casaos_base_url) && present(&config.casaos_username) && present(&config.casaos_password), &["CASAOS_BASE_URL", "CASAOS_USERNAME", "CASAOS_PASSWORD"]),
         ],
     }))
@@ -114,7 +115,10 @@ pub async fn browser_open(
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
             "BROWSER_URL_TOO_LONG",
-            "A URL do navegador excede o limite permitido.",
+            tr(
+                "A URL do navegador excede o limite permitido.",
+                "The browser URL is over the allowed limit.",
+            ),
         ));
     }
     let page = state.browser.open(url).await.map_err(|error| {

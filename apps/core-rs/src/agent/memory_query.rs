@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::collections::HashSet;
 
 use rusqlite::params;
@@ -10,20 +11,20 @@ pub(super) const MEMORY_QUERY_MAX_TERMS: usize = 12;
 /// The latest user message plus the one before it: a follow-up like "e qual
 /// era a data?" carries none of the subject's words on its own.
 pub(super) const MEMORY_QUERY_USER_MESSAGES: usize = 2;
-/// Common PT-BR inflection endings, each listed before any shorter ending
+/// Common PT-BR and English inflection endings, each listed before any shorter ending
 /// it contains ("ões" before "s"). Stripping one and
 /// searching the stem as an FTS5 prefix lets "contratos" find "contrato"
 /// and "programar" find "programador" without a real stemmer.
 pub(super) const MEMORY_QUERY_SUFFIXES: &[&str] = &[
     "amentos", "imentos", "amento", "imento", "adoras", "adores", "mente", "adora", "ações",
     "acoes", "ador", "ação", "acao", "ões", "oes", "ão", "ao", "ando", "endo", "indo", "aram",
-    "eram", "iram", "avam", "ados", "adas", "idos", "idas", "ava", "ado", "ada", "ido", "ida",
-    "ar", "er", "ir", "as", "es", "os", "a", "e", "o", "s",
+    "ments", "ings", "ment", "ing", "eram", "iram", "avam", "ados", "adas", "idos", "idas", "ava",
+    "ado", "ada", "ido", "ida", "ar", "er", "ir", "ly", "ed", "as", "es", "os", "a", "e", "o", "s",
 ];
 /// A stem shorter than this is too broad as a prefix ("cas*" would match
 /// "casamento" for "casa"), so the whole word is searched exactly instead.
 pub(super) const MEMORY_QUERY_MIN_STEM_CHARS: usize = 4;
-/// Words of 3+ letters too common in PT-BR to say anything about which
+/// Words of 3+ letters too common in PT-BR or English to say anything about which
 /// memory is relevant: OR'd into the FTS query they match nearly every row
 /// and drown out the one term that matters.
 pub(super) const MEMORY_QUERY_STOPWORDS: &[&str] = &[
@@ -35,7 +36,12 @@ pub(super) const MEMORY_QUERY_STOPWORDS: &[&str] = &[
     "você", "voce", "vocês", "voces", "nós", "lhe", "também", "tambem", "está", "estou", "estão",
     "estao", "são", "sao", "sobre", "quando", "onde", "qual", "quais", "quem", "porque", "pois",
     "então", "entao", "muito", "muita", "até", "ate", "depois", "antes", "ainda", "agora", "hoje",
-    "aí", "lumard", "favor", "pode", "poderia", "quero", "queria", "preciso",
+    "aí", "lumard", "favor", "pode", "poderia", "quero", "queria", "preciso", "the", "and", "for",
+    "that", "this", "with", "what", "when", "where", "which", "who", "why", "how", "are", "was",
+    "were", "have", "has", "had", "you", "your", "mine", "can", "could", "would", "should", "will",
+    "about", "from", "they", "them", "their", "there", "then", "than", "but", "all", "any", "some",
+    "more", "very", "just", "now", "today", "please", "want", "need", "does", "did", "its", "his",
+    "our", "out", "into", "also", "been", "being",
 ];
 
 /// Up to `MEMORY_LIMIT` memories matching what the user said in the last
@@ -80,14 +86,14 @@ pub(super) fn relevant_memories(conn: &rusqlite::Connection, session_id: &str) -
                 let origin = match (channel, source_session_id) {
                     (Some(channel), _) => channel,
                     (None, None) => "manual".to_string(),
-                    (None, Some(_)) => "desconhecida".to_string(),
+                    (None, Some(_)) => tr("desconhecida", "unknown").to_string(),
                 };
                 // The user's own entries outrank anything Lumard proposed;
                 // an inference he confirmed is still an inference.
                 let basis = match row.get::<_, Option<String>>(8)?.as_deref() {
-                    Some("explicit") => "proposta do Lumard a partir das palavras do usuário",
-                    Some("inferred") => "inferência do Lumard confirmada pelo usuário",
-                    _ => "escrita pelo usuário",
+                    Some("explicit") => tr("proposta do Lumard a partir das palavras do usuário", "proposed by Lumard from the user's words"),
+                    Some("inferred") => tr("inferência do Lumard confirmada pelo usuário", "inferred by Lumard, confirmed by the user"),
+                    _ => tr("escrita pelo usuário", "written by the user"),
                 };
                 Ok(json!({
                     "id": row.get::<_, String>(7)?,

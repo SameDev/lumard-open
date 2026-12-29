@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::{tr, trf};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -27,7 +28,10 @@ impl LumardTool for GitDiffTool {
         "git.diff"
     }
     fn description(&self) -> &'static str {
-        "Lê o diff local não confirmado do projeto."
+        tr(
+            "Lê o diff local não confirmado do projeto.",
+            "Reads the project's uncommitted local diff.",
+        )
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -43,7 +47,7 @@ impl LumardTool for GitDiffTool {
             "type": "object",
             "properties": {
                 "projectId": { "type": "string" },
-                "repo": { "type": "string", "description": "nome ou id de um repo do projeto; sem ele, junta o diff de todos os repos" }
+                "repo": { "type": "string", "description": tr("nome ou id de um repo do projeto; sem ele, junta o diff de todos os repos", "name or id of a repo of the project; without it, joins the diff of all repos") }
             },
             "required": ["projectId"],
             "additionalProperties": false
@@ -54,15 +58,15 @@ impl LumardTool for GitDiffTool {
         let Ok(input) = serde_json::from_value::<Input>(input) else {
             return ToolOutcome::err(
                 "INVALID_TOOL_INPUT",
-                "projectId é obrigatório.",
-                "Entrada inválida.",
+                tr("projectId é obrigatório.", "projectId is required."),
+                tr("Entrada inválida.", "Invalid input."),
             );
         };
         let Some(project) = get_project(&self.services, &input.project_id) else {
             return ToolOutcome::err(
                 "PROJECT_NOT_FOUND",
-                "Projeto não encontrado.",
-                "Projeto não encontrado.",
+                tr("Projeto não encontrado.", "Project not found."),
+                tr("Projeto não encontrado.", "Project not found."),
             );
         };
         let selection = {
@@ -78,8 +82,11 @@ impl LumardTool for GitDiffTool {
         let Some((selected, has_repos)) = selection else {
             return ToolOutcome::err(
                 "REPO_NOT_FOUND",
-                "Repositório não encontrado neste projeto.",
-                "Repositório não encontrado.",
+                tr(
+                    "Repositório não encontrado neste projeto.",
+                    "Repository not found in this project.",
+                ),
+                tr("Repositório não encontrado.", "Repository not found."),
             );
         };
 
@@ -105,13 +112,21 @@ impl LumardTool for GitDiffTool {
         if !any_ok {
             return ToolOutcome::err(
                 "GIT_DIFF_FAILED",
-                "Não foi possível consultar o diff do Git.",
-                "Falha ao consultar o diff.",
+                tr(
+                    "Não foi possível consultar o diff do Git.",
+                    "Could not read the Git diff.",
+                ),
+                tr("Falha ao consultar o diff.", "Failed to read the diff."),
             );
         }
         let diff: String = raw.chars().take(100_000).collect();
         let truncated = raw.chars().count() > diff.chars().count();
-        let summary = format!("{}: diff {} caracteres", project.name, diff.chars().count());
+        let summary = trf!(
+            "{}: diff {} caracteres",
+            "{}: diff of {} characters",
+            project.name,
+            diff.chars().count()
+        );
         ToolOutcome::ok(json!({ "diff": diff, "truncated": truncated }), summary)
     }
 }

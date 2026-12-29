@@ -1,10 +1,17 @@
 use crate::llm::LlmMessage;
 use crate::tool_router::normalize;
+use lumard_language::tr;
 
 pub(super) const PRISMA_INSTRUCTIONS: &str = include_str!("../../../../PRISMA.md");
+const PRISMA_INSTRUCTIONS_EN: &str = include_str!("../../../../PRISMA.en.md");
 
 pub(super) fn instructions_message(messages: &[LlmMessage]) -> Option<LlmMessage> {
-    is_active(messages).then(|| LlmMessage::text("system", PRISMA_INSTRUCTIONS.trim()))
+    is_active(messages).then(|| {
+        LlmMessage::text(
+            "system",
+            tr(PRISMA_INSTRUCTIONS, PRISMA_INSTRUCTIONS_EN).trim(),
+        )
+    })
 }
 
 const STRONG_CUES: &[&str] = &[
@@ -30,6 +37,28 @@ const STRONG_CUES: &[&str] = &[
     "teorema",
     "porcentagem",
     "raiz quadrada",
+    "mathematics",
+    "arithmetic",
+    "math problem",
+    "math question",
+    "math homework",
+    "help with math",
+    "equation",
+    "equations",
+    "inequality",
+    "fraction",
+    "fractions",
+    "derivative",
+    "derivatives",
+    "integrals",
+    "logarithm",
+    "logarithms",
+    "trigonometry",
+    "geometry",
+    "probability",
+    "theorem",
+    "percentage",
+    "square root",
 ];
 
 const WEAK_CUES: &[&str] = &[
@@ -42,6 +71,12 @@ const WEAK_CUES: &[&str] = &[
     "resolva",
     "resolver",
     "como resolvo",
+    "how much is",
+    "calculate",
+    "compute",
+    "solve",
+    "how do i calculate",
+    "how do i solve",
 ];
 
 const ADDRESSING_CUES: &[&str] = &[
@@ -51,6 +86,11 @@ const ADDRESSING_CUES: &[&str] = &[
     " professora prisma ",
     " pra prisma ",
     " para a prisma ",
+    " prisma mode ",
+    " ask prisma ",
+    " tutor prisma ",
+    " to prisma ",
+    " hey prisma ",
 ];
 
 const ORM_CUES: &[&str] = &[
@@ -77,6 +117,9 @@ const ORM_CUES: &[&str] = &[
     " models ",
     " postgres ",
     " sqlite ",
+    " table ",
+    " tables ",
+    " database ",
 ];
 
 const FOLLOW_UP_MAX_CHARS: usize = 60;
@@ -202,7 +245,9 @@ fn digits(before: Option<char>, after: Option<char>) -> bool {
 fn percent_of_number(tail: &[char]) -> bool {
     let rest: String = tail.iter().collect();
     rest.trim_start()
-        .strip_prefix("de ")
+        .split_once(' ')
+        .filter(|(word, _)| matches!(*word, "de" | "of"))
+        .map(|(_, after)| after)
         .and_then(|after| after.trim_start().chars().next())
         .is_some_and(|c| c.is_ascii_digit())
 }

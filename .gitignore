@@ -10,6 +10,7 @@ dist/
 apps/core-rs/target/
 apps/ear-rs/target/
 apps/cli/target/
+apps/language-rs/target/
 /graphify-out
 apps/brain-rs/target/
 __pycache__/

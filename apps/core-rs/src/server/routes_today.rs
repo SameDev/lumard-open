@@ -2,6 +2,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::{Local, TimeZone, Utc};
+use lumard_language::tr;
 use rusqlite::params;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -123,7 +124,10 @@ pub async fn cancel_reminder(
     } else {
         Err(ApiError::not_found(
             "REMINDER_NOT_FOUND",
-            "Lembrete não encontrado ou já entregue.",
+            tr(
+                "Lembrete não encontrado ou já entregue.",
+                "Reminder not found or already delivered.",
+            ),
         ))
     }
 }
@@ -153,7 +157,10 @@ pub async fn media(
     Path(action): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     if !MEDIA_ACTIONS.contains(&action.as_str()) {
-        return Err(ApiError::invalid_request("ação de mídia inválida"));
+        return Err(ApiError::invalid_request(tr(
+            "ação de mídia inválida",
+            "invalid media action",
+        )));
     }
     match execute_audited_tool(
         &state,
@@ -176,7 +183,10 @@ pub async fn media(
         None => Err(ApiError::new(
             StatusCode::NOT_FOUND,
             "TOOL_NOT_FOUND",
-            "Controle de mídia indisponível.",
+            tr(
+                "Controle de mídia indisponível.",
+                "Media control unavailable.",
+            ),
         )),
     }
 }

@@ -1,15 +1,16 @@
+import { t, type MessageKey } from "../i18n/index.js";
 import type { RoutineAlert, Weekday } from "@lumard/contracts";
 
-export const weekdays: Array<{ key: Weekday; label: string }> = [
-  { key: "seg", label: "Seg" }, { key: "ter", label: "Ter" }, { key: "qua", label: "Qua" }, { key: "qui", label: "Qui" },
-  { key: "sex", label: "Sex" }, { key: "sab", label: "Sáb" }, { key: "dom", label: "Dom" }
+export const weekdays: Array<{ key: Weekday; label: MessageKey }> = [
+  { key: "seg", label: "weekdays.mon" }, { key: "ter", label: "weekdays.tue" }, { key: "qua", label: "weekdays.wed" }, { key: "qui", label: "weekdays.thu" },
+  { key: "sex", label: "weekdays.fri" }, { key: "sab", label: "weekdays.sat" }, { key: "dom", label: "weekdays.sun" }
 ];
 
 export function describeDays(days: Weekday[]): string {
-  if (days.length === 7) return "todos os dias";
+  if (days.length === 7) return t("weekdays.everyDay");
   const weekdaysOnly: Weekday[] = ["seg", "ter", "qua", "qui", "sex"];
-  if (days.length === 5 && weekdaysOnly.every((day) => days.includes(day))) return "seg a sex";
-  return weekdays.filter((day) => days.includes(day.key)).map((day) => day.label).join(", ");
+  if (days.length === 5 && weekdaysOnly.every((day) => days.includes(day))) return t("weekdays.workdays");
+  return weekdays.filter((day) => days.includes(day.key)).map((day) => t(day.label)).join(", ");
 }
 
 export function isSkippedToday(alert: RoutineAlert, today: Date): boolean {

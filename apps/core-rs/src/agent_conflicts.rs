@@ -1,3 +1,4 @@
+use lumard_language::trf;
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -128,17 +129,29 @@ fn clashes(sessions: &[ActiveSession]) -> Vec<(Pair, &ActiveSession, &ActiveSess
 /// Goes to Telegram too, so it never carries a file name.
 fn compose(one: &ActiveSession, other: &ActiveSession) -> (String, String) {
     let who = if one.agent == other.agent {
-        format!("Duas sessões do {} mudaram", agent_label(one.agent))
+        trf!(
+            "Duas sessões do {} mudaram",
+            "Two {} sessions changed",
+            agent_label(one.agent)
+        )
     } else {
-        format!(
+        trf!(
             "{} e {} mudaram",
+            "{} and {} changed",
             agent_label(one.agent),
             agent_label(other.agent)
         )
     };
     (
-        format!("Dois agentes no mesmo arquivo em {}", one.project),
-        format!("{who} o mesmo arquivo ao mesmo tempo. Um pode apagar o trabalho do outro."),
+        trf!(
+            "Dois agentes no mesmo arquivo em {}",
+            "Two agents in the same file in {}",
+            one.project
+        ),
+        trf!(
+            "{who} o mesmo arquivo ao mesmo tempo. Um pode apagar o trabalho do outro.",
+            "{who} the same file at the same time. One may erase the other's work."
+        ),
     )
 }
 

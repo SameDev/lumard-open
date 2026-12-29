@@ -1,7 +1,8 @@
 import type { Confirmation } from "@lumard/contracts";
 
 const ttlMs = { read: 5 * 60_000, write: 5 * 60_000, dangerous: 2 * 60_000 } as const;
-const waitingMarker = "aguardando sua confirmação";
+/** The note is stored in the language of its time, so both are looked for. */
+export const waitingMarkers = ["aguardando sua confirmação", "waiting for your confirmation"];
 
 /**
  * The confirmation an assistant entry announced ("…aguardando sua
@@ -11,7 +12,7 @@ const waitingMarker = "aguardando sua confirmação";
  * pending.
  */
 export function confirmationForMessage(content: string, createdAt: string, confirmations: Confirmation[]): Confirmation | null {
-  if (!content.includes(waitingMarker)) return null;
+  if (!waitingMarkers.some((marker) => content.includes(marker))) return null;
   const sentAt = new Date(createdAt).getTime();
   const candidates = confirmations.filter((confirmation) => {
     const created = new Date(confirmation.expiresAt).getTime() - ttlMs[confirmation.risk];

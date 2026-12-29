@@ -14,6 +14,11 @@ describe("confirmationForMessage", () => {
     expect(found?.status).toBe("confirmed");
   });
 
+  it("recognizes the note written in English", () => {
+    const english = "Note: task.create is still waiting for your confirmation before running.";
+    expect(confirmationForMessage(english, "2026-10-07T16:04:10.000Z", [confirmation({})])?.id).toBe("c1");
+  });
+
   it("ignores entries that announce nothing and confirmations from another time", () => {
     expect(confirmationForMessage("Tudo certo.", "2026-10-07T16:04:10.000Z", [confirmation({})])).toBeNull();
     expect(confirmationForMessage(note, "2026-10-07T18:00:00.000Z", [confirmation({})])).toBeNull();

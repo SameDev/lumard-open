@@ -98,13 +98,14 @@ Remote access (`apps/core-rs/src/server/remote.rs`, `apps/cli`): off unless `LUM
 apps/core-rs   Rust/Axum server. No Vue/Tauri imports here — HTTP + WS only, ever.
 apps/desktop   Vue 3 + Vite + Tauri shell. Talks to core over HTTP/WS with a bearer token.
 apps/ear-rs    lumard-ear: wake word + mic/speaker loop. Talks to core over HTTP/WS like the desktop.
-apps/cli       `lumard`: the remote command line (ask, chat, status, infra, pending/go/nogo, protocolo, tasks). Talks to the core's remote listener only.
+apps/cli       `lumard`: the remote command line (ask, chat, status, infra, pending/go/nogo, protocol, tasks; command names and flags exist in both languages). Talks to the core's remote listener only.
+apps/language-rs  `lumard-language`: the `tr`/`trf!` helpers shared by every Rust crate that talks to the user.
 apps/brain-rs  lumard-brain: local intent classifier (labeling rule for `/review/intents`: `agent` = the request needs a tool; `chat` = conversation only; discard phrases that depend on earlier context) (`train`/`eval` CLI). The core links it as a library (`lumard_brain::model::IntentModel`, used by `shadow.rs`).
 packages/contracts   Zod schemas shared between the desktop and the Rust wire contract.
 packages/database    Numbered SQL migrations (no code), embedded by the Rust core.
 ```
 
-pnpm workspaces + Turborepo. Everything that runs is Rust (core, ear, cli, brain and the Tauri shell). Node 22+, pnpm 9+ and TypeScript are build tooling only: the Vue UI and the shared wire types in `packages/contracts`. Turbo also drives the Rust crates through their `package.json` scripts (`cargo fmt --check` as lint, `cargo check` as typecheck).
+pnpm workspaces + Turborepo. Everything that runs is Rust (core, ear, cli, brain, language and the Tauri shell). Node 22+, pnpm 9+ and TypeScript are build tooling only: the Vue UI and the shared wire types in `packages/contracts`. Turbo also drives the Rust crates through their `package.json` scripts (`cargo fmt --check` as lint, `cargo check` as typecheck).
 
 - `pnpm build` / `pnpm dev` / `pnpm lint` / `pnpm typecheck` / `pnpm test` — all run via `turbo run <task>` across the workspace.
 - ESLint flat config (`eslint.config.mjs`): `@typescript-eslint/no-explicit-any` is an **error**. Never cast around it.
@@ -112,7 +113,7 @@ pnpm workspaces + Turborepo. Everything that runs is Rust (core, ear, cli, brain
 
 ## Before calling anything done
 
-Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` from repo root (they already cover `core-rs`, `cli`, `ear-rs` and `brain-rs` through Turbo). The Tauri shell is outside the workspace scripts: in `apps/desktop/src-tauri` run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. CI (`.github/workflows/ci.yml`) enforces clippy with `-D warnings` on all five Rust crates, so run it locally on any crate you touched. Fix failures or report them explicitly — never report a task finished with a red check.
+Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` from repo root (they already cover `core-rs`, `cli`, `ear-rs`, `brain-rs` and `language-rs` through Turbo). The Tauri shell is outside the workspace scripts: in `apps/desktop/src-tauri` run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. CI (`.github/workflows/ci.yml`) enforces clippy with `-D warnings` on every Rust crate, so run it locally on any crate you touched. Fix failures or report them explicitly — never report a task finished with a red check.
 
 ## Security model (this is the core design constraint)
 
@@ -150,6 +151,11 @@ Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` from repo root (the
 - camelCase in TypeScript; Rust follows Rust style (snake_case, CamelCase types); SQL columns are snake_case.
 - No comments beyond what's already sparse in this codebase — it relies on small, readable functions instead. Match that.
 - Axum handlers, tool definitions, and LLM provider adapters in this repo favor dense single-purpose functions over layered abstraction — don't introduce a service/repository layer that isn't there yet just because it's more familiar elsewhere.
+- Everything the user reads or hears exists in English and Brazilian Portuguese; `ui.preferences.language` decides (fresh install: `en`; a preferences row saved before the field existed: `pt-BR`).
+- Desktop UI text never goes inline: add the key to `apps/desktop/src/i18n/pt-BR.ts` and `en.ts` and call `t()` (module-level tables hold a `MessageKey` and translate on render); dates and numbers use `intlLocale`. Text the app sends to the Core or matches against what the Core wrote lives in the `wire` section and must equal the Core's wording in both languages.
+- Rust text uses `lumard_language::{tr, trf}`: `tr("português", "english")`, `trf!("olá {name}", "hello {name}")`, Portuguese first. Never cache the result in a `const`/`static`: the language changes while the Core runs (`PATCH /v1/settings` publishes `settings.updated`, which the ear follows; the CLI asks `/v1/settings`; the Tauri shell gets `set_language` from the UI). `tracing` logs are not translated.
+- The language is one global per process. Unit tests run in Portuguese; a test that switches it belongs in its own integration binary (`apps/core-rs/tests/language.rs`).
+- Text already stored (messages, confirmations, audit) keeps the language of its time, so code that recognizes stored text must accept both. Spoken commands also accept both: the app language is tried first (`voice_intents.rs` / `voice_intents_en.rs`). A new command, reminder form or router keyword needs both languages.
 - PT-BR is the default language for anything user-facing (system prompt content, doc strings shown to the user, commit-adjacent copy in the UI). Code identifiers and internal docs (like this file) stay in English/PT-BR as already mixed in the repo — follow whatever the file you're editing already uses.
 
 ## Git

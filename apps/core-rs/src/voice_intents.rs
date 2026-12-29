@@ -299,7 +299,7 @@ fn trimmed_phrase(text: &str, keep_trailing_name: bool) -> String {
         .collect();
     let words: Vec<&str> = folded.split_whitespace().collect();
     let padding = [
-        "lumard", "lumar", "ei", "hey", "oi", "ai", "por", "favor", "pra", "mim", "agora",
+        "lumard", "lumar", "ei", "hey", "oi", "ai", "por", "favor", "pra", "mim", "agora", "please",
     ];
     let start = words
         .iter()
@@ -364,7 +364,7 @@ const PLAYLIST_CONNECTORS: &[&str] = &[
 
 /// Whisper hears "playlist" as "perliste", "pleilist"…: a p-word that ends
 /// like "list(a/e)" and has an "li" inside.
-fn is_playlist_word(word: &str) -> bool {
+pub(crate) fn is_playlist_word(word: &str) -> bool {
     let word = bare(word);
     let word = word.strip_suffix('s').unwrap_or(&word);
     let stem = word
@@ -390,7 +390,7 @@ fn playlist_name(words: &[&str]) -> String {
         .join(" ")
 }
 
-fn bare(word: &str) -> String {
+pub(crate) fn bare(word: &str) -> String {
     word.trim_matches(|c: char| !c.is_alphanumeric())
         .to_lowercase()
 }
@@ -409,7 +409,7 @@ const SEARCH_VERBS: &[&str] = &[
 const SEARCH_CONNECTORS: &[&str] = &["no", "na", "em"];
 const SEARCH_NOISE: &[&str] = &["por", "sobre", "pelo", "pela", "o", "a", "isso"];
 
-fn site_name(word: &str) -> Option<&'static str> {
+pub(crate) fn site_name(word: &str) -> Option<&'static str> {
     match word {
         "youtube" | "yt" => Some("youtube"),
         "google" | "gugou" => Some("google"),
@@ -559,7 +559,7 @@ fn window_intent(words: &[&str]) -> Option<VoiceIntent> {
     (!target.is_empty() && target.len() <= 4).then(|| VoiceIntent::FocusWindow(target.join(" ")))
 }
 
-fn app_name(words: &[&str]) -> Option<&'static str> {
+pub(crate) fn app_name(words: &[&str]) -> Option<&'static str> {
     match words
         .iter()
         .map(|word| bare(word))
@@ -572,7 +572,7 @@ fn app_name(words: &[&str]) -> Option<&'static str> {
         "discord" => Some("discord"),
         "firefox" => Some("firefox"),
         "chrome" | "google chrome" => Some("chrome"),
-        "code" | "vscode" | "vs code" => Some("code"),
+        "code" | "vscode" | "vs code" | "visual studio code" => Some("code"),
         _ => None,
     }
 }
@@ -599,7 +599,8 @@ pub fn parse_at(text: &str, now: chrono::DateTime<chrono::Local>) -> Option<Voic
     parse_text(text, now).or_else(|| {
         let (first, rest) = text.trim_start().split_once(char::is_whitespace)?;
         let ordinary = [
-            "não", "nao", "sim", "ok", "então", "entao", "olha", "bom", "cara", "tipo",
+            "não", "nao", "sim", "ok", "então", "entao", "olha", "bom", "cara", "tipo", "no",
+            "yes", "well", "so", "look",
         ];
         (first.ends_with(',') && !ordinary.contains(&bare(first).as_str()))
             .then(|| parse_text(rest, now))
@@ -607,7 +608,16 @@ pub fn parse_at(text: &str, now: chrono::DateTime<chrono::Local>) -> Option<Voic
     })
 }
 
+/// Both grammars always work; the app's language only decides which goes first.
 fn parse_text(text: &str, now: chrono::DateTime<chrono::Local>) -> Option<VoiceIntent> {
+    if lumard_language::is_english() {
+        crate::voice_intents_en::parse(text, now).or_else(|| parse_portuguese(text, now))
+    } else {
+        parse_portuguese(text, now).or_else(|| crate::voice_intents_en::parse(text, now))
+    }
+}
+
+fn parse_portuguese(text: &str, now: chrono::DateTime<chrono::Local>) -> Option<VoiceIntent> {
     if let Some(reminder) = crate::reminders::parse_reminder(text, now) {
         return Some(VoiceIntent::Reminder {
             text: reminder.text,

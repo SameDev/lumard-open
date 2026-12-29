@@ -5,6 +5,7 @@ edition = "2021"
 license = "MIT"
 
 [dependencies]
+lumard-language = { path = "../language-rs" }
 lumard-brain = { path = "../brain-rs" }
 tokio = { version = "1", features = ["full"] }
 dotenvy = "0.15"

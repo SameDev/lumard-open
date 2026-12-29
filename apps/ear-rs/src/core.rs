@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::time::Duration;
 
 use futures_util::StreamExt;
@@ -61,7 +62,26 @@ impl CoreClient {
         body.get("message")
             .and_then(Value::as_str)
             .map(str::to_string)
-            .unwrap_or_else(|| format!("Core respondeu {status}"))
+            .unwrap_or_else(|| trf!("Core respondeu {status}", "Core answered {status}"))
+    }
+
+    /// The language chosen in the app; `None` while the Core is starting.
+    pub async fn language(&self) -> Option<String> {
+        let settings: Value = self
+            .http
+            .get(format!("{}/v1/settings", self.base_url))
+            .bearer_auth(&self.token)
+            .timeout(Duration::from_secs(5))
+            .send()
+            .await
+            .ok()?
+            .json()
+            .await
+            .ok()?;
+        settings
+            .pointer("/preferences/language")?
+            .as_str()
+            .map(str::to_string)
     }
 
     pub async fn transcribe(&self, wav: Vec<u8>) -> Result<String, String> {
@@ -136,7 +156,11 @@ impl CoreClient {
                 }
             }
         }
-        Err("o núcleo encerrou a resposta antes do fim".to_string())
+        Err(tr(
+            "o núcleo encerrou a resposta antes do fim",
+            "the core closed the answer before the end",
+        )
+        .to_string())
     }
 
     pub async fn cancel_turn(&self) {
@@ -254,9 +278,16 @@ fn parse_turn_line(line: &str) -> Option<TurnLine> {
 pub fn confirmation_notice(count: usize) -> Option<String> {
     match count {
         0 => None,
-        1 => Some("Essa ação está esperando sua confirmação na tela ou no Telegram.".to_string()),
-        count => Some(format!(
-            "{count} ações estão esperando sua confirmação na tela ou no Telegram."
+        1 => Some(
+            tr(
+                "Essa ação está esperando sua confirmação na tela ou no Telegram.",
+                "That action is waiting for your confirmation on the screen or on Telegram.",
+            )
+            .to_string(),
+        ),
+        count => Some(trf!(
+            "{count} ações estão esperando sua confirmação na tela ou no Telegram.",
+            "{count} actions are waiting for your confirmation on the screen or on Telegram."
         )),
     }
 }

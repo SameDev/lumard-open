@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { reactive, ref } from "vue";
 import type { Routine } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -19,7 +20,7 @@ export function useRoutines(deps: UseRoutinesDeps) {
       routines.value = await request<Routine[]>("/v1/routines");
       pageError.value = "";
     } catch (error: unknown) {
-      pageError.value = error instanceof Error ? error.message : "Não foi possível carregar rotinas.";
+      pageError.value = error instanceof Error ? error.message : t("routines.loadFailed");
     }
   }
 
@@ -36,7 +37,7 @@ export function useRoutines(deps: UseRoutinesDeps) {
       routineForm.dailyAt = "";
       routineForm.eventTrigger = "";
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível guardar a rotina.");
+      activity.value.push(error instanceof Error ? error.message : t("routines.saveFailed"));
     }
   }
 
@@ -46,7 +47,7 @@ export function useRoutines(deps: UseRoutinesDeps) {
       const index = routines.value.findIndex((item) => item.id === routine.id);
       if (index !== -1) routines.value[index] = updated;
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível atualizar a rotina.");
+      activity.value.push(error instanceof Error ? error.message : t("routines.updateFailed"));
     }
   }
 
@@ -56,7 +57,7 @@ export function useRoutines(deps: UseRoutinesDeps) {
       const index = routines.value.findIndex((item) => item.id === routine.id);
       if (index !== -1) routines.value[index] = updated;
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível atualizar o horário da rotina.");
+      activity.value.push(error instanceof Error ? error.message : t("routines.scheduleFailed"));
     }
   }
 
@@ -66,23 +67,23 @@ export function useRoutines(deps: UseRoutinesDeps) {
       const index = routines.value.findIndex((item) => item.id === routine.id);
       if (index !== -1) routines.value[index] = updated;
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível atualizar o gatilho da rotina.");
+      activity.value.push(error instanceof Error ? error.message : t("routines.triggerFailed"));
     }
   }
 
   function useRoutine(routine: Routine) {
     deps.newConversation();
     draft.value = routine.prompt;
-    activity.value = [`Rotina "${routine.name}" preparada. Revise e envie quando quiser.`];
+    activity.value = [t("routines.prepared", { name: routine.name })];
   }
 
   async function deleteRoutine(routine: Routine) {
-    if (!(await confirmDialog({ title: "Apagar rotina", message: `Apagar a rotina "${routine.name}"?`, confirmLabel: "Apagar", danger: true }))) return;
+    if (!(await confirmDialog({ title: t("routines.deleteTitle"), message: t("routines.deleteMessage", { name: routine.name }), confirmLabel: t("common.erase"), danger: true }))) return;
     try {
       await request<void>(`/v1/routines/${routine.id}`, { method: "DELETE" });
       routines.value = routines.value.filter((item) => item.id !== routine.id);
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível remover a rotina.");
+      activity.value.push(error instanceof Error ? error.message : t("routines.deleteFailed"));
     }
   }
 

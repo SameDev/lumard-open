@@ -1,3 +1,4 @@
+use lumard_language::trf;
 use std::env;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -48,10 +49,13 @@ pub struct Config {
     pub tts_engine: String,
     pub kokoro_url: String,
     pub kokoro_voice: String,
+    pub kokoro_voice_en: String,
     pub kokoro_speed: f64,
     pub piper_path: String,
     pub piper_model_path: String,
     pub piper_model_config_path: String,
+    pub piper_model_path_en: String,
+    pub piper_model_config_path_en: String,
     pub piper_noise_scale: f64,
     pub piper_noise_w: f64,
     pub piper_length_scale: f64,
@@ -108,10 +112,14 @@ fn env_file_problem() -> String {
         .filter(|lines| !lines.is_empty())
         .map(|lines| {
             let lines: Vec<String> = lines.iter().map(usize::to_string).collect();
-            format!(" Linha(s) inválida(s): {}.", lines.join(", "))
+            trf!(
+                " Linha(s) inválida(s): {}.",
+                " Invalid line(s): {}.",
+                lines.join(", ")
+            )
         })
         .unwrap_or_default();
-    format!("O arquivo .env não pôde ser lido e nenhuma variável dele está valendo (tokens, GitHub, Spotify…).{location} Cada linha precisa ser CHAVE=valor, sem caracteres soltos antes da chave.")
+    trf!("O arquivo .env não pôde ser lido e nenhuma variável dele está valendo (tokens, GitHub, Spotify…).{location} Cada linha precisa ser CHAVE=valor, sem caracteres soltos antes da chave.", "The .env file could not be read and none of its variables is in effect (tokens, GitHub, Spotify…).{location} Each line must be KEY=value, with no stray characters before the key.")
 }
 
 fn env_or(key: &str, default: &str) -> String {
@@ -244,14 +252,17 @@ impl Config {
             env_file_error,
             whisper_cpp_path: env_or("WHISPER_CPP_PATH", ""),
             whisper_model_path: env_or("WHISPER_MODEL_PATH", ""),
-            whisper_language: env_or("WHISPER_LANGUAGE", "pt"),
+            whisper_language: env_or("WHISPER_LANGUAGE", ""),
             tts_engine: env_or("TTS_ENGINE", "piper"),
             kokoro_url: env_or("KOKORO_URL", "http://127.0.0.1:7350"),
             kokoro_voice: env_or("KOKORO_VOICE", "pm_alex"),
+            kokoro_voice_en: env_or("KOKORO_VOICE_EN", "am_michael"),
             kokoro_speed: env_f64("KOKORO_SPEED", 1.0),
             piper_path: env_or("PIPER_PATH", ""),
             piper_model_path: env_or("PIPER_MODEL_PATH", ""),
             piper_model_config_path: env_or("PIPER_MODEL_CONFIG_PATH", ""),
+            piper_model_path_en: env_or("PIPER_MODEL_PATH_EN", ""),
+            piper_model_config_path_en: env_or("PIPER_MODEL_CONFIG_PATH_EN", ""),
             piper_noise_scale: env_f64("PIPER_NOISE_SCALE", 0.85),
             piper_noise_w: env_f64("PIPER_NOISE_W", 1.0),
             piper_length_scale: env_f64("PIPER_LENGTH_SCALE", 0.95),
@@ -361,10 +372,13 @@ impl Config {
             tts_engine: "piper".to_string(),
             kokoro_url: String::new(),
             kokoro_voice: "pm_alex".to_string(),
+            kokoro_voice_en: "am_michael".to_string(),
             kokoro_speed: 1.0,
             piper_path: String::new(),
             piper_model_path: String::new(),
             piper_model_config_path: String::new(),
+            piper_model_path_en: String::new(),
+            piper_model_config_path_en: String::new(),
             piper_noise_scale: 0.85,
             piper_noise_w: 1.0,
             piper_length_scale: 0.95,

@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -17,7 +18,11 @@ pub struct UndoApplyTool {
 }
 
 fn failure(error: UndoError) -> ToolOutcome {
-    ToolOutcome::err(error.code(), error.to_string(), "Nada foi desfeito")
+    ToolOutcome::err(
+        error.code(),
+        error.to_string(),
+        tr("Nada foi desfeito", "Nothing was undone"),
+    )
 }
 
 #[async_trait]
@@ -26,7 +31,7 @@ impl LumardTool for UndoListTool {
         "undo.list"
     }
     fn description(&self) -> &'static str {
-        "Lista os arquivos que o próprio Lumard criou ou alterou e que ainda dá para desfazer, do mais recente ao mais antigo."
+        tr("Lista os arquivos que o próprio Lumard criou ou alterou e que ainda dá para desfazer, do mais recente ao mais antigo.", "Lists the files Lumard itself created or changed and that can still be undone, from most to least recent.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -46,7 +51,11 @@ impl LumardTool for UndoListTool {
         }
         match self.undo.list().await {
             Ok(changes) => {
-                let summary = format!("{} alteração(ões) para desfazer", changes.len());
+                let summary = trf!(
+                    "{} alteração(ões) para desfazer",
+                    "{} change(s) to undo",
+                    changes.len()
+                );
                 ToolOutcome::ok(json!({ "changes": changes }), summary)
             }
             Err(error) => failure(error),
@@ -60,7 +69,7 @@ impl LumardTool for UndoApplyTool {
         "undo.apply"
     }
     fn description(&self) -> &'static str {
-        "Desfaz uma alteração de arquivo feita pelo próprio Lumard, só quando o usuário pedir. Sem id, desfaz a mais recente; um arquivo criado por ele é apagado. Uma chamada desfaz uma alteração. Não cobre terminais, agentes nem comandos."
+        tr("Desfaz uma alteração de arquivo feita pelo próprio Lumard, só quando o usuário pedir. Sem id, desfaz a mais recente; um arquivo criado por ele é apagado. Uma chamada desfaz uma alteração. Não cobre terminais, agentes nem comandos.", "Undoes a file change made by Lumard itself, only when the user asks. Without id, undoes the most recent one; a file it created is deleted. One call undoes one change. Does not cover terminals, agents or commands.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -75,7 +84,7 @@ impl LumardTool for UndoApplyTool {
         10_000
     }
     fn parameters(&self) -> Value {
-        json!({ "type": "object", "properties": { "id": { "type": "string", "maxLength": 80, "description": "id vindo de undo.list; omita para a mais recente" } }, "additionalProperties": false })
+        json!({ "type": "object", "properties": { "id": { "type": "string", "maxLength": 80, "description": tr("id vindo de undo.list; omita para a mais recente", "id from undo.list; omit it for the most recent") } }, "additionalProperties": false })
     }
     async fn execute(&self, ctx: &ToolContext, input: Value) -> ToolOutcome {
         if let Some(outcome) = local_gate(ctx, &*self.enabled) {
@@ -89,9 +98,17 @@ impl LumardTool for UndoApplyTool {
         match self.undo.revert(id).await {
             Ok(change) => {
                 let summary = if change.created {
-                    format!("Arquivo criado foi removido: {}", change.path.display())
+                    trf!(
+                        "Arquivo criado foi removido: {}",
+                        "Created file was removed: {}",
+                        change.path.display()
+                    )
                 } else {
-                    format!("Versão anterior restaurada: {}", change.path.display())
+                    trf!(
+                        "Versão anterior restaurada: {}",
+                        "Previous version restored: {}",
+                        change.path.display()
+                    )
                 };
                 ToolOutcome::ok(json!({ "undone": change }), summary)
             }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, ref, watch } from "vue";
 import type { DiscoveredRepo, ProjectRepo } from "@lumard/contracts";
 import { request } from "../../lib/api.js";
@@ -29,7 +30,7 @@ async function load() {
     repos.value = await request<ProjectRepo[]>(`/v1/projects/${encodeURIComponent(props.projectId)}/repos`);
     void loadStatuses();
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Falha ao carregar repositórios.";
+    error.value = cause instanceof Error ? cause.message : t("repos.loadFailed");
   }
 }
 
@@ -52,7 +53,7 @@ async function openTerminal(repo: ProjectRepo, kind: "shell" | "claude" | "codex
   try {
     await request("/v1/terminals", { method: "POST", body: JSON.stringify({ kind, projectId: props.projectId, repoId: repo.id }) });
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Falha ao abrir o terminal.";
+    error.value = cause instanceof Error ? cause.message : t("repos.terminalFailed");
   } finally {
     opening.value = "";
   }
@@ -65,7 +66,7 @@ async function discover() {
     discovered.value = await request<DiscoveredRepo[]>(`/v1/projects/${encodeURIComponent(props.projectId)}/repos/discover`);
     selected.value = new Set(candidates.value.map((repo) => repo.path));
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Falha ao detectar repositórios.";
+    error.value = cause instanceof Error ? cause.message : t("repos.detectFailed");
   } finally {
     discovering.value = false;
   }
@@ -90,7 +91,7 @@ async function addSelected() {
     discovered.value = [];
     await load();
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Falha ao adicionar repositórios.";
+    error.value = cause instanceof Error ? cause.message : t("repos.addFailed");
   } finally {
     saving.value = false;
   }
@@ -102,7 +103,7 @@ async function remove(repo: ProjectRepo) {
     await request(`/v1/projects/${encodeURIComponent(props.projectId)}/repos/${encodeURIComponent(repo.id)}`, { method: "DELETE" });
     await load();
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Falha ao remover repositório.";
+    error.value = cause instanceof Error ? cause.message : t("repos.removeFailed");
   }
 }
 
@@ -112,28 +113,28 @@ watch(() => props.projectId, () => { discovered.value = []; void load(); }, { im
 <template>
   <section class="detail-section">
     <div class="detail-section-heading">
-      <div><h3>Repositórios</h3><p>Repos dentro de {{ projectPath }}. Git, agentes e contexto passam a agir por repositório.</p></div>
-      <button class="panel-action" type="button" :disabled="discovering" @click="discover"><i class="icon-[lucide--search]" /> {{ discovering ? 'Procurando…' : 'Detectar repos' }}</button>
+      <div><h3>{{ t("repos.title") }}</h3><p>{{ t("repos.intro", { path: projectPath }) }}</p></div>
+      <button class="panel-action" type="button" :disabled="discovering" @click="discover"><i class="icon-[lucide--search]" /> {{ discovering ? t("repos.searching") : t("repos.detect") }}</button>
     </div>
     <div v-if="repos.length" class="file-list">
       <div v-for="repo in repos" :key="repo.id" class="file-row">
         <i class="icon-[lucide--git-branch]" /><span>{{ repo.name }}<small> · {{ relativePath(repo.path) }}</small></span>
-        <small v-if="statuses[repo.name]">{{ statuses[repo.name]?.branch ?? repo.defaultBranch }} · {{ statuses[repo.name]?.changed ? `${statuses[repo.name]?.changed} alteração(ões)` : 'limpo' }}</small>
+        <small v-if="statuses[repo.name]">{{ statuses[repo.name]?.branch ?? repo.defaultBranch }} · {{ statuses[repo.name]?.changed ? t("repos.changes", { count: statuses[repo.name]?.changed }) : t("repos.clean") }}</small>
         <small v-else-if="repo.defaultBranch">{{ repo.defaultBranch }}</small>
-        <button class="icon-button" type="button" :disabled="!!opening" :aria-label="`Abrir shell em ${repo.name}`" title="Abrir shell neste repo" @click="openTerminal(repo, 'shell')"><i class="icon-[lucide--square-terminal]" /></button>
-        <button class="icon-button" type="button" :disabled="!!opening" :aria-label="`Abrir Claude Code em ${repo.name}`" title="Abrir Claude Code neste repo" @click="openTerminal(repo, 'claude')"><i class="icon-[lucide--code]" /></button>
-        <button class="icon-button" type="button" :aria-label="`Remover ${repo.name}`" @click="remove(repo)"><i class="icon-[lucide--x]" /></button>
+        <button class="icon-button" type="button" :disabled="!!opening" :aria-label="t('repos.openShellIn', { name: repo.name })" :title="t('repos.openShell')" @click="openTerminal(repo, 'shell')"><i class="icon-[lucide--square-terminal]" /></button>
+        <button class="icon-button" type="button" :disabled="!!opening" :aria-label="t('repos.openClaudeIn', { name: repo.name })" :title="t('repos.openClaude')" @click="openTerminal(repo, 'claude')"><i class="icon-[lucide--code]" /></button>
+        <button class="icon-button" type="button" :aria-label="t('common.removeNamed', { name: repo.name })" @click="remove(repo)"><i class="icon-[lucide--x]" /></button>
       </div>
     </div>
-    <p v-else-if="!discovered.length" class="empty-hint">Nenhum repositório cadastrado. Sem repos, o projeto usa só a pasta raiz.</p>
+    <p v-else-if="!discovered.length" class="empty-hint">{{ t("repos.empty") }}</p>
     <div v-if="discovered.length" class="file-list">
-      <p v-if="!candidates.length" class="empty-hint">Nenhum repositório novo encontrado.</p>
+      <p v-if="!candidates.length" class="empty-hint">{{ t("repos.noneFound") }}</p>
       <label v-for="repo in candidates" :key="repo.path" class="file-row">
         <input type="checkbox" :checked="selected.has(repo.path)" @change="toggle(repo.path)" />
         <span>{{ repo.name }}<small> · {{ relativePath(repo.path) }}</small></span>
         <small v-if="repo.defaultBranch">{{ repo.defaultBranch }}</small>
       </label>
-      <button v-if="candidates.length" class="panel-action primary-action" type="button" :disabled="saving || !selected.size" @click="addSelected"><i class="icon-[lucide--plus]" /> Adicionar {{ selected.size }} selecionado(s)</button>
+      <button v-if="candidates.length" class="panel-action primary-action" type="button" :disabled="saving || !selected.size" @click="addSelected"><i class="icon-[lucide--plus]" /> {{ t("repos.addSelected", { count: selected.size }) }}</button>
     </div>
     <p v-if="error" class="form-error">{{ error }}</p>
   </section>

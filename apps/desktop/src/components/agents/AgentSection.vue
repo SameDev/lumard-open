@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, type MessageKey } from "../../i18n/index.js";
 import { ref } from "vue";
 import type { AgentRun } from "@lumard/contracts";
 import { formatElapsed, needsAnswer } from "../../lib/agentReview.js";
@@ -13,8 +14,8 @@ const emit = defineEmits<{ answer: [item: MissionItem, run: AgentRun, choice: "a
 const reviewing = ref("");
 const reviewable = (item: MissionItem) => item.source.kind === "session" && item.group === "done";
 
-const sincePrefix: Record<MissionGroup, string> = { needsYou: "esperando há", working: "há", done: "terminou há", open: "aberto há" };
-const elapsed = (item: MissionItem) => (item.since ? `${sincePrefix[item.group]} ${formatElapsed(props.now - Date.parse(item.since))}` : "");
+const sincePrefix: Record<MissionGroup, MessageKey> = { needsYou: "agents.sinceWaiting", working: "agents.sinceWorking", done: "agents.sinceDone", open: "agents.sinceOpen" };
+const elapsed = (item: MissionItem) => (item.since ? `${t(sincePrefix[item.group])} ${formatElapsed(props.now - Date.parse(item.since))}` : "");
 const askingRun = (item: MissionItem): AgentRun | null => (item.source.kind === "run" && needsAnswer(item.source.run) ? item.source.run : null);
 /** Commits and destructive requests need a typed word, which only the review has. */
 const quickAnswer = (run: AgentRun) => Boolean(run.promptExcerpt) && !run.destructivePrompt && !run.commitRequest;
@@ -30,22 +31,22 @@ const quickAnswer = (run: AgentRun) => Boolean(run.promptExcerpt) && !run.destru
           <h3>{{ item.project }}</h3>
           <p class="text" :title="item.text">{{ item.text }}</p>
           <p class="detail">{{ agentNames[item.agent] ?? item.agent }}<template v-if="item.detail"> · {{ item.detail }}</template></p>
-          <p v-if="item.clash" class="clash" role="status">{{ item.clash }}. Um pode apagar o trabalho do outro.</p>
+          <p v-if="item.clash" class="clash" role="status">{{ t("agents.clashWarning", { names: item.clash }) }}</p>
           <PermissionAnswer v-if="item.source.kind === 'session' && item.source.session.permission" class="permission" :pid="item.source.session.pid" :permission="item.source.session.permission" :disabled="!localControl" @answered="emit('answered')" />
           <pre v-if="askingRun(item)?.promptExcerpt">{{ askingRun(item)?.promptExcerpt }}</pre>
         </div>
         <div class="side">
           <time>{{ elapsed(item) }}</time>
           <div class="actions">
-            <button v-if="reviewable(item)" type="button" class="action-link" :disabled="!localControl" :aria-expanded="reviewing === item.key" @click="reviewing = reviewing === item.key ? '' : item.key">{{ reviewing === item.key ? "Fechar" : "O que mudou" }}</button>
+            <button v-if="reviewable(item)" type="button" class="action-link" :disabled="!localControl" :aria-expanded="reviewing === item.key" @click="reviewing = reviewing === item.key ? '' : item.key">{{ reviewing === item.key ? t("common.close") : t("agents.whatChanged") }}</button>
             <template v-if="askingRun(item) && quickAnswer(askingRun(item)!)">
-              <button type="button" class="action-primary" :disabled="!localControl || Boolean(busy)" @click="emit('answer', item, askingRun(item)!, 'approve')">Aprovar</button>
-              <button type="button" class="action-secondary" :disabled="!localControl || Boolean(busy)" @click="emit('answer', item, askingRun(item)!, 'deny')">Recusar</button>
+              <button type="button" class="action-primary" :disabled="!localControl || Boolean(busy)" @click="emit('answer', item, askingRun(item)!, 'approve')">{{ t("common.approve") }}</button>
+              <button type="button" class="action-secondary" :disabled="!localControl || Boolean(busy)" @click="emit('answer', item, askingRun(item)!, 'deny')">{{ t("common.reject") }}</button>
             </template>
-            <button v-if="item.source.kind === 'session'" type="button" class="action-link" :disabled="!localControl || Boolean(busy)" @click="emit('focus', item, item.source.session.pid)">Ir para a janela</button>
+            <button v-if="item.source.kind === 'session'" type="button" class="action-link" :disabled="!localControl || Boolean(busy)" @click="emit('focus', item, item.source.session.pid)">{{ t("agents.goToWindow") }}</button>
             <template v-else>
-              <button type="button" class="action-link" :disabled="!localControl" @click="emit('open', terminalOf(item))">{{ item.group === "done" ? "Revisar" : "Abrir" }}</button>
-              <button v-if="item.group === 'working' || item.source.kind === 'terminal'" type="button" class="action-link" :disabled="!localControl || Boolean(busy)" @click="emit('stop', item)">Parar</button>
+              <button type="button" class="action-link" :disabled="!localControl" @click="emit('open', terminalOf(item))">{{ item.group === "done" ? t("agents.reviewAction") : t("common.open") }}</button>
+              <button v-if="item.group === 'working' || item.source.kind === 'terminal'" type="button" class="action-link" :disabled="!localControl || Boolean(busy)" @click="emit('stop', item)">{{ t("common.stop") }}</button>
             </template>
           </div>
         </div>

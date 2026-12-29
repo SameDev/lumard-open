@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -22,6 +23,15 @@ pub(super) const TRANSIENT_MARKERS: &[&str] = &[
     " semana que vem ",
     " mais tarde ",
     " daqui a ",
+    " today ",
+    " tonight ",
+    " tomorrow ",
+    " yesterday ",
+    " now ",
+    " at the moment ",
+    " this week ",
+    " next week ",
+    " later today ",
 ];
 /// A memory is reference data; text addressed to the assistant as an order
 /// is the shape of an injected instruction, not a fact about the user.
@@ -34,6 +44,11 @@ pub(super) const INSTRUCTION_MARKERS: &[&str] = &[
     " prompt do sistema ",
     " chame a ferramenta ",
     " execute a ferramenta ",
+    " disregard ",
+    " previous instructions ",
+    " call the tool ",
+    " run the tool ",
+    " execute the tool ",
 ];
 
 pub(super) static TOOL_NAME: LazyLock<Regex> = LazyLock::new(|| {
@@ -44,12 +59,15 @@ pub(super) static CPF: LazyLock<Regex> =
 pub(super) static CARD_NUMBER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b(?:\d[ -]?){13,19}\b").unwrap());
 pub(super) static SECRET_STATEMENT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:senha|password|cvv|pin|token|chave secreta)\b\s*(?:é|:|=)\s*\S+").unwrap()
+    Regex::new(r"(?i)\b(?:senha|password|passphrase|cvv|pin|token|chave secreta|secret key)\b\s*(?:é|is\b|:|=)\s*\S+").unwrap()
 });
 
 pub(crate) fn sensitive_reason(text: &str) -> Option<&'static str> {
     if redact_sensitive_text(text) != text || SECRET_STATEMENT.is_match(text) {
-        return Some("Memórias não guardam credenciais, senhas ou tokens.");
+        return Some(tr(
+            "Memórias não guardam credenciais, senhas ou tokens.",
+            "Memories do not hold credentials, passwords or tokens.",
+        ));
     }
     if CPF
         .find_iter(text)
@@ -58,7 +76,10 @@ pub(crate) fn sensitive_reason(text: &str) -> Option<&'static str> {
             .find_iter(text)
             .any(|found| luhn_valid(&digits(found.as_str())))
     {
-        return Some("Memórias não guardam documentos ou números de cartão.");
+        return Some(tr(
+            "Memórias não guardam documentos ou números de cartão.",
+            "Memories do not hold documents or card numbers.",
+        ));
     }
     None
 }
@@ -136,7 +157,7 @@ pub(crate) fn transient_reason(content: &str) -> Option<&'static str> {
     TRANSIENT_MARKERS
         .iter()
         .any(|marker| normalized.contains(marker))
-        .then_some("Isso depende do dia de hoje. Memórias são duradouras: use uma data absoluta ou não proponha.")
+        .then_some(tr("Isso depende do dia de hoje. Memórias são duradouras: use uma data absoluta ou não proponha.", "That depends on today. Memories are lasting: use an absolute date or do not propose it."))
 }
 
 pub(super) fn words(text: &str) -> HashSet<String> {

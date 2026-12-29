@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { intlLocale, t } from "../../i18n/index.js";
 import { onMounted, ref, watch } from "vue";
 import type { ProjectRepo } from "@lumard/contracts";
 import { request } from "../../lib/api.js";
@@ -53,7 +54,7 @@ async function addBranch() {
 
 function dateLabel(value: string): string {
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString(intlLocale.value, { dateStyle: "short", timeStyle: "short" });
 }
 
 async function load() {
@@ -72,101 +73,101 @@ onMounted(() => void load());
 <template>
   <section class="detail-section git-panel">
     <div class="detail-section-heading">
-      <div><h3>Git</h3><p>Alterações, histórico, branches e sincronização por repositório. Precisa do Controle local.</p></div>
-      <button class="panel-action" type="button" :disabled="loading || busy" @click="git.reloadAll()"><i class="icon-[lucide--refresh-cw]" /> Atualizar</button>
+      <div><h3>Git</h3><p>{{ t("git.intro") }}</p></div>
+      <button class="panel-action" type="button" :disabled="loading || busy" @click="git.reloadAll()"><i class="icon-[lucide--refresh-cw]" /> {{ t("common.refresh") }}</button>
     </div>
     <div class="git-bar">
-      <select v-if="repos.length" :value="repo" aria-label="Repositório" @change="git.selectRepo(($event.target as HTMLSelectElement).value)">
+      <select v-if="repos.length" :value="repo" :aria-label="t('git.repository')" @change="git.selectRepo(($event.target as HTMLSelectElement).value)">
         <option v-for="item in repos" :key="item.id" :value="item.id">{{ item.name }}</option>
       </select>
-      <span v-else class="git-branch">Pasta raiz do projeto</span>
+      <span v-else class="git-branch">{{ t("git.rootFolder") }}</span>
       <select v-if="status && !status.detached && branches.length" :value="status.branch ?? ''" aria-label="Branch" :disabled="busy" @change="git.switchBranch(($event.target as HTMLSelectElement).value)">
         <option v-for="item in branches" :key="item.name" :value="item.name">{{ item.name }}</option>
       </select>
-      <span v-else-if="status" class="git-branch"><i class="icon-[lucide--git-branch]" /> {{ status.detached ? "HEAD solto" : status.branch ?? "sem commits" }}</span>
+      <span v-else-if="status" class="git-branch"><i class="icon-[lucide--git-branch]" /> {{ status.detached ? t("git.detached") : status.branch ?? t("git.noCommitsShort") }}</span>
       <span v-if="status" class="git-branch">{{ gitSyncLabel(status.ahead, status.behind, status.upstream) }}</span>
       <button class="panel-action" type="button" :disabled="busy" @click="git.fetchRemote()"><i class="icon-[lucide--cloud-download]" /> Fetch</button>
       <button class="panel-action" type="button" :disabled="busy || !status?.upstream" @click="git.pull()"><i class="icon-[lucide--arrow-down]" /> Pull{{ status?.behind ? ` (${status.behind})` : "" }}</button>
       <button class="panel-action" type="button" :disabled="busy || !status || status.detached || (!!status.upstream && !status.ahead)" @click="git.push()"><i class="icon-[lucide--arrow-up]" /> Push{{ status?.ahead ? ` (${status.ahead})` : "" }}</button>
     </div>
     <div v-if="status?.operation" class="git-recovery">
-      <strong>{{ status.operation === "merge" ? "Merge" : status.operation === "rebase" ? "Rebase" : status.operation }} em andamento</strong>
-      <span>Resolva os arquivos em conflito e escolha como concluir.</span>
-      <button class="panel-action primary-action" type="button" :disabled="busy || !!groups.conflicts.length" @click="git.continueOperation()"><i class="icon-[lucide--check]" /> Continuar</button>
-      <button class="panel-action" type="button" :disabled="busy" @click="git.abortOperation()"><i class="icon-[lucide--x]" /> Abortar</button>
+      <strong>{{ t("git.operationInProgress", { operation: status.operation === "merge" ? "Merge" : status.operation === "rebase" ? "Rebase" : status.operation }) }}</strong>
+      <span>{{ t("git.operationHint") }}</span>
+      <button class="panel-action primary-action" type="button" :disabled="busy || !!groups.conflicts.length" @click="git.continueOperation()"><i class="icon-[lucide--check]" /> {{ t("git.continue") }}</button>
+      <button class="panel-action" type="button" :disabled="busy" @click="git.abortOperation()"><i class="icon-[lucide--x]" /> {{ t("git.abort") }}</button>
     </div>
     <div v-if="status?.files.length && !status.operation" class="git-bar git-recovery-actions">
       <button class="panel-action" type="button" :disabled="busy" @click="git.stash()"><i class="icon-[lucide--archive]" /> Stash</button>
-      <button class="panel-action danger-action" type="button" :disabled="busy" @click="git.discard()"><i class="icon-[lucide--trash-2]" /> Descartar mudanças…</button>
+      <button class="panel-action danger-action" type="button" :disabled="busy" @click="git.discard()"><i class="icon-[lucide--trash-2]" /> {{ t("git.discardChanges") }}</button>
     </div>
     <form class="git-bar" @submit.prevent="addBranch">
-      <input v-model="newBranch" type="text" maxlength="200" placeholder="Nome da branch, como feat/busca" aria-label="Nome da nova branch" />
-      <button class="panel-action" type="submit" :disabled="busy || !newBranch.trim()"><i class="icon-[lucide--plus]" /> Criar branch</button>
+      <input v-model="newBranch" type="text" maxlength="200" :placeholder="t('git.branchPlaceholder')" :aria-label="t('git.branchLabel')" />
+      <button class="panel-action" type="submit" :disabled="busy || !newBranch.trim()"><i class="icon-[lucide--plus]" /> {{ t("git.createBranch") }}</button>
     </form>
     <div class="git-tabs" role="tablist">
-      <button type="button" role="tab" :aria-selected="tab === 'changes'" :class="{ on: tab === 'changes' }" @click="showTab('changes')">Alterações</button>
-      <button type="button" role="tab" :aria-selected="tab === 'history'" :class="{ on: tab === 'history' }" @click="showTab('history')">Histórico</button>
-      <button type="button" role="tab" :aria-selected="tab === 'files'" :class="{ on: tab === 'files' }" @click="tab = 'files'">Arquivos</button>
+      <button type="button" role="tab" :aria-selected="tab === 'changes'" :class="{ on: tab === 'changes' }" @click="showTab('changes')">{{ t("git.changesTab") }}</button>
+      <button type="button" role="tab" :aria-selected="tab === 'history'" :class="{ on: tab === 'history' }" @click="showTab('history')">{{ t("git.historyTab") }}</button>
+      <button type="button" role="tab" :aria-selected="tab === 'files'" :class="{ on: tab === 'files' }" @click="tab = 'files'">{{ t("git.filesTab") }}</button>
     </div>
     <p v-if="syncOutput" class="empty-hint git-sync">{{ syncOutput }}</p>
     <p v-if="error" class="form-error">{{ error }}</p>
-    <p v-if="skippedFiles.length" class="empty-hint">Arquivos secretos ignorados no stage-all: {{ skippedFiles.join(", ") }}</p>
+    <p v-if="skippedFiles.length" class="empty-hint">{{ t("git.skippedSecrets", { files: skippedFiles.join(", ") }) }}</p>
     <template v-if="status && tab === 'changes'">
-      <p v-if="!status.files.length" class="empty-hint">Nenhuma mudança para commitar.</p>
+      <p v-if="!status.files.length" class="empty-hint">{{ t("git.nothingToCommit") }}</p>
       <div v-if="groups.conflicts.length" class="git-group">
-        <h4>Conflitos ({{ groups.conflicts.length }})</h4>
+        <h4>{{ t("git.conflicts", { count: groups.conflicts.length }) }}</h4>
         <div v-for="file in groups.conflicts" :key="`c-${file.path}`" class="git-row conflict">
           <button class="git-open" type="button" @click="openConflict(file.path)"><span class="git-letter">!</span><span class="git-path">{{ file.path }}</span></button>
         </div>
         <div v-if="conflictFile && conflictFile.path === selectedConflict" class="conflict-hunks">
           <article v-for="hunk in conflictFile.hunks" :key="`${conflictFile.path}-${hunk.index}`" class="conflict-hunk">
-            <h5>Trecho {{ hunk.index + 1 }}</h5>
+            <h5>{{ t("git.hunk", { number: hunk.index + 1 }) }}</h5>
             <div class="conflict-sides">
-              <div><b>Nosso lado</b><pre>{{ hunk.ours || '(vazio)' }}</pre><button class="panel-action" type="button" :disabled="busy" @click="resolveConflictHunk(conflictFile.path, hunk.index, 'ours')">Usar nosso lado</button></div>
-              <div><b>Lado deles</b><pre>{{ hunk.theirs || '(vazio)' }}</pre><button class="panel-action" type="button" :disabled="busy" @click="resolveConflictHunk(conflictFile.path, hunk.index, 'theirs')">Usar lado deles</button></div>
+              <div><b>{{ t("git.ours") }}</b><pre>{{ hunk.ours || '(vazio)' }}</pre><button class="panel-action" type="button" :disabled="busy" @click="resolveConflictHunk(conflictFile.path, hunk.index, 'ours')">{{ t("git.useOurs") }}</button></div>
+              <div><b>{{ t("git.theirs") }}</b><pre>{{ hunk.theirs || '(vazio)' }}</pre><button class="panel-action" type="button" :disabled="busy" @click="resolveConflictHunk(conflictFile.path, hunk.index, 'theirs')">{{ t("git.useTheirs") }}</button></div>
             </div>
-            <button v-if="conflictEdits[`${conflictFile.path}:${hunk.index}`] === undefined" class="panel-action" type="button" @click="editConflictHunk(conflictFile.path, hunk.index, hunk.ours, hunk.theirs)"><i class="icon-[lucide--pencil]" /> Editar este trecho</button>
+            <button v-if="conflictEdits[`${conflictFile.path}:${hunk.index}`] === undefined" class="panel-action" type="button" @click="editConflictHunk(conflictFile.path, hunk.index, hunk.ours, hunk.theirs)"><i class="icon-[lucide--pencil]" /> {{ t("git.editHunk") }}</button>
             <div v-else class="conflict-custom">
-              <label :for="`conflict-edit-${hunk.index}`">Resultado deste trecho</label>
+              <label :for="`conflict-edit-${hunk.index}`">{{ t("git.hunkResult") }}</label>
               <textarea :id="`conflict-edit-${hunk.index}`" v-model="conflictEdits[`${conflictFile.path}:${hunk.index}`]" rows="8" />
-              <button class="panel-action primary-action" type="button" :disabled="busy" @click="resolveConflictHunk(conflictFile.path, hunk.index, 'custom', conflictEdits[`${conflictFile.path}:${hunk.index}`])">Salvar resolução</button>
+              <button class="panel-action primary-action" type="button" :disabled="busy" @click="resolveConflictHunk(conflictFile.path, hunk.index, 'custom', conflictEdits[`${conflictFile.path}:${hunk.index}`])">{{ t("git.saveResolution") }}</button>
             </div>
           </article>
-          <p v-if="!conflictFile.hunks.length" class="empty-hint">Não encontrei marcadores padrão neste arquivo. Edite-o no seu editor e atualize o Git.</p>
+          <p v-if="!conflictFile.hunks.length" class="empty-hint">{{ t("git.noMarkers") }}</p>
         </div>
         <div class="git-bar git-resolver">
-          <select v-model="conflictAgent" aria-label="Agente para resolver conflitos" :disabled="busy">
+          <select v-model="conflictAgent" :aria-label="t('git.resolverLabel')" :disabled="busy">
             <option value="claude">Claude Code</option><option value="codex">Codex</option><option value="opencode">OpenCode</option><option value="agy">Antigravity</option>
           </select>
-          <label><input v-model="conflictIsolated" type="checkbox" /> Worktree isolado</label>
-          <button class="panel-action" type="button" :disabled="busy" @click="git.resolveWithAgent(conflictAgent, conflictIsolated)"><i class="icon-[lucide--wand-sparkles]" /> Resolver conflitos</button>
-          <small>O agente recebe os arquivos em conflito. No modo isolado, revise e aceite as mudanças antes de aplicá-las à operação atual.</small>
+          <label><input v-model="conflictIsolated" type="checkbox" /> {{ t("git.isolatedWorktree") }}</label>
+          <button class="panel-action" type="button" :disabled="busy" @click="git.resolveWithAgent(conflictAgent, conflictIsolated)"><i class="icon-[lucide--wand-sparkles]" /> {{ t("git.resolve") }}</button>
+          <small>{{ t("git.resolveHint") }}</small>
         </div>
       </div>
       <div v-if="groups.staged.length" class="git-group">
-        <h4>Em stage ({{ groups.staged.length }}) <button class="icon-button" type="button" :disabled="busy" title="Tirar tudo do stage" @click="git.unstage([])"><i class="icon-[lucide--minus]" /></button></h4>
+        <h4>{{ t("git.staged", { count: groups.staged.length }) }} <button class="icon-button" type="button" :disabled="busy" :title="t('git.unstageAll')" @click="git.unstage([])"><i class="icon-[lucide--minus]" /></button></h4>
         <div v-for="file in groups.staged" :key="`s-${file.path}`" class="git-row">
           <button class="git-open" type="button" @click="git.select(file.path, 'staged')"><span class="git-letter">{{ gitFileLetter(file, "staged") }}</span><span class="git-path">{{ file.path }}</span></button>
-          <button class="icon-button" type="button" :disabled="busy" :aria-label="`Tirar ${file.path} do stage`" @click="git.unstage([file.path])"><i class="icon-[lucide--minus]" /></button>
+          <button class="icon-button" type="button" :disabled="busy" :aria-label="t('git.unstage', { path: file.path })" @click="git.unstage([file.path])"><i class="icon-[lucide--minus]" /></button>
         </div>
       </div>
       <div v-if="groups.changes.length" class="git-group">
-        <h4>Mudanças ({{ groups.changes.length }}) <button class="icon-button" type="button" :disabled="busy" title="Adicionar tudo ao stage" @click="git.stage([])"><i class="icon-[lucide--plus]" /></button></h4>
+        <h4>{{ t("git.unstaged", { count: groups.changes.length }) }} <button class="icon-button" type="button" :disabled="busy" :title="t('git.stageAll')" @click="git.stage([])"><i class="icon-[lucide--plus]" /></button></h4>
         <div v-for="file in groups.changes" :key="`w-${file.path}`" class="git-row">
           <button class="git-open" type="button" @click="git.select(file.path, 'changes')"><span class="git-letter">{{ gitFileLetter(file, "changes") }}</span><span class="git-path">{{ file.path }}</span></button>
-          <button class="icon-button" type="button" :disabled="busy" :aria-label="`Adicionar ${file.path} ao stage`" @click="git.stage([file.path])"><i class="icon-[lucide--plus]" /></button>
+          <button class="icon-button" type="button" :disabled="busy" :aria-label="t('git.stage', { path: file.path })" @click="git.stage([file.path])"><i class="icon-[lucide--plus]" /></button>
         </div>
       </div>
-      <p v-if="status.truncated" class="empty-hint">Lista cortada nos primeiros 2000 arquivos.</p>
-      <DiffView v-if="diff" :text="diff.diff" :truncated="diff.truncated" :split="false" :path="diff.path" :aria-label="`Diff de ${diff.path} (${diffSide})`" />
+      <p v-if="status.truncated" class="empty-hint">{{ t("git.truncated") }}</p>
+      <DiffView v-if="diff" :text="diff.diff" :truncated="diff.truncated" :split="false" :path="diff.path" :aria-label="t('git.diffLabel', { path: diff.path, side: diffSide })" />
       <form class="git-commit" @submit.prevent="git.commit()">
-        <textarea v-model="message" rows="3" maxlength="5000" placeholder="Mensagem de commit (feat: …, fix: …)" aria-label="Mensagem de commit" />
+        <textarea v-model="message" rows="3" maxlength="5000" :placeholder="t('git.messagePlaceholder')" :aria-label="t('git.messageLabel')" />
         <button class="panel-action primary-action" type="submit" :disabled="busy || !message.trim() || !groups.staged.length"><i class="icon-[lucide--check]" /> Commit ({{ groups.staged.length }})</button>
       </form>
       <p v-if="lastCommit" class="empty-hint">Commit {{ lastCommit.hash }}: {{ lastCommit.summary }}</p>
     </template>
     <template v-if="tab === 'history'">
-      <p v-if="!history.length" class="empty-hint">Nenhum commit nesta branch.</p>
+      <p v-if="!history.length" class="empty-hint">{{ t("git.noCommits") }}</p>
       <div v-for="entry in history" :key="entry.hash" class="git-commit-entry">
         <button class="git-open" type="button" :class="{ on: openHash === entry.hash }" @click="openEntry(entry.hash)">
           <span class="git-letter">{{ entry.shortHash }}</span><span class="git-path">{{ entry.subject }}</span><small>{{ entry.author }} · {{ dateLabel(entry.date) }}</small>
@@ -175,7 +176,7 @@ onMounted(() => void load());
           <button v-for="file in commitFiles.files" :key="file.path" class="git-open" type="button" @click="git.openCommitFile(entry.hash, file.path)"><span class="git-letter">{{ file.status }}</span><span class="git-path">{{ file.path }}</span></button>
         </div>
       </div>
-      <button v-if="historyHasMore" class="panel-action" type="button" @click="git.loadHistory(true)">Carregar mais</button>
+      <button v-if="historyHasMore" class="panel-action" type="button" @click="git.loadHistory(true)">{{ t("git.loadMore") }}</button>
       <DiffView v-if="commitDiff" :text="commitDiff.diff" :truncated="commitDiff.truncated" :split="false" :path="commitDiff.path" />
     </template>
     <FileTree v-if="tab === 'files'" :project-id="projectId" :repo="repo" />

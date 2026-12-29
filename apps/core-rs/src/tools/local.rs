@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
@@ -42,8 +43,11 @@ pub struct WriteFileTool {
 fn path_not_allowed() -> ToolOutcome {
     ToolOutcome::err(
         "FILE_PATH_NOT_ALLOWED",
-        "Esse caminho está fora dos diretórios permitidos (FILESYSTEM_ALLOWED_PATHS).",
-        "Caminho não permitido",
+        tr(
+            "Esse caminho está fora dos diretórios permitidos (FILESYSTEM_ALLOWED_PATHS).",
+            "That path is outside the allowed directories (FILESYSTEM_ALLOWED_PATHS).",
+        ),
+        tr("Caminho não permitido", "Path not allowed"),
     )
 }
 
@@ -54,8 +58,8 @@ pub(crate) fn local_gate(
     if ctx.tainted {
         return Some(ToolOutcome::err(
             "LOCAL_CONTROL_TAINTED_TURN",
-            "Esta resposta leu conteúdo externo não confiável (por exemplo, uma página, resultado de busca ou skill externa); ferramentas de Controle local ficam bloqueadas até a próxima mensagem do usuário, por segurança.",
-            "Bloqueado: conteúdo externo não confiável nesta resposta",
+            tr("Esta resposta leu conteúdo externo não confiável (por exemplo, uma página, resultado de busca ou skill externa); ferramentas de Controle local ficam bloqueadas até a próxima mensagem do usuário, por segurança.", "This reply read untrusted external content (for example, a page, a search result or an external skill); Local control tools stay blocked until the user's next message, for safety."),
+            tr("Bloqueado: conteúdo externo não confiável nesta resposta", "Blocked: untrusted external content in this reply"),
         ));
     }
     if ctx.local_control || enabled() {
@@ -63,8 +67,11 @@ pub(crate) fn local_gate(
     } else {
         Some(ToolOutcome::err(
             "LOCAL_CONTROL_DISABLED",
-            "Ative Controle local antes de usar este recurso.",
-            "Controle local desativado",
+            tr(
+                "Ative Controle local antes de usar este recurso.",
+                "Turn on Local control before using this feature.",
+            ),
+            tr("Controle local desativado", "Local control turned off"),
         ))
     }
 }
@@ -115,25 +122,33 @@ fn resolve_agent_terminal(
         [only] => Ok(only.clone()),
         [] => Err(ToolOutcome::err(
             "TERMINAL_NOT_FOUND",
-            "Não há nenhum terminal de agente aberto.",
-            "Terminal não encontrado",
+            tr(
+                "Não há nenhum terminal de agente aberto.",
+                "There is no agent terminal open.",
+            ),
+            tr("Terminal não encontrado", "Terminal not found"),
         )),
         several => Err(ToolOutcome::err(
             "TERMINAL_AMBIGUOUS",
-            format!(
+            trf!(
                 "Informe um destes terminalId: {}",
+                "Give one of these terminalId values: {}",
                 several
                     .iter()
                     .map(|item| format!(
                         "{} ({}, {})",
                         item.id,
                         item.title,
-                        if item.running { "rodando" } else { "encerrado" }
+                        if item.running {
+                            tr("rodando", "running")
+                        } else {
+                            tr("encerrado", "ended")
+                        }
                     ))
                     .collect::<Vec<_>>()
                     .join("; ")
             ),
-            "Terminal não identificado",
+            tr("Terminal não identificado", "Terminal not identified"),
         )),
     }
 }
@@ -157,7 +172,7 @@ impl LumardTool for OpenProjectAgentTool {
         "agent.open_project"
     }
     fn description(&self) -> &'static str {
-        "Abre Claude Code, Codex, OpenCode ou Antigravity quando o usuário pedir explicitamente. Sem projeto cadastrado, abre no scratchpad do Lumard para tarefas pontuais."
+        tr("Abre Claude Code, Codex, OpenCode ou Antigravity quando o usuário pedir explicitamente. Sem projeto cadastrado, abre no scratchpad do Lumard para tarefas pontuais.", "Opens Claude Code, Codex, OpenCode or Antigravity when the user explicitly asks. Without a registered project, opens in the Lumard scratchpad for one-off tasks.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -172,7 +187,7 @@ impl LumardTool for OpenProjectAgentTool {
         10_000
     }
     fn parameters(&self) -> Value {
-        json!({ "type": "object", "properties": { "projectId": { "type": "string" }, "projectName": { "type": "string" }, "repo": { "type": "string", "description": "nome de um repositório do projeto; sem ele abre na raiz, que enxerga todos" }, "agent": { "type": "string", "enum": ["claude", "codex", "opencode", "agy"] }, "prompt": { "type": "string", "maxLength": 4000 } }, "required": ["agent"], "additionalProperties": false })
+        json!({ "type": "object", "properties": { "projectId": { "type": "string" }, "projectName": { "type": "string" }, "repo": { "type": "string", "description": tr("nome de um repositório do projeto; sem ele abre na raiz, que enxerga todos", "name of a repository of the project; without it opens at the root, which sees them all") }, "agent": { "type": "string", "enum": ["claude", "codex", "opencode", "agy"] }, "prompt": { "type": "string", "maxLength": 4000 } }, "required": ["agent"], "additionalProperties": false })
     }
     async fn execute(&self, ctx: &ToolContext, input: Value) -> ToolOutcome {
         if let Some(outcome) = local_gate(ctx, &*self.enabled) {
@@ -187,8 +202,11 @@ impl LumardTool for OpenProjectAgentTool {
             if input.get("repo").and_then(Value::as_str).is_some() {
                 return ToolOutcome::err(
                     "REPO_NEEDS_PROJECT",
-                    "Um repositório cadastrado exige projeto.",
-                    "Projeto necessário",
+                    tr(
+                        "Um repositório cadastrado exige projeto.",
+                        "A registered repository requires a project.",
+                    ),
+                    tr("Projeto necessário", "Project needed"),
                 );
             }
             let path = match crate::local::scratchpad::directory(&self.data_dir) {
@@ -197,7 +215,7 @@ impl LumardTool for OpenProjectAgentTool {
                     return ToolOutcome::err(
                         "SCRATCHPAD_UNAVAILABLE",
                         error,
-                        "Scratchpad indisponível",
+                        tr("Scratchpad indisponível", "Scratchpad unavailable"),
                     )
                 }
             };
@@ -213,21 +231,25 @@ impl LumardTool for OpenProjectAgentTool {
                     return ToolOutcome::err(
                         "AGENT_LAUNCH_FAILED",
                         reason,
-                        "Falha ao abrir a CLI local",
+                        tr("Falha ao abrir a CLI local", "Failed to open the local CLI"),
                     )
                 }
             };
             return ToolOutcome::ok(
                 json!({ "terminalId": terminal.id, "agent": agent, "projectName": "Scratchpad", "path": path, "promptSent": input.get("prompt").and_then(Value::as_str).is_some_and(|value| !value.trim().is_empty()) }),
-                format!("{} aberto no scratchpad", terminal.title),
+                trf!(
+                    "{} aberto no scratchpad",
+                    "{} opened in the scratchpad",
+                    terminal.title
+                ),
             );
         };
         let row = self.db.lock().ok().and_then(|conn| conn.query_row("SELECT id, name, path FROM projects WHERE id=?1 OR slug=?1 OR name=?1 COLLATE NOCASE", [project], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))).optional().ok().flatten());
         let Some((project_id, project_name, path)) = row else {
             return ToolOutcome::err(
                 "PROJECT_NOT_FOUND",
-                "Projeto não encontrado.",
-                "Projeto não encontrado",
+                tr("Projeto não encontrado.", "Project not found."),
+                tr("Projeto não encontrado", "Project not found"),
             );
         };
         let Ok(path) = validate_project_path(&path) else {
@@ -247,14 +269,17 @@ impl LumardTool for OpenProjectAgentTool {
             let candidates =
                 super::project_path::candidates_for(project_name.clone(), slug, path.clone()).await;
             let message = if candidates.is_empty() {
-                format!("O caminho cadastrado de {project_name} ({path}) não existe mais e não achei o projeto em outro lugar. Pergunte ao usuário onde ele está agora e use project.update_path com o novo caminho.")
+                trf!("O caminho cadastrado de {project_name} ({path}) não existe mais e não achei o projeto em outro lugar. Pergunte ao usuário onde ele está agora e use project.update_path com o novo caminho.", "The registered path of {project_name} ({path}) no longer exists and I did not find the project anywhere else. Ask the user where it is now and use project.update_path with the new path.")
             } else {
-                format!("O caminho cadastrado de {project_name} ({path}) não existe mais. Encontrei: {}. Pergunte ao usuário qual desses é o projeto e se quer atualizar o cadastro; se ele concordar, chame project.update_path e depois agent.open_project de novo.", candidates.join(", "))
+                trf!("O caminho cadastrado de {project_name} ({path}) não existe mais. Encontrei: {}. Pergunte ao usuário qual desses é o projeto e se quer atualizar o cadastro; se ele concordar, chame project.update_path e depois agent.open_project de novo.", "The registered path of {project_name} ({path}) no longer exists. I found: {}. Ask the user which of these is the project and whether to update the registration; if they agree, call project.update_path and then agent.open_project again.", candidates.join(", "))
             };
             return ToolOutcome::err(
                 "PROJECT_PATH_MISSING",
                 message,
-                "Caminho do projeto não existe mais",
+                tr(
+                    "Caminho do projeto não existe mais",
+                    "Project path no longer exists",
+                ),
             );
         };
         let repo_ref = input
@@ -274,10 +299,11 @@ impl LumardTool for OpenProjectAgentTool {
                     None => {
                         return ToolOutcome::err(
                             "REPO_NOT_FOUND",
-                            format!(
-                                "{project_name} não tem um repositório \"{reference}\" cadastrado."
+                            trf!(
+                                "{project_name} não tem um repositório \"{reference}\" cadastrado.",
+                                "{project_name} has no registered repository \"{reference}\"."
                             ),
-                            "Repositório não encontrado",
+                            tr("Repositório não encontrado", "Repository not found"),
                         )
                     }
                 }
@@ -295,17 +321,25 @@ impl LumardTool for OpenProjectAgentTool {
             Err(reason) => {
                 let message = match reason.as_str() {
                     "AGENT_NOT_INSTALLED" => {
-                        format!("A CLI {agent} não foi encontrada no PATH desta máquina.")
+                        trf!(
+                            "A CLI {agent} não foi encontrada no PATH desta máquina.",
+                            "The CLI {agent} was not found in this machine's PATH."
+                        )
                     }
-                    "TERMINAL_LIMIT_REACHED" => {
-                        "Há terminais demais abertos; feche algum antes de abrir outro.".to_string()
-                    }
-                    other => format!("Não foi possível iniciar a CLI local ({other})."),
+                    "TERMINAL_LIMIT_REACHED" => tr(
+                        "Há terminais demais abertos; feche algum antes de abrir outro.",
+                        "Too many terminals open; close one before opening another.",
+                    )
+                    .to_string(),
+                    other => trf!(
+                        "Não foi possível iniciar a CLI local ({other}).",
+                        "Could not start the local CLI ({other})."
+                    ),
                 };
                 return ToolOutcome::err(
                     "AGENT_LAUNCH_FAILED",
                     message,
-                    "Falha ao abrir a CLI local",
+                    tr("Falha ao abrir a CLI local", "Failed to open the local CLI"),
                 );
             }
         };
@@ -315,7 +349,12 @@ impl LumardTool for OpenProjectAgentTool {
             .is_some_and(|prompt| !prompt.trim().is_empty());
         ToolOutcome::ok(
             json!({ "terminalId": terminal.id, "agent": agent, "projectName": project_name, "promptSent": prompt_sent }),
-            format!("{} aberto no projeto {}", terminal.title, project_name),
+            trf!(
+                "{} aberto no projeto {}",
+                "{} opened on project {}",
+                terminal.title,
+                project_name
+            ),
         )
     }
 }
@@ -326,7 +365,7 @@ impl LumardTool for OpenDiagnosticAgentTool {
         "agent.open_diagnostics"
     }
     fn description(&self) -> &'static str {
-        "Abre Claude Code, Codex ou OpenCode para investigar um problema local de infraestrutura (Docker, CasaOS, Tailscale) sem exigir projeto cadastrado. Use só se o usuário pedir explicitamente para abrir um agente/terminal e investigar."
+        tr("Abre Claude Code, Codex ou OpenCode para investigar um problema local de infraestrutura (Docker, CasaOS, Tailscale) sem exigir projeto cadastrado. Use só se o usuário pedir explicitamente para abrir um agente/terminal e investigar.", "Opens Claude Code, Codex or OpenCode to investigate a local infrastructure problem (Docker, CasaOS, Tailscale) without requiring a registered project. Use it only if the user explicitly asks to open an agent/terminal and investigate.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -343,7 +382,7 @@ impl LumardTool for OpenDiagnosticAgentTool {
     fn parameters(&self) -> Value {
         json!({ "type": "object", "properties": {
             "agent": { "type": "string", "enum": ["claude", "codex", "opencode"] },
-            "issue": { "type": "string", "maxLength": 3000, "description": "problema concreto a investigar, incluindo fonte e nome do container quando conhecidos" }
+            "issue": { "type": "string", "maxLength": 3000, "description": tr("problema concreto a investigar, incluindo fonte e nome do container quando conhecidos", "concrete problem to investigate, including the source and container name when known") }
         }, "required": ["agent", "issue"], "additionalProperties": false })
     }
     async fn execute(&self, ctx: &ToolContext, input: Value) -> ToolOutcome {
@@ -352,7 +391,11 @@ impl LumardTool for OpenDiagnosticAgentTool {
         }
         let agent = input.get("agent").and_then(Value::as_str).unwrap_or("");
         if !matches!(agent, "claude" | "codex" | "opencode") {
-            return ToolOutcome::err("INVALID_AGENT", "Agente inválido.", "Agente inválido");
+            return ToolOutcome::err(
+                "INVALID_AGENT",
+                tr("Agente inválido.", "Invalid agent."),
+                tr("Agente inválido", "Invalid agent"),
+            );
         }
         let issue = input
             .get("issue")
@@ -362,8 +405,11 @@ impl LumardTool for OpenDiagnosticAgentTool {
         if issue.is_empty() || issue.chars().count() > 3000 {
             return ToolOutcome::err(
                 "INVALID_ISSUE",
-                "Descreva o problema em até 3000 caracteres.",
-                "Problema inválido",
+                tr(
+                    "Descreva o problema em até 3000 caracteres.",
+                    "Describe the problem in up to 3000 characters.",
+                ),
+                tr("Problema inválido", "Invalid problem"),
             );
         }
         let home = std::env::var_os("HOME")
@@ -373,8 +419,11 @@ impl LumardTool for OpenDiagnosticAgentTool {
         if home.as_os_str().is_empty() || std::fs::create_dir_all(&directory).is_err() {
             return ToolOutcome::err(
                 "DIAGNOSTICS_DIR_FAILED",
-                "Não consegui preparar a pasta de diagnóstico.",
-                "Pasta indisponível",
+                tr(
+                    "Não consegui preparar a pasta de diagnóstico.",
+                    "Could not prepare the diagnostics folder.",
+                ),
+                tr("Pasta indisponível", "Folder unavailable"),
             );
         }
         if std::fs::symlink_metadata(&directory)
@@ -383,28 +432,41 @@ impl LumardTool for OpenDiagnosticAgentTool {
         {
             return ToolOutcome::err(
                 "DIAGNOSTICS_DIR_FAILED",
-                "A pasta de diagnóstico não é um diretório seguro.",
-                "Pasta indisponível",
+                tr(
+                    "A pasta de diagnóstico não é um diretório seguro.",
+                    "The diagnostics folder is not a safe directory.",
+                ),
+                tr("Pasta indisponível", "Folder unavailable"),
             );
         }
         let _ = std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700));
-        let prompt = format!("Investigue este problema na máquina local: {issue}\nComece verificando o estado, os logs e a configuração relevante. Explique a causa com evidências antes de alterar algo. Não exponha segredos. Não publique, não faça deploy e não modifique outros serviços sem necessidade.");
+        let prompt = trf!("Investigue este problema na máquina local: {issue}\nComece verificando o estado, os logs e a configuração relevante. Explique a causa com evidências antes de alterar algo. Não exponha segredos. Não publique, não faça deploy e não modifique outros serviços sem necessidade.", "Investigate this problem on the local machine: {issue}\nStart by checking the state, the logs and the relevant configuration. Explain the cause with evidence before changing anything. Do not expose secrets. Do not publish, do not deploy and do not modify other services without need.");
         let Some(cwd) = directory.to_str() else {
             return ToolOutcome::err(
                 "DIAGNOSTICS_DIR_FAILED",
-                "Caminho de diagnóstico inválido.",
-                "Pasta indisponível",
+                tr(
+                    "Caminho de diagnóstico inválido.",
+                    "Invalid diagnostics path.",
+                ),
+                tr("Pasta indisponível", "Folder unavailable"),
             );
         };
         match self.terminals.create_diagnostic_agent(agent, cwd, &prompt) {
             Ok(terminal) => ToolOutcome::ok(
-                json!({ "terminalId": terminal.id, "agent": agent, "projectName": "Diagnóstico de infraestrutura", "promptSent": true }),
-                format!("{} aberto para investigar a infraestrutura", terminal.title),
+                json!({ "terminalId": terminal.id, "agent": agent, "projectName": tr("Diagnóstico de infraestrutura", "Infrastructure diagnostics"), "promptSent": true }),
+                trf!(
+                    "{} aberto para investigar a infraestrutura",
+                    "{} opened to investigate the infrastructure",
+                    terminal.title
+                ),
             ),
             Err(reason) => ToolOutcome::err(
                 "AGENT_LAUNCH_FAILED",
-                format!("Não foi possível abrir o agente de diagnóstico ({reason})."),
-                "Falha ao abrir agente",
+                trf!(
+                    "Não foi possível abrir o agente de diagnóstico ({reason}).",
+                    "Could not open the diagnostics agent ({reason})."
+                ),
+                tr("Falha ao abrir agente", "Failed to open agent"),
             ),
         }
     }
@@ -416,7 +478,7 @@ impl LumardTool for ReadAgentTerminalTool {
         "agent.read_terminal"
     }
     fn description(&self) -> &'static str {
-        "Lê a saída recente de um terminal Claude Code, Codex ou OpenCode já aberto, com linhas que parecem indicar erro já destacadas (heurística por palavra-chave, não uma garantia de que a tarefa terminou ou falhou)."
+        tr("Lê a saída recente de um terminal Claude Code, Codex ou OpenCode já aberto, com linhas que parecem indicar erro já destacadas (heurística por palavra-chave, não uma garantia de que a tarefa terminou ou falhou).", "Reads the recent output of an already open Claude Code, Codex or OpenCode terminal, with lines that seem to indicate an error already highlighted (keyword heuristic, not a guarantee that the task finished or failed).")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -461,7 +523,7 @@ impl LumardTool for ReadAgentTerminalTool {
         let (line_count, recent_error_lines) = summarize_terminal_output(&tail);
         ToolOutcome::ok(
             json!({ "terminalId": id, "title": terminal.title, "running": terminal.running, "exitCode": terminal.exit_code, "awaitingAnswer": awaiting_answer, "outputTail": tail, "lineCount": line_count, "recentErrorLines": recent_error_lines }),
-            format!("Saída lida de {}", terminal.title),
+            trf!("Saída lida de {}", "Output read from {}", terminal.title),
         )
     }
 }
@@ -472,7 +534,10 @@ impl LumardTool for SendAgentTerminalInputTool {
         "agent.send_terminal_input"
     }
     fn description(&self) -> &'static str {
-        "Envia uma entrada explícita para um terminal de agente já aberto."
+        tr(
+            "Envia uma entrada explícita para um terminal de agente já aberto.",
+            "Sends an explicit input to an already open agent terminal.",
+        )
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -506,21 +571,31 @@ impl LumardTool for SendAgentTerminalInputTool {
         if text.is_empty() || !terminal.running || !self.terminals.paste(id, text) {
             return ToolOutcome::err(
                 "TERMINAL_WRITE_FAILED",
-                "Não foi possível enviar a entrada ao terminal.",
-                "Entrada não enviada",
+                tr(
+                    "Não foi possível enviar a entrada ao terminal.",
+                    "Could not send the input to the terminal.",
+                ),
+                tr("Entrada não enviada", "Input not sent"),
             );
         }
         tokio::time::sleep(std::time::Duration::from_millis(150)).await;
         if !self.terminals.press(id, &["Enter"]) {
             return ToolOutcome::err(
                 "TERMINAL_WRITE_FAILED",
-                "O texto foi digitado, mas o Enter não foi enviado.",
-                "Entrada não enviada",
+                tr(
+                    "O texto foi digitado, mas o Enter não foi enviado.",
+                    "The text was typed, but Enter was not sent.",
+                ),
+                tr("Entrada não enviada", "Input not sent"),
             );
         }
         ToolOutcome::ok(
             json!({ "terminalId": id, "title": terminal.title }),
-            format!("Entrada enviada para {}", terminal.title),
+            trf!(
+                "Entrada enviada para {}",
+                "Input sent to {}",
+                terminal.title
+            ),
         )
     }
 }
@@ -531,7 +606,10 @@ impl LumardTool for ReadFileTool {
         "filesystem.read_file"
     }
     fn description(&self) -> &'static str {
-        "Lê um arquivo de texto quando o usuário pedir explicitamente o caminho."
+        tr(
+            "Lê um arquivo de texto quando o usuário pedir explicitamente o caminho.",
+            "Reads a text file when the user explicitly asks for the path.",
+        )
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -564,20 +642,26 @@ impl LumardTool for ReadFileTool {
                         let truncated = redacted.chars().count() > 100_000;
                         ToolOutcome::ok(
                             json!({ "path": path, "content": redacted.chars().take(100_000).collect::<String>(), "truncated": truncated, "sizeBytes": metadata.len() }),
-                            format!("Arquivo lido: {}", path.display()),
+                            trf!("Arquivo lido: {}", "File read: {}", path.display()),
                         )
                     }
                     Err(_) => ToolOutcome::err(
                         "FILE_READ_FAILED",
-                        "Não foi possível ler o arquivo.",
-                        "Falha ao ler arquivo",
+                        tr(
+                            "Não foi possível ler o arquivo.",
+                            "Could not read the file.",
+                        ),
+                        tr("Falha ao ler arquivo", "Failed to read file"),
                     ),
                 }
             }
             _ => ToolOutcome::err(
                 "FILE_READ_FAILED",
-                "Arquivo inexistente, grande demais ou inválido.",
-                "Falha ao ler arquivo",
+                tr(
+                    "Arquivo inexistente, grande demais ou inválido.",
+                    "File missing, too large or invalid.",
+                ),
+                tr("Falha ao ler arquivo", "Failed to read file"),
             ),
         }
     }
@@ -589,7 +673,7 @@ impl LumardTool for WriteFileTool {
         "filesystem.write_file"
     }
     fn description(&self) -> &'static str {
-        "Cria ou sobrescreve um arquivo de texto quando o usuário pedir explicitamente o caminho e o conteúdo."
+        tr("Cria ou sobrescreve um arquivo de texto quando o usuário pedir explicitamente o caminho e o conteúdo.", "Creates or overwrites a text file when the user explicitly asks for the path and the content.")
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -618,20 +702,31 @@ impl LumardTool for WriteFileTool {
         if content.len() > 200_000 {
             return ToolOutcome::err(
                 "FILE_WRITE_FAILED",
-                "O conteúdo excede o limite permitido.",
-                "Arquivo não escrito",
+                tr(
+                    "O conteúdo excede o limite permitido.",
+                    "The content is over the allowed limit.",
+                ),
+                tr("Arquivo não escrito", "File not written"),
             );
         }
         if let Err(error) = self.undo.write(self.name(), &path, content).await {
             let message = match error {
-                UndoError::Io(_) => "Não foi possível escrever o arquivo.".to_string(),
+                UndoError::Io(_) => tr(
+                    "Não foi possível escrever o arquivo.",
+                    "Could not write the file.",
+                )
+                .to_string(),
                 other => other.to_string(),
             };
-            return ToolOutcome::err("FILE_WRITE_FAILED", message, "Falha ao escrever arquivo");
+            return ToolOutcome::err(
+                "FILE_WRITE_FAILED",
+                message,
+                tr("Falha ao escrever arquivo", "Failed to write file"),
+            );
         }
         ToolOutcome::ok(
             json!({ "path": path, "bytesWritten": content.len() }),
-            format!("Arquivo escrito: {}", path.display()),
+            trf!("Arquivo escrito: {}", "File written: {}", path.display()),
         )
     }
 }

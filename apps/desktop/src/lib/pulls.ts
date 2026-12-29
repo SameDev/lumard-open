@@ -1,9 +1,12 @@
+import { t, type MessageKey } from "../i18n/index.js";
 import type { PullRequest } from "@lumard/contracts";
 
-const ciTexts: Record<PullRequest["ci"], string> = { none: "", running: "CI rodando", passed: "CI passou", failed: "CI falhou" };
-const reviewTexts: Record<PullRequest["review"], string> = { none: "", required: "espera revisão", approved: "aprovado", changes_requested: "pediram mudanças" };
+const ciTexts: Record<PullRequest["ci"], MessageKey | null> = { none: null, running: "pulls.ciRunning", passed: "pulls.ciPassed", failed: "pulls.ciFailed" };
+const reviewTexts: Record<PullRequest["review"], MessageKey | null> = { none: null, required: "pulls.reviewRequired", approved: "pulls.approved", changes_requested: "pulls.changesRequested" };
 
-export const ciText = (ci: PullRequest["ci"]) => ciTexts[ci];
+const translated = (key: MessageKey | null) => (key ? t(key) : "");
+
+export const ciText = (ci: PullRequest["ci"]) => translated(ciTexts[ci]);
 
 export type PullTone = "bad" | "running" | "good" | "quiet";
 
@@ -14,8 +17,8 @@ export function pullTone(pull: PullRequest): PullTone {
 }
 
 export function pullState(pull: PullRequest): string {
-  const ci = pull.ci === "failed" && pull.failedChecks.length ? `CI falhou: ${pull.failedChecks.join(", ")}` : ciText(pull.ci);
-  return [pull.draft ? "rascunho" : "", ci, reviewTexts[pull.review], pull.conflicting ? "conflito com a base" : ""].filter(Boolean).join(" · ") || "sem CI";
+  const ci = pull.ci === "failed" && pull.failedChecks.length ? t("pulls.ciFailedChecks", { checks: pull.failedChecks.join(", ") }) : ciText(pull.ci);
+  return [pull.draft ? t("pulls.draft") : "", ci, translated(reviewTexts[pull.review]), pull.conflicting ? t("pulls.conflict") : ""].filter(Boolean).join(" · ") || t("pulls.noCi");
 }
 
 const toneOrder: PullTone[] = ["bad", "running", "good", "quiet"];

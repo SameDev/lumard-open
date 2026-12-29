@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -117,21 +118,31 @@ impl CasaOsProvider {
             .json(&json!({ "username": self.username, "password": self.password }))
             .send()
             .await
-            .map_err(|_| "O CasaOS não respondeu.".to_string())?;
+            .map_err(|_| tr("O CasaOS não respondeu.", "CasaOS did not answer.").to_string())?;
         if !response.status().is_success() {
-            return Err(format!(
+            return Err(trf!(
                 "O CasaOS recusou o login (HTTP {}).",
+                "CasaOS refused the login (HTTP {}).",
                 response.status().as_u16()
             ));
         }
-        let body: Value = response
-            .json()
-            .await
-            .map_err(|_| "Resposta de login do CasaOS ilegível.".to_string())?;
+        let body: Value = response.json().await.map_err(|_| {
+            tr(
+                "Resposta de login do CasaOS ilegível.",
+                "Unreadable login answer from CasaOS.",
+            )
+            .to_string()
+        })?;
         let token = body
             .pointer("/data/token/access_token")
             .and_then(Value::as_str)
-            .ok_or_else(|| "O CasaOS não devolveu token de acesso.".to_string())?
+            .ok_or_else(|| {
+                tr(
+                    "O CasaOS não devolveu token de acesso.",
+                    "CasaOS did not return an access token.",
+                )
+                .to_string()
+            })?
             .to_string();
         *self.token.lock().await = Some(token.clone());
         Ok(token)
@@ -150,23 +161,30 @@ impl CasaOsProvider {
                 .header("Authorization", token)
                 .send()
                 .await
-                .map_err(|_| "O CasaOS não respondeu.".to_string())?;
+                .map_err(|_| tr("O CasaOS não respondeu.", "CasaOS did not answer.").to_string())?;
             if response.status().as_u16() == 401 && attempt == 0 {
                 continue;
             }
             if !response.status().is_success() {
-                return Err(format!(
+                return Err(trf!(
                     "O CasaOS respondeu HTTP {} em {path}.",
+                    "CasaOS answered HTTP {} at {path}.",
                     response.status().as_u16()
                 ));
             }
-            let body: Value = response
-                .json()
-                .await
-                .map_err(|_| format!("Resposta ilegível do CasaOS em {path}."))?;
+            let body: Value = response.json().await.map_err(|_| {
+                trf!(
+                    "Resposta ilegível do CasaOS em {path}.",
+                    "Unreadable answer from CasaOS at {path}."
+                )
+            })?;
             return Ok(body.get("data").cloned().unwrap_or(body));
         }
-        Err("O CasaOS recusou as credenciais.".to_string())
+        Err(tr(
+            "O CasaOS recusou as credenciais.",
+            "CasaOS refused the credentials.",
+        )
+        .to_string())
     }
 }
 
@@ -201,6 +219,10 @@ impl InfraProvider for CasaOsProvider {
         _container_id: &str,
         _action: ContainerAction,
     ) -> Result<String, String> {
-        Err("Ações em containers do CasaOS ainda não estão disponíveis; só leitura.".to_string())
+        Err(tr(
+            "Ações em containers do CasaOS ainda não estão disponíveis; só leitura.",
+            "Actions on CasaOS containers are not available yet; read only.",
+        )
+        .to_string())
     }
 }

@@ -1,3 +1,4 @@
+use lumard_language::trf;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
@@ -167,7 +168,11 @@ async fn check(
                 alert(
                     state,
                     "Pull request",
-                    &format!("Novo PR {number} em {}: {title}.", target.label),
+                    &trf!(
+                        "Novo PR {number} em {}: {title}.",
+                        "New PR {number} in {}: {title}.",
+                        target.label
+                    ),
                     "digest",
                 )
                 .await;
@@ -195,7 +200,11 @@ async fn check(
             alert(
                 state,
                 "CI",
-                &format!("O CI de {} falhou no branch {reference}.", target.label),
+                &trf!(
+                    "O CI de {} falhou no branch {reference}.",
+                    "The CI of {} failed on branch {reference}.",
+                    target.label
+                ),
                 "digest",
             )
             .await;

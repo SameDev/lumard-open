@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import { chatQuestionBlockSchema, type ChatQuestion } from "@lumard/contracts";
 
 const blockPattern = /```lumard-perguntas[ \t]*\r?\n([\s\S]*?)(?:```|$)/;
@@ -22,9 +23,9 @@ export function formatAnswers(questions: ChatQuestion[], answers: QuestionAnswer
     const parts = [...(answer?.picked ?? [])];
     const other = answer?.other.trim();
     if (other) parts.push(other);
-    return `${index + 1}. ${question.question} → ${parts.length ? parts.join("; ") : "sem resposta"}`;
+    return `${index + 1}. ${question.question} → ${parts.length ? parts.join("; ") : t("wire.noAnswer")}`;
   });
-  return `Respostas:\n${lines.join("\n")}`;
+  return `${t("wire.answers")}\n${lines.join("\n")}`;
 }
 
 export function isAnswered(questions: ChatQuestion[], answers: QuestionAnswer[]): boolean {

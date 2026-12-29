@@ -67,6 +67,7 @@ fn skipped(text: &str) -> bool {
     text.is_empty()
         || text.chars().count() > MAX_TEXT_CHARS
         || text.starts_with("Leia a saída do terminal ")
+        || text.starts_with("Read the output of terminal ")
 }
 
 /// Shadow mode: predicts the intent of a user message and stores the guess in

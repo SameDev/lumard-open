@@ -9,7 +9,7 @@ jobs:
   web:
     runs-on: ubuntu-latest
     env:
-      SKIP_RUST: --filter=!@lumard/core-rs --filter=!@lumard/cli --filter=!@lumard/ear-rs --filter=!@lumard/brain-rs
+      SKIP_RUST: --filter=!@lumard/core-rs --filter=!@lumard/cli --filter=!@lumard/ear-rs --filter=!@lumard/brain-rs --filter=!@lumard/language-rs
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [apps/core-rs, apps/cli, apps/ear-rs, apps/brain-rs]
+        crate: [apps/core-rs, apps/cli, apps/ear-rs, apps/brain-rs, apps/language-rs]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

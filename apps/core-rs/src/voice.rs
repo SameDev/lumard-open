@@ -4,6 +4,7 @@ use std::time::Duration;
 use tokio::process::Command;
 
 use crate::config::Config;
+use lumard_language::tr;
 
 pub fn valid_wav(bytes: &[u8]) -> bool {
     bytes.len() > 44 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE"
@@ -43,8 +44,35 @@ fn safe_environment(command: &mut Command) {
 /// Biases Whisper toward the words spoken to Lumard; without it "Lumard,
 /// toca Back in Black" came back as "Plummerge, topo black and black" and
 /// "toque aí" as "Toquei", which the voice shortcuts can't match.
-const WHISPER_VOCABULARY: &str =
-    "Lumard, toca aí, toque, pausa, próxima, continua, volta a música, abre o Spotify, Obsidian.";
+fn whisper_vocabulary() -> &'static str {
+    tr(
+        "Lumard, toca aí, toque, pausa, próxima, continua, volta a música, abre o Spotify, Obsidian.",
+        "Lumard, play, pause, next song, continue, status report, focus mode, open Spotify, Obsidian, Claude Code, Tailscale.",
+    )
+}
+
+/// Speech follows the app's language. `WHISPER_LANGUAGE` only matters for
+/// something else (`auto`, `es`…): `pt` was the shipped default, so existing
+/// `.env` files carry it without the user having chosen it.
+fn whisper_language(configured: &str) -> &str {
+    match configured {
+        "" | "pt" => tr("pt", "en"),
+        other => other,
+    }
+}
+
+/// Piper needs one model per language; with a single one configured, that is
+/// the one the user has.
+fn piper_model(config: &Config) -> (&str, &str) {
+    if lumard_language::is_english() && !config.piper_model_path_en.is_empty() {
+        (
+            &config.piper_model_path_en,
+            &config.piper_model_config_path_en,
+        )
+    } else {
+        (&config.piper_model_path, &config.piper_model_config_path)
+    }
+}
 
 /// Whisper encodes a fixed 30 s window (1500 frames, 50 per second) no
 /// matter how short the clip is; sizing the window to the clip makes a
@@ -76,12 +104,12 @@ pub async fn transcribe(bytes: Vec<u8>, config: &Config) -> Result<String, &'sta
         .arg(&path)
         .args([
             "-l",
-            &config.whisper_language,
+            whisper_language(&config.whisper_language),
             "-nt",
             "-ac",
             &audio_ctx.to_string(),
             "--prompt",
-            WHISPER_VOCABULARY,
+            whisper_vocabulary(),
         ])
         .kill_on_drop(true);
     safe_environment(&mut command);
@@ -189,19 +217,20 @@ pub async fn convert_to_wav(bytes: Vec<u8>) -> Result<Vec<u8>, &'static str> {
 async fn run_piper(text: &str, config: &Config) -> Result<Vec<u8>, &'static str> {
     let executable =
         configured_path(&config.piper_path, "piper").ok_or("VOICE_TTS_NOT_INSTALLED")?;
-    if config.piper_model_path.is_empty()
-        || config.piper_model_config_path.is_empty()
-        || !Path::new(&config.piper_model_path).is_file()
-        || !Path::new(&config.piper_model_config_path).is_file()
+    let (model, model_config) = piper_model(config);
+    if model.is_empty()
+        || model_config.is_empty()
+        || !Path::new(model).is_file()
+        || !Path::new(model_config).is_file()
     {
         return Err("VOICE_TTS_MODEL_MISSING");
     }
     let mut command = Command::new(executable);
     command.args([
         "--model",
-        &config.piper_model_path,
+        model,
         "--config",
-        &config.piper_model_config_path,
+        model_config,
         "--output_file",
         "-",
         "--noise_scale",
@@ -231,7 +260,8 @@ async fn run_kokoro(text: &str, config: &Config) -> Result<Vec<u8>, &'static str
         .timeout(Duration::from_secs(25))
         .json(&serde_json::json!({
             "text": text,
-            "voice": config.kokoro_voice,
+            "voice": tr(&config.kokoro_voice, &config.kokoro_voice_en),
+            "lang": tr("pt-br", "en-us"),
             "speed": config.kokoro_speed,
         }))
         .send()

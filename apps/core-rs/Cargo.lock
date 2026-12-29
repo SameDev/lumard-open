@@ -854,6 +854,7 @@ dependencies = [
  "indexmap",
  "libc",
  "lumard-brain",
+ "lumard-language",
  "portable-pty",
  "rand 0.8.8",
  "regex",
@@ -874,6 +875,10 @@ dependencies = [
  "url",
  "uuid",
 ]
+
+[[package]]
+name = "lumard-language"
+version = "0.1.0"
 
 [[package]]
 name = "matchers"

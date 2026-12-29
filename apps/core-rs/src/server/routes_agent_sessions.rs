@@ -2,6 +2,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::NaiveDate;
+use lumard_language::{tr, trf};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -50,8 +51,9 @@ pub async fn set_answers(
     agent_permissions::set_enabled(&state.db, input.enabled)?;
     if let Some(dir) = agent_sessions::signal_dir().filter(|dir| dir.is_dir()) {
         agent_permissions::switch(&dir, input.enabled).map_err(|error| {
-            ApiError::internal(format!(
-                "Não consegui mudar as respostas aos agentes: {error}"
+            ApiError::internal(trf!(
+                "Não consegui mudar as respostas aos agentes: {error}",
+                "Could not change the agent answers: {error}"
             ))
         })?;
     }
@@ -106,8 +108,15 @@ pub async fn open_pull(
     Json(input): Json<PullInput>,
 ) -> Result<StatusCode, ApiError> {
     enabled(&state)?;
-    let url = pull_watch::listed_url(&input.repository, input.number)
-        .ok_or_else(|| ApiError::not_found("PULL_NOT_FOUND", "Esse PR não está mais na lista."))?;
+    let url = pull_watch::listed_url(&input.repository, input.number).ok_or_else(|| {
+        ApiError::not_found(
+            "PULL_NOT_FOUND",
+            tr(
+                "Esse PR não está mais na lista.",
+                "That PR is no longer in the list.",
+            ),
+        )
+    })?;
     run_desktop_tool(&state, "desktop.open_url", json!({ "url": url })).await
 }
 
@@ -128,13 +137,19 @@ pub async fn answer_permission(
     if !agent_permissions::is_enabled(&state.db) {
         return Err(ApiError::conflict(
             "AGENT_ANSWERS_OFF",
-            "Responder aos agentes pelo Lumard está desligado.",
+            tr(
+                "Responder aos agentes pelo Lumard está desligado.",
+                "Answering agents through Lumard is turned off.",
+            ),
         ));
     }
     let gone = || {
         ApiError::conflict(
             "PERMISSION_GONE",
-            "Esse pedido já foi respondido ou não existe mais.",
+            tr(
+                "Esse pedido já foi respondido ou não existe mais.",
+                "That request was already answered or no longer exists.",
+            ),
         )
     };
     let allow = input.allow;
@@ -170,7 +185,10 @@ async fn listed(pid: u32) -> Result<std::path::PathBuf, ApiError> {
     .ok_or_else(|| {
         ApiError::not_found(
             "SESSION_NOT_FOUND",
-            "Essa sessão de agente já não está aberta.",
+            tr(
+                "Essa sessão de agente já não está aberta.",
+                "That agent session is no longer open.",
+            ),
         )
     })
 }
@@ -208,7 +226,10 @@ pub async fn focus(
     let folder = agent_sessions::session_folder(pid).ok_or_else(|| {
         ApiError::not_found(
             "SESSION_NOT_FOUND",
-            "Essa sessão de agente já não está aberta.",
+            tr(
+                "Essa sessão de agente já não está aberta.",
+                "That agent session is no longer open.",
+            ),
         )
     })?;
     run_desktop_tool(
@@ -231,7 +252,10 @@ async fn run_desktop_tool(
         }
         None => Err(ApiError::not_found(
             "TOOL_NOT_FOUND",
-            "O controle da área de trabalho não está disponível.",
+            tr(
+                "O controle da área de trabalho não está disponível.",
+                "Desktop control is not available.",
+            ),
         )),
     }
 }
@@ -241,18 +265,17 @@ impl From<HookError> for ApiError {
         match error {
             HookError::AgentNotFound => ApiError::not_found(
                 "AGENT_NOT_FOUND",
-                "Não achei a pasta de configuração deste agente. Abra-o uma vez e tente de novo.",
+                tr("Não achei a pasta de configuração deste agente. Abra-o uma vez e tente de novo.", "I did not find this agent's configuration folder. Open it once and try again."),
             ),
             HookError::Unreadable(place) => ApiError::conflict(
                 "AGENT_SETTINGS_INVALID",
-                format!("O arquivo de configuração não é um JSON válido ({place}); não mexi nele."),
+                trf!("O arquivo de configuração não é um JSON válido ({place}); não mexi nele.", "The configuration file is not valid JSON ({place}); I did not touch it."),
             ),
             HookError::ChangedMeanwhile => ApiError::conflict(
                 "AGENT_SETTINGS_CHANGED",
-                "O arquivo de configuração mudou enquanto eu preparava a alteração; tente de novo.",
+                tr("O arquivo de configuração mudou enquanto eu preparava a alteração; tente de novo.", "The configuration file changed while I was preparing the edit; try again."),
             ),
-            HookError::Io(error) => ApiError::internal(format!(
-                "Não consegui acessar o arquivo de configuração do agente: {error}"
+            HookError::Io(error) => ApiError::internal(trf!("Não consegui acessar o arquivo de configuração do agente: {error}", "Could not access the agent's configuration file: {error}"
             )),
         }
     }

@@ -1,5 +1,6 @@
 use axum::extract::{Path, State};
 use axum::Json;
+use lumard_language::{tr, trf};
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -76,34 +77,43 @@ struct ValidatedCreateTask {
 fn validate_create(input: CreateTaskInput) -> Result<ValidatedCreateTask, ApiError> {
     let title = input.title.trim().to_string();
     if title.is_empty() || title.chars().count() > 180 {
-        return Err(ApiError::invalid_request(
+        return Err(ApiError::invalid_request(tr(
             "title deve ter entre 1 e 180 caracteres",
-        ));
+            "title must have between 1 and 180 characters",
+        )));
     }
     let details = match input.details.map(|value| value.trim().to_string()) {
         Some(value) if value.is_empty() => None,
         Some(value) if value.chars().count() > 4_000 => {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "details deve ter no máximo 4000 caracteres",
-            ))
+                "details must have at most 4000 characters",
+            )))
         }
         other => other,
     };
     let priority = input.priority.unwrap_or_else(|| "normal".to_string());
     if !VALID_PRIORITIES.contains(&priority.as_str()) {
-        return Err(ApiError::invalid_request("priority inválida"));
+        return Err(ApiError::invalid_request(tr(
+            "priority inválida",
+            "invalid priority",
+        )));
     }
     let project_id = input.project_id.filter(|v| !v.trim().is_empty());
     let source = input.source.unwrap_or_else(|| "lumard".to_string());
     if !VALID_SOURCES.contains(&source.as_str()) {
-        return Err(ApiError::invalid_request("source inválida"));
+        return Err(ApiError::invalid_request(tr(
+            "source inválida",
+            "invalid source",
+        )));
     }
     let external_id = input.external_id.filter(|v| !v.trim().is_empty());
     if let Some(ref value) = external_id {
         if value.chars().count() > 200 {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "externalId deve ter no máximo 200 caracteres",
-            ));
+                "externalId must have at most 200 characters",
+            )));
         }
     }
     Ok(ValidatedCreateTask {
@@ -151,7 +161,7 @@ pub async fn create_task(
             if exists.is_none() {
                 return Err(ApiError::not_found(
                     "PROJECT_NOT_FOUND",
-                    "Projeto não encontrado.",
+                    tr("Projeto não encontrado.", "Project not found."),
                 ));
             }
         }
@@ -166,7 +176,10 @@ pub async fn create_task(
             if clash.is_some() {
                 return Err(ApiError::conflict(
                     "TASK_EXTERNAL_ID_ALREADY_REGISTERED",
-                    "Já existe uma tarefa registrada com essa origem e external ID.",
+                    tr(
+                        "Já existe uma tarefa registrada com essa origem e external ID.",
+                        "There is already a task registered with this source and external ID.",
+                    ),
                 ));
             }
         }
@@ -199,7 +212,7 @@ pub async fn create_task(
         LumardEvent::new(
             "system.notification",
             None,
-            json!({ "message": format!("Tarefa criada: {}", task.title) }),
+            json!({ "message": trf!("Tarefa criada: {}", "Task created: {}", task.title) }),
         ),
     );
     Ok((axum::http::StatusCode::CREATED, Json(task)))
@@ -228,24 +241,34 @@ pub async fn update_task(
         && input.status.is_none()
         && input.priority.is_none()
     {
-        return Err(ApiError::invalid_request("nenhum campo para atualizar"));
+        return Err(ApiError::invalid_request(tr(
+            "nenhum campo para atualizar",
+            "no field to update",
+        )));
     }
     if let Some(ref title) = input.title {
         let trimmed = title.trim();
         if trimmed.is_empty() || trimmed.chars().count() > 180 {
-            return Err(ApiError::invalid_request(
+            return Err(ApiError::invalid_request(tr(
                 "title deve ter entre 1 e 180 caracteres",
-            ));
+                "title must have between 1 and 180 characters",
+            )));
         }
     }
     if let Some(ref status) = input.status {
         if status != "open" && status != "completed" {
-            return Err(ApiError::invalid_request("status inválido"));
+            return Err(ApiError::invalid_request(tr(
+                "status inválido",
+                "invalid status",
+            )));
         }
     }
     if let Some(ref priority) = input.priority {
         if !VALID_PRIORITIES.contains(&priority.as_str()) {
-            return Err(ApiError::invalid_request("priority inválida"));
+            return Err(ApiError::invalid_request(tr(
+                "priority inválida",
+                "invalid priority",
+            )));
         }
     }
 
@@ -257,7 +280,12 @@ pub async fn update_task(
             Task::from_row,
         )
         .optional()?
-        .ok_or_else(|| ApiError::not_found("TASK_NOT_FOUND", "Tarefa não encontrada."))?;
+        .ok_or_else(|| {
+            ApiError::not_found(
+                "TASK_NOT_FOUND",
+                tr("Tarefa não encontrada.", "Task not found."),
+            )
+        })?;
 
     if let Some(title) = input.title {
         current.title = title.trim().to_string();
@@ -291,7 +319,7 @@ pub async fn update_task(
         LumardEvent::new(
             "system.notification",
             None,
-            json!({ "message": format!("Tarefa atualizada: {}", current.title) }),
+            json!({ "message": trf!("Tarefa atualizada: {}", "Task updated: {}", current.title) }),
         ),
     );
     Ok(Json(current))
@@ -309,8 +337,12 @@ pub async fn delete_task(
             |row| row.get(0),
         )
         .optional()?;
-    let title =
-        title.ok_or_else(|| ApiError::not_found("TASK_NOT_FOUND", "Tarefa não encontrada."))?;
+    let title = title.ok_or_else(|| {
+        ApiError::not_found(
+            "TASK_NOT_FOUND",
+            tr("Tarefa não encontrada.", "Task not found."),
+        )
+    })?;
     conn.execute("DELETE FROM tasks WHERE id = ?1", params![id])?;
     drop(conn);
 
@@ -319,7 +351,7 @@ pub async fn delete_task(
         LumardEvent::new(
             "system.notification",
             None,
-            json!({ "message": format!("Tarefa removida: {}", title) }),
+            json!({ "message": trf!("Tarefa removida: {}", "Task removed: {}", title) }),
         ),
     );
     Ok(axum::http::StatusCode::NO_CONTENT)

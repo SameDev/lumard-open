@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -98,9 +99,9 @@ impl PowerKind {
 
     fn label(self) -> &'static str {
         match self {
-            Self::Poweroff => "Desligando",
-            Self::Reboot => "Reiniciando",
-            Self::Suspend => "Suspendendo",
+            Self::Poweroff => tr("Desligando", "Shutting down"),
+            Self::Reboot => tr("Reiniciando", "Restarting"),
+            Self::Suspend => tr("Suspendendo", "Suspending"),
         }
     }
 }
@@ -141,8 +142,7 @@ pub(crate) fn next_occurrence(value: &str, now: DateTime<Local>) -> Option<DateT
 
 fn set_wake_alarm(at: DateTime<Local>) -> Result<(), String> {
     let denied = || {
-        format!(
-            "Sem permissão para programar o religamento ({RTC_WAKEALARM} só aceita escrita do root). Instale a regra em infra/udev/99-lumard-rtc-wake.rules."
+        trf!("Sem permissão para programar o religamento ({RTC_WAKEALARM} só aceita escrita do root). Instale a regra em infra/udev/99-lumard-rtc-wake.rules.", "No permission to schedule the power-on ({RTC_WAKEALARM} only accepts writes from root). Install the rule in infra/udev/99-lumard-rtc-wake.rules."
         )
     };
     std::fs::write(RTC_WAKEALARM, "0").map_err(|_| denied())?;
@@ -166,7 +166,7 @@ impl LumardTool for PowerActionTool {
     }
 
     fn description(&self) -> &'static str {
-        "Desliga, reinicia ou suspende este computador quando o usuário pedir diretamente, com alguns segundos de atraso para ele poder cancelar com power.cancel. Para desligar ou suspender e religar sozinho em um horário, informe wakeAt (HH:MM, hora local)."
+        tr("Desliga, reinicia ou suspende este computador quando o usuário pedir diretamente, com alguns segundos de atraso para ele poder cancelar com power.cancel. Para desligar ou suspender e religar sozinho em um horário, informe wakeAt (HH:MM, hora local).", "Powers off, restarts or suspends this computer when the user asks directly, with a few seconds of delay so they can cancel with power.cancel. To power off or suspend and turn back on by itself at a time, give wakeAt (HH:MM, local time).")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -191,7 +191,7 @@ impl LumardTool for PowerActionTool {
             "properties": {
                 "action": { "type": "string", "enum": ["poweroff", "reboot", "suspend"] },
                 "delaySeconds": { "type": "integer", "minimum": MIN_DELAY_SECONDS, "maximum": MAX_DELAY_SECONDS },
-                "wakeAt": { "type": "string", "description": "HH:MM, hora local; programa o religamento pela BIOS" }
+                "wakeAt": { "type": "string", "description": tr("HH:MM, hora local; programa o religamento pela BIOS", "HH:MM, local time; schedules the power-on through the BIOS") }
             },
             "required": ["action"],
             "additionalProperties": false
@@ -209,8 +209,11 @@ impl LumardTool for PowerActionTool {
         else {
             return ToolOutcome::err(
                 "POWER_ACTION_INVALID",
-                "action deve ser poweroff, reboot ou suspend.",
-                "Ação de energia inválida",
+                tr(
+                    "action deve ser poweroff, reboot ou suspend.",
+                    "action must be poweroff, reboot or suspend.",
+                ),
+                tr("Ação de energia inválida", "Invalid power action"),
             );
         };
         let wake_at = match input.get("wakeAt").and_then(Value::as_str) {
@@ -220,8 +223,11 @@ impl LumardTool for PowerActionTool {
                     None => {
                         return ToolOutcome::err(
                             "POWER_WAKE_TIME_INVALID",
-                            "wakeAt deve ser HH:MM (hora local).",
-                            "Horário de religamento inválido",
+                            tr(
+                                "wakeAt deve ser HH:MM (hora local).",
+                                "wakeAt must be HH:MM (local time).",
+                            ),
+                            tr("Horário de religamento inválido", "Invalid power-on time"),
                         )
                     }
                 }
@@ -231,8 +237,11 @@ impl LumardTool for PowerActionTool {
         if !logind_allows(kind).await {
             return ToolOutcome::err(
                 "POWER_NOT_ALLOWED",
-                "O sistema não autoriza essa ação para este usuário (logind).",
-                "Ação de energia não permitida",
+                tr(
+                    "O sistema não autoriza essa ação para este usuário (logind).",
+                    "The system does not authorize that action for this user (logind).",
+                ),
+                tr("Ação de energia não permitida", "Power action not allowed"),
             );
         }
         if let Some(at) = wake_at {
@@ -240,19 +249,29 @@ impl LumardTool for PowerActionTool {
                 return ToolOutcome::err(
                     "POWER_WAKE_DENIED",
                     message,
-                    "Sem permissão para religar",
+                    tr(
+                        "Sem permissão para religar",
+                        "No permission to turn back on",
+                    ),
                 );
             }
         }
         let delay = clamp_delay(input.get("delaySeconds").and_then(Value::as_u64));
         self.pending.replace(spawn_power(kind, delay));
         let wake_note = wake_at
-            .map(|at| format!(" Religa às {}.", at.format("%H:%M")))
+            .map(|at| {
+                trf!(
+                    " Religa às {}.",
+                    " Turns back on at {}.",
+                    at.format("%H:%M")
+                )
+            })
             .unwrap_or_default();
         ToolOutcome::ok(
             json!({ "action": kind.verb(), "delaySeconds": delay, "wakeAt": wake_at.map(|at| at.to_rfc3339()) }),
-            format!(
+            trf!(
                 "{} em {delay} segundos.{wake_note} Diga para cancelar se mudar de ideia.",
+                "{} in {delay} seconds.{wake_note} Say so to cancel if you change your mind.",
                 kind.label()
             ),
         )
@@ -266,7 +285,7 @@ impl LumardTool for PowerCancelTool {
     }
 
     fn description(&self) -> &'static str {
-        "Cancela um desligamento, reinício ou suspensão agendado por power.action que ainda não aconteceu."
+        tr("Cancela um desligamento, reinício ou suspensão agendado por power.action que ainda não aconteceu.", "Cancels a shutdown, restart or suspend scheduled by power.action that has not happened yet.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -290,12 +309,15 @@ impl LumardTool for PowerCancelTool {
             return outcome;
         }
         if self.pending.cancel() {
-            ToolOutcome::ok(json!({ "cancelled": true }), "Cancelado.")
+            ToolOutcome::ok(json!({ "cancelled": true }), tr("Cancelado.", "Cancelled."))
         } else {
             ToolOutcome::err(
                 "POWER_NOTHING_PENDING",
-                "Não há desligamento, reinício ou suspensão pendente.",
-                "Nada para cancelar",
+                tr(
+                    "Não há desligamento, reinício ou suspensão pendente.",
+                    "There is no pending shutdown, restart or suspend.",
+                ),
+                tr("Nada para cancelar", "Nothing to cancel"),
             )
         }
     }
@@ -342,7 +364,7 @@ impl LumardTool for WakeDeviceTool {
     }
 
     fn description(&self) -> &'static str {
-        "Liga outro computador da rede local por Wake-on-LAN, quando o usuário pedir diretamente. Só dispositivos configurados em WOL_DEVICES."
+        tr("Liga outro computador da rede local por Wake-on-LAN, quando o usuário pedir diretamente. Só dispositivos configurados em WOL_DEVICES.", "Turns on another computer on the local network through Wake-on-LAN, when the user asks directly. Only devices configured in WOL_DEVICES.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -384,8 +406,11 @@ impl LumardTool for WakeDeviceTool {
         let Some((name, mac)) = self.devices.iter().find(|(name, _)| *name == requested) else {
             return ToolOutcome::err(
                 "WOL_DEVICE_UNKNOWN",
-                "Esse dispositivo não está em WOL_DEVICES.",
-                "Dispositivo desconhecido",
+                tr(
+                    "Esse dispositivo não está em WOL_DEVICES.",
+                    "That device is not in WOL_DEVICES.",
+                ),
+                tr("Dispositivo desconhecido", "Unknown device"),
             );
         };
         let target = SocketAddr::from(([255, 255, 255, 255], WOL_PORT));
@@ -398,12 +423,18 @@ impl LumardTool for WakeDeviceTool {
         match sent {
             Ok(_) => ToolOutcome::ok(
                 json!({ "device": name }),
-                format!("Pacote de ligar enviado para {name}."),
+                trf!(
+                    "Pacote de ligar enviado para {name}.",
+                    "Wake packet sent to {name}."
+                ),
             ),
             Err(error) => ToolOutcome::err(
                 "WOL_SEND_FAILED",
-                format!("Não consegui enviar o pacote: {error}"),
-                "Falha ao enviar Wake-on-LAN",
+                trf!(
+                    "Não consegui enviar o pacote: {error}",
+                    "Could not send the packet: {error}"
+                ),
+                tr("Falha ao enviar Wake-on-LAN", "Failed to send Wake-on-LAN"),
             ),
         }
     }

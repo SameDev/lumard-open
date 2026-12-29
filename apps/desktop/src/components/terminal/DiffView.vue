@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed } from "vue";
 import { diffLineClass, splitDiff } from "../../lib/agentReview.js";
 import { languageForPath } from "../../lib/codeBlock.js";
@@ -24,18 +25,18 @@ const unifiedCode = (line: string, index: number) => {
 </script>
 
 <template>
-  <div v-if="split && canSplit" class="diff split" role="table" aria-label="Diff lado a lado">
+  <div v-if="split && canSplit" class="diff split" role="table" :aria-label="t('runs.splitDiff')">
     <template v-for="(row, index) in rows" :key="index">
-      <div v-if="row.kind === 'hunk'" class="hunk">{{ row.left }}<button v-if="canDiscard" type="button" class="drop" @click="emit('discardHunk', hunkIndex(index))">descartar trecho</button></div>
+      <div v-if="row.kind === 'hunk'" class="hunk">{{ row.left }}<button v-if="canDiscard" type="button" class="drop" @click="emit('discardHunk', hunkIndex(index))">{{ t("runs.discardHunkLower") }}</button></div>
       <div v-else-if="row.kind === 'meta'" class="meta">{{ row.left }}</div>
       <div v-else class="pair">
         <span class="side" :class="{ del: row.leftChanged }" v-html="side(row.leftLine, '')" />
         <span class="side" :class="{ add: row.rightChanged }" v-html="side(row.rightLine, '')" />
       </div>
     </template>
-    <em v-if="truncated">… diff truncado</em>
+    <em v-if="truncated">{{ t("runs.diffTruncated") }}</em>
   </div>
-  <pre v-else class="diff unified"><span v-for="(line, index) in lines" :key="index" :class="`d-${diffLineClass(line)}`"><span v-html="unifiedCode(line, index)" /><button v-if="canDiscard && line.startsWith('@@')" type="button" class="drop" @click="emit('discardHunk', lineHunk(index))">descartar trecho</button></span><em v-if="truncated">… diff truncado</em></pre>
+  <pre v-else class="diff unified"><span v-for="(line, index) in lines" :key="index" :class="`d-${diffLineClass(line)}`"><span v-html="unifiedCode(line, index)" /><button v-if="canDiscard && line.startsWith('@@')" type="button" class="drop" @click="emit('discardHunk', lineHunk(index))">{{ t("runs.discardHunkLower") }}</button></span><em v-if="truncated">{{ t("runs.diffTruncated") }}</em></pre>
 </template>
 
 <style scoped>

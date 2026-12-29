@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use serde_json::{json, Value};
 
 use crate::llm::LlmToolDefinition;
@@ -14,7 +15,7 @@ const MAX_OPTIONS: usize = 6;
 pub fn definition() -> LlmToolDefinition {
     LlmToolDefinition {
         name: ASK_USER_TOOL.to_string(),
-        description: "Mostra ao usuário uma lista de perguntas com opções para ele marcar, e encerra a sua resposta até ele responder. Use SEMPRE que precisar perguntar algo a ele (escopo, escolha entre abordagens, confirmação de direção), em vez de escrever as perguntas no texto, e junte tudo numa única chamada. Não use para pedir permissão de leitura nem para o óbvio. Coloque a opção recomendada primeiro, com \"(Recomendado)\" no rótulo; o campo \"Outra resposta\" já existe.".to_string(),
+        description: tr("Mostra ao usuário uma lista de perguntas com opções para ele marcar, e encerra a sua resposta até ele responder. Use SEMPRE que precisar perguntar algo a ele (escopo, escolha entre abordagens, confirmação de direção), em vez de escrever as perguntas no texto, e junte tudo numa única chamada. Não use para pedir permissão de leitura nem para o óbvio. Coloque a opção recomendada primeiro, com \"(Recomendado)\" no rótulo; o campo \"Outra resposta\" já existe.", "Shows the user a list of questions with options to pick, and ends your reply until they answer. ALWAYS use it when you need to ask them something (scope, choice between approaches, confirming a direction), instead of writing the questions in the text, and put everything in a single call. Do not use it to ask permission to read nor for the obvious. Put the recommended option first, with \"(Recommended)\" in the label; the \"Other answer\" field already exists.").to_string(),
         parameters: json!({
             "type": "object",
             "properties": {
@@ -25,7 +26,7 @@ pub fn definition() -> LlmToolDefinition {
                     "items": {
                         "type": "object",
                         "properties": {
-                            "header": { "type": "string", "maxLength": 24, "description": "rótulo curto" },
+                            "header": { "type": "string", "maxLength": 24, "description": tr("rótulo curto", "short label") },
                             "question": { "type": "string", "maxLength": 400 },
                             "multiSelect": { "type": "boolean" },
                             "options": {

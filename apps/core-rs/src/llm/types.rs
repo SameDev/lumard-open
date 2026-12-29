@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
@@ -140,11 +141,11 @@ pub(crate) struct ProviderSelection {
 
 #[derive(Debug, thiserror::Error)]
 pub enum LlmError {
-    #[error("{0} indisponível (HTTP {1})")]
+    #[error("{0} {text} (HTTP {1})", text = tr("indisponível", "unavailable"))]
     Http(String, reqwest::StatusCode),
     #[error("{0}")]
     Message(String),
-    #[error("resposta inválida do provedor {0}")]
+    #[error("{text} {0}", text = tr("resposta inválida do provedor", "invalid response from provider"))]
     InvalidResponse(String),
     #[error(transparent)]
     Request(#[from] reqwest::Error),

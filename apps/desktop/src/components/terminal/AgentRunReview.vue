@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { agentRunDiffSchema, agentRunReportSchema, agentRunReviewResponseSchema, type AgentRun, type AgentRunReport } from "@lumard/contracts";
 import { request } from "../../lib/api.js";
@@ -20,6 +21,7 @@ const feedback = ref("");
 const commitMessage = ref("");
 const splitView = ref(true);
 const approveWord = ref("");
+const requiredWord = computed(() => (props.run.commitRequest ? t("wire.commitWord") : t("wire.approveWord")));
 const handoffAgent = ref("");
 const memoryDrafts = ref<Record<number, { title: string; content: string }>>({});
 const savedMemories = ref<Record<number, string>>({});
@@ -30,28 +32,28 @@ const active = computed(() => isRunActive(props.run));
 const reviewed = computed(() => props.run.review ?? null);
 const isolated = computed(() => props.run.isolated === true);
 const base = computed(() => `/v1/agent-runs/${encodeURIComponent(props.run.fullId)}`);
-const mismatch = computed(() => report.value?.notes.filter((item) => item.startsWith("ATENÇÃO") || item.includes("não bate")) ?? []);
+const mismatch = computed(() => report.value?.notes.filter((item) => /^(ATENÇÃO|ATTENTION)|não bate|does not match/.test(item)) ?? []);
 const claims = computed(() => report.value?.agentClaims ?? null);
 const handoffTargets = computed(() => Object.entries(props.availableAgents)
   .filter(([agent, available]) => available && agent !== props.run.agent)
   .map(([agent]) => ({ agent, label: ({ claude: "Claude Code", codex: "Codex", opencode: "OpenCode", agy: "Antigravity" } as Record<string, string>)[agent] ?? agent })));
 
 function editDecisionMemory(index: number, decision: string) {
-  memoryDrafts.value[index] ??= { title: `Decisão: ${props.run.task}`.slice(0, 120), content: decision };
+  memoryDrafts.value[index] ??= { title: t("runs.decisionTitle", { task: props.run.task }).slice(0, 120), content: decision };
 }
 
 async function saveDecisionMemory(index: number) {
   const draft = memoryDrafts.value[index];
   if (!draft || busy.value) return;
-  const accepted = await confirmDialog({ title: "Salvar decisão na memória?", message: "O texto veio do relatório do agente e não foi verificado pelo Git. Revise título e conteúdo antes de confirmar.", confirmLabel: "Salvar memória" });
+  const accepted = await confirmDialog({ title: t("runs.saveDecisionTitle"), message: t("runs.saveDecisionMessage"), confirmLabel: t("memories.save") });
   if (!accepted) return;
   busy.value = true;
   error.value = "";
   try {
     await request("/v1/memories", { method: "POST", body: JSON.stringify({ category: "decision", title: draft.title.trim(), content: draft.content.trim() }) });
-    savedMemories.value[index] = "Memória salva.";
+    savedMemories.value[index] = t("runs.memorySaved");
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Não foi possível salvar a decisão como memória.";
+    error.value = cause instanceof Error ? cause.message : t("runs.saveDecisionFailed");
   } finally { busy.value = false; }
 }
 
@@ -60,7 +62,7 @@ async function loadReport() {
     report.value = agentRunReportSchema.parse(await request<unknown>(`${base.value}/report`));
     error.value = "";
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Não foi possível ler o relatório.";
+    error.value = cause instanceof Error ? cause.message : t("runs.reportFailed");
   }
 }
 
@@ -72,7 +74,7 @@ async function toggleDiff(path: string) {
     const diff = agentRunDiffSchema.parse(await request<unknown>(`${base.value}/diff?path=${encodeURIComponent(path)}`));
     diffs.value = { ...diffs.value, [path]: { text: diff.diff, truncated: diff.truncated } };
   } catch (cause) {
-    diffs.value = { ...diffs.value, [path]: { text: cause instanceof Error ? cause.message : "Sem diff disponível.", truncated: false } };
+    diffs.value = { ...diffs.value, [path]: { text: cause instanceof Error ? cause.message : t("runs.noDiff"), truncated: false } };
   }
 }
 
@@ -92,18 +94,18 @@ async function post(path: string, body: Record<string, unknown>, fallback: strin
 async function sendFeedback() {
   const text = feedback.value.trim();
   if (!text || busy.value) return;
-  if (await post("feedback", { text }, "Não foi possível enviar o ajuste.")) {
+  if (await post("feedback", { text }, t("runs.feedbackFailed"))) {
     feedback.value = "";
-    note.value = "Ajuste enviado ao agente.";
+    note.value = t("runs.feedbackSent");
   }
 }
 
 async function handoff() {
   if (!handoffAgent.value || busy.value) return;
-  const raw = await post("handoff", { agent: handoffAgent.value }, "Não foi possível continuar com outra CLI.");
+  const raw = await post("handoff", { agent: handoffAgent.value }, t("runs.handoffFailed"));
   if (!raw) return;
   const result = raw as { run?: { agent?: string; id?: string }; terminalId?: string; warnings?: string[] };
-  note.value = `Continuação iniciada com ${result.run?.agent ?? handoffAgent.value} (sessão ${result.run?.id ?? "?"}).${result.warnings?.length ? ` ${result.warnings.join(" ")}` : ""}`;
+  note.value = t("runs.handoffStarted", { agent: result.run?.agent ?? handoffAgent.value, id: result.run?.id ?? "?", warnings: result.warnings?.length ? ` ${result.warnings.join(" ")}` : "" });
   if (result.terminalId) emit("handedOff", result.terminalId);
   emit("changed");
 }
@@ -111,13 +113,13 @@ async function handoff() {
 async function answer(choice: "approve" | "allow_session" | "deny") {
   if (busy.value) return;
   const seen = props.run.promptExcerpt ?? "";
-  if (!seen) { error.value = "Não consegui ler o pedido na tela; responda direto no terminal."; return; }
+  if (!seen) { error.value = t("runs.promptUnreadable"); return; }
   const confirmText = (props.run.destructivePrompt || props.run.commitRequest) && choice !== "deny" ? approveWord.value.trim() : undefined;
-  if (await post("answer", { choice, seen, ...(confirmText ? { confirmText } : {}) }, "Não foi possível responder ao agente.")) {
+  if (await post("answer", { choice, seen, ...(confirmText ? { confirmText } : {}) }, t("agents.answerFailed"))) {
     approveWord.value = "";
-    note.value = choice === "deny" ? "Pedido negado no terminal do agente."
-      : choice === "allow_session" ? "Commit permitido nesta sessão do agente; outros comandos continuam pedindo autorização."
-      : "Pedido aprovado no terminal do agente.";
+    note.value = choice === "deny" ? t("runs.denied")
+      : choice === "allow_session" ? t("runs.commitAllowed")
+      : t("runs.approved");
     void loadReport();
     emit("changed");
   }
@@ -127,26 +129,26 @@ async function decide(decision: "accepted" | "discarded") {
   if (busy.value) return;
   if (decision === "discarded") {
     const confirmed = await confirmDialog({
-      title: "Descartar o trabalho do agente?",
+      title: t("runs.discardTitle"),
       message: isolated.value
-        ? "O worktree e a branch desta sessão serão removidos. O diff completo fica salvo como patch em uma pasta de backup."
-        : "Os arquivos que o agente alterou (e que estavam limpos antes) voltam ao último commit; arquivos novos são removidos. Cópias ficam em uma pasta de backup.",
-      confirmLabel: "Descartar",
+        ? t("runs.discardIsolated")
+        : t("runs.discardShared"),
+      confirmLabel: t("runs.discard"),
       danger: true
     });
     if (!confirmed) return;
   }
   const message = commitMessage.value.trim();
-  const raw = await post("review", { decision, confirm: decision === "discarded", ...(decision === "accepted" && isolated.value && message ? { commitMessage: message } : {}) }, "Não foi possível concluir a revisão.");
+  const raw = await post("review", { decision, confirm: decision === "discarded", ...(decision === "accepted" && isolated.value && message ? { commitMessage: message } : {}) }, t("runs.reviewFailed"));
   if (!raw) return;
   const { outcome } = agentRunReviewResponseSchema.parse(raw);
   if (outcome.decision === "accepted") {
     note.value = outcome.committed
-      ? `Commit ${outcome.committed.commit} na branch ${outcome.committed.branch}. Para trazer ao seu código: ${outcome.committed.mergeCommand}`
-      : outcome.branch ? `Aceito. O trabalho está na branch ${outcome.branch} (${outcome.worktreePath ?? ""}), ainda sem commit.` : "Aceito. As mudanças continuam na sua árvore de trabalho.";
+      ? t("runs.acceptedCommit", { commit: outcome.committed.commit, branch: outcome.committed.branch, mergeCommand: outcome.committed.mergeCommand })
+      : outcome.branch ? t("runs.acceptedBranch", { branch: outcome.branch, path: outcome.worktreePath ?? "" }) : t("runs.acceptedTree");
   } else {
     const skipped = outcome.result?.skipped.length ?? 0;
-    note.value = `Descartado${outcome.result?.backupDir ? `; backup em ${outcome.result.backupDir}` : ""}${skipped ? `; ${skipped} arquivo(s) mantidos por já estarem alterados` : ""}.`;
+    note.value = t("runs.discardedNote", { backup: outcome.result?.backupDir ? t("runs.backupAt", { path: outcome.result.backupDir }) : "", skipped: skipped ? t("runs.skippedFiles", { count: skipped }) : "" });
   }
   emit("changed");
   await loadReport();
@@ -157,14 +159,14 @@ const isNewFile = (path: string) => (diffs.value[path]?.text ?? "").startsWith("
 async function discardHunk(path: string, index: number) {
   if (busy.value) return;
   const confirmed = await confirmDialog({
-    title: "Descartar este trecho?",
-    message: `O trecho ${index + 1} de ${path} volta ao último commit; as outras mudanças do agente ficam. O arquivo é copiado para uma pasta de backup antes.`,
-    confirmLabel: "Descartar trecho",
+    title: t("runs.discardHunkTitle"),
+    message: t("runs.discardHunkMessage", { index: index + 1, path }),
+    confirmLabel: t("runs.discardHunk"),
     danger: true
   });
   if (!confirmed) return;
-  if (await post("discard-hunk", { path, index }, "Não foi possível descartar o trecho.")) {
-    note.value = `Trecho ${index + 1} de ${path} descartado.`;
+  if (await post("discard-hunk", { path, index }, t("runs.discardHunkFailed"))) {
+    note.value = t("runs.hunkDiscarded", { index: index + 1, path });
     const { [path]: _gone, ...rest } = diffs.value;
     diffs.value = rest;
     openPath.value = "";
@@ -175,15 +177,15 @@ async function discardHunk(path: string, index: number) {
 async function applyConflictResolution() {
   if (busy.value) return;
   const confirmed = await confirmDialog({
-    title: "Aplicar resolução de conflitos?",
-    message: "Os arquivos aceitos pelo agente serão copiados para a árvore com o merge/rebase em andamento e adicionados ao stage. Os originais ficam em backup.",
-    confirmLabel: "Aplicar arquivos"
+    title: t("runs.applyTitle"),
+    message: t("runs.applyMessage"),
+    confirmLabel: t("runs.applyFiles")
   });
   if (!confirmed) return;
-  const result = await post("apply-conflicts", {}, "Não foi possível aplicar a resolução.");
+  const result = await post("apply-conflicts", {}, t("runs.applyFailed"));
   if (!result) return;
   const value = result as { applied?: string[]; backupDir?: string };
-  note.value = `Resolução aplicada e staged em ${(value.applied ?? []).join(", ")}. Backup em ${value.backupDir ?? "pasta local"}. Agora revise e continue a operação Git.`;
+  note.value = t("runs.applied", { files: (value.applied ?? []).join(", "), path: value.backupDir ?? t("runs.localFolder") });
   emit("changed");
 }
 
@@ -194,19 +196,19 @@ async function requestMerge() {
   try {
     await request<unknown>(`/v1/tools/agent.run_merge/request-confirmation`, {
       method: "POST",
-      body: JSON.stringify({ description: `Mesclar a branch ${props.run.branch ?? ""} (${props.run.project}) na branch atual do repositório`, input: { id: props.run.fullId } })
+      body: JSON.stringify({ description: t("runs.mergeRequest", { branch: props.run.branch ?? "", project: props.run.project }), input: { id: props.run.fullId } })
     });
-    note.value = "Pedido de merge enviado: ele espera a sua aprovação na lista de confirmações.";
+    note.value = t("runs.mergeRequested");
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Não foi possível pedir o merge.";
+    error.value = cause instanceof Error ? cause.message : t("runs.mergeFailed");
   } finally {
     busy.value = false;
   }
 }
 
 async function release() {
-  if (await post("release", {}, "Não foi possível liberar o worktree.")) {
-    note.value = `Worktree removido; a branch ${props.run.branch ?? ""} continua no repositório.`;
+  if (await post("release", {}, t("runs.releaseFailed"))) {
+    note.value = t("runs.released", { branch: props.run.branch ?? "" });
     emit("changed");
   }
 }
@@ -223,47 +225,47 @@ onUnmounted(() => { if (timer !== undefined) window.clearInterval(timer); });
 </script>
 
 <template>
-  <section class="run-review" :class="{ attention: needsAnswer(run) }" aria-label="Revisão do agente">
+  <section class="run-review" :class="{ attention: needsAnswer(run) }" :aria-label="t('runs.reviewLabel')">
     <header>
-      <b>Revisão</b>
-      <span class="state">{{ runStateText[run.state] }}</span>
+      <b>{{ t("runs.review") }}</b>
+      <span class="state">{{ t(runStateText[run.state]) }}</span>
       <span v-if="isolated" class="badge" :title="run.worktreePath ?? ''"><i class="icon-[lucide--git-branch]" /> {{ run.branch }}</span>
       <span v-if="run.autonomy === 'auto'" class="badge">auto</span>
-      <span v-if="run.handoffFrom" class="badge">continuação</span>
-      <span v-if="run.commitApprovalSession" class="badge">commits autorizados nesta sessão</span>
-      <span v-if="reviewed" class="badge done">{{ reviewed.decision === 'accepted' ? 'aceito' : 'descartado' }}</span>
-      <label class="split-toggle"><input v-model="splitView" type="checkbox" /> lado a lado</label>
+      <span v-if="run.handoffFrom" class="badge">{{ t("runs.continuation") }}</span>
+      <span v-if="run.commitApprovalSession" class="badge">{{ t("runs.commitsAllowed") }}</span>
+      <span v-if="reviewed" class="badge done">{{ reviewed.decision === 'accepted' ? t("runs.accepted") : t("runs.discarded") }}</span>
+      <label class="split-toggle"><input v-model="splitView" type="checkbox" /> {{ t("runs.sideBySide") }}</label>
     </header>
 
     <div v-if="run.limitReached && !reviewed" class="handoff">
-      <p><i class="icon-[lucide--arrow-left-right]" /> Limite de uso detectado. O trabalho e o worktree foram preservados.</p>
+      <p><i class="icon-[lucide--arrow-left-right]" /> {{ t("runs.limitReached") }}</p>
       <div v-if="!run.handoffTo" class="actions">
-        <select v-model="handoffAgent" class="select" aria-label="Continuar com outra CLI">
-          <option value="">Continuar com outra CLI…</option>
+        <select v-model="handoffAgent" class="select" :aria-label="t('runs.continueOther')">
+          <option value="">{{ t("runs.continueOtherOption") }}</option>
           <option v-for="target in handoffTargets" :key="target.agent" :value="target.agent">{{ target.label }}</option>
         </select>
-        <button class="panel-action primary-action" type="button" :disabled="busy || !handoffAgent" @click="handoff"><i class="icon-[lucide--play]" /> Continuar</button>
+        <button class="panel-action primary-action" type="button" :disabled="busy || !handoffAgent" @click="handoff"><i class="icon-[lucide--play]" /> {{ t("git.continue") }}</button>
       </div>
-      <p v-if="handoffAgent === 'agy'" class="danger-note">Antigravity ignora prompts de permissão; comandos destrutivos podem executar sem confirmação.</p>
-      <p v-if="run.handoffTo" class="empty">A tarefa foi passada para outra CLI.</p>
+      <p v-if="handoffAgent === 'agy'" class="danger-note">{{ t("runs.antigravityWarning") }}</p>
+      <p v-if="run.handoffTo" class="empty">{{ t("runs.handedOff") }}</p>
     </div>
 
     <div v-if="needsAnswer(run)" class="ask">
-      <p><i class="icon-[lucide--hand]" /> O agente está pedindo permissão ou uma escolha:</p>
+      <p><i class="icon-[lucide--hand]" /> {{ t("runs.asking") }}</p>
       <pre class="prompt-excerpt" :class="{ danger: run.destructivePrompt }">{{ run.promptExcerpt }}</pre>
-      <p v-if="run.commitRequest" class="danger-note"><i class="icon-[lucide--git-commit-horizontal]" /> O agente quer criar um commit. Digite <b>commitar</b> para autorizar.</p>
-      <p v-else-if="run.destructivePrompt" class="danger-note"><i class="icon-[lucide--triangle-alert]" /> Parece destrutivo. Para aprovar, digite <b>aprovar</b>.</p>
-      <input v-if="run.destructivePrompt || run.commitRequest" v-model="approveWord" type="text" :placeholder="run.commitRequest ? 'commitar' : 'aprovar'" :aria-label="run.commitRequest ? 'Digite commitar para autorizar' : 'Digite aprovar para confirmar'" />
+      <p v-if="run.commitRequest" class="danger-note"><i class="icon-[lucide--git-commit-horizontal]" /> {{ t("runs.commitAskBefore") }} <b>{{ requiredWord }}</b> {{ t("runs.commitAskAfter") }}</p>
+      <p v-else-if="run.destructivePrompt" class="danger-note"><i class="icon-[lucide--triangle-alert]" /> {{ t("runs.destructiveAsk") }} <b>{{ requiredWord }}</b>.</p>
+      <input v-if="run.destructivePrompt || run.commitRequest" v-model="approveWord" type="text" :placeholder="requiredWord" :aria-label="run.commitRequest ? t('runs.typeCommit') : t('runs.typeApprove')" />
       <div class="actions">
-        <button class="panel-action primary-action" type="button" :disabled="busy || ((run.destructivePrompt === true || run.commitRequest === true) && approveWord.trim() !== (run.commitRequest ? 'commitar' : 'aprovar'))" title="Envia Enter (ou y) ao agente" @click="answer('approve')"><i class="icon-[lucide--check]" /> {{ run.commitRequest ? 'Permitir agora' : 'Aprovar' }}</button>
-        <button v-if="run.commitRequest" class="panel-action" type="button" :disabled="busy || approveWord.trim() !== 'commitar'" title="Permite novos pedidos de git commit apenas nesta sessão" @click="answer('allow_session')"><i class="icon-[lucide--check-check]" /> Permitir nesta sessão</button>
-        <button class="panel-action" type="button" :disabled="busy" title="Envia Esc (ou n) ao agente" @click="answer('deny')"><i class="icon-[lucide--x]" /> Negar</button>
+        <button class="panel-action primary-action" type="button" :disabled="busy || ((run.destructivePrompt === true || run.commitRequest === true) && approveWord.trim() !== requiredWord)" :title="t('runs.sendsEnter')" @click="answer('approve')"><i class="icon-[lucide--check]" /> {{ run.commitRequest ? t("runs.allowNow") : t("common.approve") }}</button>
+        <button v-if="run.commitRequest" class="panel-action" type="button" :disabled="busy || approveWord.trim() !== requiredWord" :title="t('runs.allowSessionHint')" @click="answer('allow_session')"><i class="icon-[lucide--check-check]" /> {{ t("runs.allowSession") }}</button>
+        <button class="panel-action" type="button" :disabled="busy" :title="t('runs.sendsEsc')" @click="answer('deny')"><i class="icon-[lucide--x]" /> {{ t("agents.deny") }}</button>
       </div>
     </div>
 
     <div v-if="run.conflictResolution && reviewed?.decision === 'accepted' && !run.conflictsApplied" class="handoff">
-      <p><i class="icon-[lucide--git-merge]" /> A resolução foi revisada no worktree isolado. Aplique os arquivos na operação original para continuar o merge/rebase.</p>
-      <button class="panel-action primary-action" type="button" :disabled="busy" @click="applyConflictResolution"><i class="icon-[lucide--copy]" /> Aplicar resolução</button>
+      <p><i class="icon-[lucide--git-merge]" /> {{ t("runs.resolutionReady") }}</p>
+      <button class="panel-action primary-action" type="button" :disabled="busy" @click="applyConflictResolution"><i class="icon-[lucide--copy]" /> {{ t("runs.applyResolution") }}</button>
     </div>
     <p v-else-if="run.inputHint === 'stalled' || run.inputHint === 'turn_done'" class="ask muted">{{ run.stateReason }}</p>
 
@@ -272,57 +274,57 @@ onUnmounted(() => { if (timer !== undefined) window.clearInterval(timer); });
         <button type="button" class="file-row" :class="{ open: openPath === file.path }" @click="toggleDiff(file.path)">
           <i :class="openPath === file.path ? 'icon-[lucide--chevron-down]' : 'icon-[lucide--chevron-right]'" />
           <span class="path">{{ file.path }}</span>
-          <small v-if="file.preexisting" class="pre" title="Já estava alterado antes do agente">já alterado</small>
+          <small v-if="file.preexisting" class="pre" :title="t('runs.preexistingHint')">{{ t("runs.preexisting") }}</small>
           <small v-if="file.added !== null" class="plus">+{{ file.added }}</small>
           <small v-if="file.deleted !== null" class="minus">−{{ file.deleted }}</small>
         </button>
         <DiffView v-if="openPath === file.path && diffs[file.path]" :path="file.path" :can-discard="!active && !reviewed && !file.preexisting && !isNewFile(file.path)" @discard-hunk="discardHunk(file.path, $event)" :text="diffs[file.path]!.text" :truncated="diffs[file.path]!.truncated" :split="splitView" />
-        <p v-else-if="openPath === file.path" class="empty">carregando…</p>
+        <p v-else-if="openPath === file.path" class="empty">{{ t("common.loadingLower") }}</p>
       </li>
     </ul>
-    <p v-else-if="report" class="empty">Nenhuma mudança de arquivo detectada pelo Git.</p>
+    <p v-else-if="report" class="empty">{{ t("runs.noFileChanges") }}</p>
 
     <ul v-if="mismatch.length" class="warnings"><li v-for="item in mismatch" :key="item">{{ item }}</li></ul>
 
-    <section v-if="claims" class="claims" aria-label="O que o agente diz que fez">
-      <h4>O agente relatou <small>Não verificado. A evidência é o Git acima.</small></h4>
+    <section v-if="claims" class="claims" :aria-label="t('runs.claimsLabel')">
+      <h4>{{ t("runs.claims") }} <small>{{ t("runs.claimsHint") }}</small></h4>
       <ul v-if="claims.checks.length"><li v-for="check in claims.checks" :key="check.command"><code>{{ check.command }}</code> → {{ check.result }}</li></ul>
-      <p v-else class="empty">Nenhuma verificação relatada.</p>
+      <p v-else class="empty">{{ t("runs.noClaims") }}</p>
       <ul v-if="claims.failures.length" class="warnings"><li v-for="failure in claims.failures" :key="failure">{{ failure }}</li></ul>
       <ul v-if="claims.decisions.length"><li v-for="(decision, index) in claims.decisions" :key="`${index}-${decision}`">
         {{ decision }}
-        <button v-if="!active && reviewed?.decision === 'accepted' && !savedMemories[index] && !memoryDrafts[index]" class="panel-action memory-propose" type="button" @click="editDecisionMemory(index, decision)">Propor como memória</button>
+        <button v-if="!active && reviewed?.decision === 'accepted' && !savedMemories[index] && !memoryDrafts[index]" class="panel-action memory-propose" type="button" @click="editDecisionMemory(index, decision)">{{ t("runs.proposeMemory") }}</button>
         <div v-if="memoryDrafts[index] && !savedMemories[index]" class="memory-draft">
-          <input v-model="memoryDrafts[index]!.title" maxlength="120" aria-label="Título da memória proposta" />
-          <textarea v-model="memoryDrafts[index]!.content" maxlength="10000" rows="2" aria-label="Conteúdo da memória proposta" />
-          <button class="panel-action primary-action" type="button" :disabled="busy || !memoryDrafts[index]!.title.trim() || !memoryDrafts[index]!.content.trim()" @click="saveDecisionMemory(index)">Salvar memória…</button>
+          <input v-model="memoryDrafts[index]!.title" maxlength="120" :aria-label="t('runs.proposedTitle')" />
+          <textarea v-model="memoryDrafts[index]!.content" maxlength="10000" rows="2" :aria-label="t('runs.proposedContent')" />
+          <button class="panel-action primary-action" type="button" :disabled="busy || !memoryDrafts[index]!.title.trim() || !memoryDrafts[index]!.content.trim()" @click="saveDecisionMemory(index)">{{ t("runs.saveMemory") }}</button>
         </div>
         <small v-if="savedMemories[index]" class="memory-saved">{{ savedMemories[index] }}</small>
       </li></ul>
     </section>
 
-    <section v-if="run.checks?.length" class="auto-checks" aria-label="Verificações automáticas">
-      <h4>Verificações automáticas <small>rodadas quando o agente terminou</small></h4>
-      <ul><li v-for="check in run.checks" :key="check.label" :class="check.timedOut || check.exitCode !== 0 ? 'fail' : 'ok'"><i :class="check.timedOut || check.exitCode !== 0 ? 'icon-[lucide--x]' : 'icon-[lucide--check]'" /> {{ check.label }}<small v-if="check.timedOut"> · tempo esgotado</small><small v-else-if="check.exitCode !== 0"> · código {{ check.exitCode ?? '?' }}</small></li></ul>
+    <section v-if="run.checks?.length" class="auto-checks" :aria-label="t('runs.automaticChecks')">
+      <h4>{{ t("runs.automaticChecks") }} <small>{{ t("runs.automaticChecksHint") }}</small></h4>
+      <ul><li v-for="check in run.checks" :key="check.label" :class="check.timedOut || check.exitCode !== 0 ? 'fail' : 'ok'"><i :class="check.timedOut || check.exitCode !== 0 ? 'icon-[lucide--x]' : 'icon-[lucide--check]'" /> {{ check.label }}<small v-if="check.timedOut">{{ t("runs.timedOutSuffix") }}</small><small v-else-if="check.exitCode !== 0">{{ t("runs.exitSuffix", { code: check.exitCode ?? '?' }) }}</small></li></ul>
     </section>
     <AgentRunChecks v-if="!active" :run-id="run.fullId" :disabled="busy" />
 
     <form v-if="active" class="feedback" @submit.prevent="sendFeedback">
-      <input v-model="feedback" type="text" maxlength="2000" placeholder="Pedir ajuste ao agente…" :disabled="busy" aria-label="Pedir ajuste ao agente" />
-      <button class="panel-action" type="submit" :disabled="busy || !feedback.trim()">Enviar</button>
+      <input v-model="feedback" type="text" maxlength="2000" :placeholder="t('runs.askAdjustment')" :disabled="busy" :aria-label="t('runs.askAdjustmentLabel')" />
+      <button class="panel-action" type="submit" :disabled="busy || !feedback.trim()">{{ t("common.send") }}</button>
     </form>
 
     <div v-if="!active && !reviewed" class="decision">
-      <input v-if="isolated" v-model="commitMessage" type="text" maxlength="300" placeholder="Mensagem do commit na branch (opcional)" aria-label="Mensagem do commit" />
+      <input v-if="isolated" v-model="commitMessage" type="text" maxlength="300" :placeholder="t('runs.commitPlaceholder')" :aria-label="t('runs.commitLabel')" />
       <div class="actions">
-        <button class="panel-action primary-action" type="button" :disabled="busy" @click="decide('accepted')"><i class="icon-[lucide--check]" /> {{ isolated && commitMessage.trim() ? 'Aceitar e commitar' : 'Aceitar' }}</button>
-        <button class="panel-action" type="button" :disabled="busy" @click="decide('discarded')"><i class="icon-[lucide--trash-2]" /> Descartar…</button>
+        <button class="panel-action primary-action" type="button" :disabled="busy" @click="decide('accepted')"><i class="icon-[lucide--check]" /> {{ isolated && commitMessage.trim() ? t("runs.acceptAndCommit") : t("runs.accept") }}</button>
+        <button class="panel-action" type="button" :disabled="busy" @click="decide('discarded')"><i class="icon-[lucide--trash-2]" /> {{ t("runs.discardEllipsis") }}</button>
       </div>
     </div>
     <div v-else-if="isolated && reviewed?.decision === 'accepted' && !active" class="actions">
-      <button v-if="!run.mergedAt" class="panel-action primary-action" type="button" :disabled="busy" title="Pede a sua aprovação antes de mesclar" @click="requestMerge"><i class="icon-[lucide--git-merge]" /> Mesclar na branch atual…</button>
-      <span v-else class="badge done"><i class="icon-[lucide--git-merge]" /> mesclado</span>
-      <button class="panel-action" type="button" :disabled="busy" title="Remove a pasta do worktree e mantém a branch" @click="release"><i class="icon-[lucide--folder-minus]" /> Liberar worktree</button>
+      <button v-if="!run.mergedAt" class="panel-action primary-action" type="button" :disabled="busy" :title="t('runs.mergeHint')" @click="requestMerge"><i class="icon-[lucide--git-merge]" /> {{ t("runs.merge") }}</button>
+      <span v-else class="badge done"><i class="icon-[lucide--git-merge]" /> {{ t("runs.merged") }}</span>
+      <button class="panel-action" type="button" :disabled="busy" :title="t('runs.releaseHint')" @click="release"><i class="icon-[lucide--folder-minus]" /> {{ t("runs.release") }}</button>
     </div>
     <p v-if="note" class="note">{{ note }}</p>
     <p v-if="error" class="page-error">{{ error }}</p>

@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::{tr, trf};
 use serde_json::{json, Value};
 
 use std::sync::Arc;
@@ -22,8 +23,11 @@ pub fn register_clickup_tools(registry: &mut ToolRegistry, client: Arc<ClickUpCl
 fn request_failed() -> ToolOutcome {
     ToolOutcome::err(
         "CLICKUP_REQUEST_FAILED",
-        "Não foi possível falar com o ClickUp.",
-        "Falha ao consultar o ClickUp.",
+        tr(
+            "Não foi possível falar com o ClickUp.",
+            "Could not reach ClickUp.",
+        ),
+        tr("Falha ao consultar o ClickUp.", "Failed to query ClickUp."),
     )
 }
 
@@ -36,7 +40,11 @@ fn required_str<'a>(input: &'a Value, key: &str) -> Option<&'a str> {
 }
 
 fn invalid_input(message: &'static str) -> ToolOutcome {
-    ToolOutcome::err("INVALID_TOOL_INPUT", message, "Entrada inválida.")
+    ToolOutcome::err(
+        "INVALID_TOOL_INPUT",
+        message,
+        tr("Entrada inválida.", "Invalid input."),
+    )
 }
 
 pub struct ClickUpListTasksTool {
@@ -49,7 +57,7 @@ impl LumardTool for ClickUpListTasksTool {
         "clickup.list_tasks"
     }
     fn description(&self) -> &'static str {
-        "Lista tarefas abertas do ClickUp. Filtra por nome do espaço e, opcionalmente, só as atribuídas ao usuário."
+        tr("Lista tarefas abertas do ClickUp. Filtra por nome do espaço e, opcionalmente, só as atribuídas ao usuário.", "Lists open ClickUp tasks. Filters by space name and, optionally, only the ones assigned to the user.")
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Read
@@ -69,7 +77,11 @@ impl LumardTool for ClickUpListTasksTool {
         match self.client.tasks(space, only_mine).await {
             Ok(tasks) => {
                 let tasks: Vec<Value> = tasks.iter().map(summarize_task).collect();
-                let summary = format!("{} tarefa(s) aberta(s) no ClickUp", tasks.len());
+                let summary = trf!(
+                    "{} tarefa(s) aberta(s) no ClickUp",
+                    "{} open task(s) in ClickUp",
+                    tasks.len()
+                );
                 ToolOutcome::ok(json!({ "tasks": tasks }), summary)
             }
             Err(_) => request_failed(),
@@ -87,7 +99,7 @@ impl LumardTool for ClickUpListListsTool {
         "clickup.list_lists"
     }
     fn description(&self) -> &'static str {
-        "Lista as listas do ClickUp (sprints incluídas) com seus ids, necessários para criar tarefas."
+        tr("Lista as listas do ClickUp (sprints incluídas) com seus ids, necessários para criar tarefas.", "Lists the ClickUp lists (sprints included) with their ids, needed to create tasks.")
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Read
@@ -101,7 +113,11 @@ impl LumardTool for ClickUpListListsTool {
     async fn execute(&self, _ctx: &ToolContext, input: Value) -> ToolOutcome {
         match self.client.lists(required_str(&input, "space")).await {
             Ok(lists) => {
-                let summary = format!("{} lista(s) no ClickUp", lists.len());
+                let summary = trf!(
+                    "{} lista(s) no ClickUp",
+                    "{} list(s) in ClickUp",
+                    lists.len()
+                );
                 ToolOutcome::ok(json!({ "lists": lists }), summary)
             }
             Err(_) => request_failed(),
@@ -119,7 +135,7 @@ impl LumardTool for ClickUpCreateTaskTool {
         "clickup.create_task"
     }
     fn description(&self) -> &'static str {
-        "Cria uma tarefa em uma lista do ClickUp (use clickup.list_lists para achar o listId); exige confirmação."
+        tr("Cria uma tarefa em uma lista do ClickUp (use clickup.list_lists para achar o listId); exige confirmação.", "Creates a task in a ClickUp list (use clickup.list_lists to find the listId); requires confirmation.")
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Write
@@ -134,7 +150,10 @@ impl LumardTool for ClickUpCreateTaskTool {
         let (Some(list_id), Some(name)) =
             (required_str(&input, "listId"), required_str(&input, "name"))
         else {
-            return invalid_input("listId e name são obrigatórios.");
+            return invalid_input(tr(
+                "listId e name são obrigatórios.",
+                "listId and name are required.",
+            ));
         };
         let assign_to_me = input
             .get("assignToMe")
@@ -154,7 +173,10 @@ impl LumardTool for ClickUpCreateTaskTool {
         {
             Ok(task) => ToolOutcome::ok(
                 json!({ "task": summarize_task(&task) }),
-                format!("Tarefa criada no ClickUp: {name}"),
+                trf!(
+                    "Tarefa criada no ClickUp: {name}",
+                    "Task created in ClickUp: {name}"
+                ),
             ),
             Err(_) => request_failed(),
         }
@@ -171,7 +193,7 @@ impl LumardTool for ClickUpUpdateTaskStatusTool {
         "clickup.update_task_status"
     }
     fn description(&self) -> &'static str {
-        "Muda o status de uma tarefa do ClickUp (ex.: \"in progress\", \"testes\", \"complete\"); exige confirmação."
+        tr("Muda o status de uma tarefa do ClickUp (ex.: \"in progress\", \"testes\", \"complete\"); exige confirmação.", "Changes the status of a ClickUp task (e.g. \"in progress\", \"testing\", \"complete\"); requires confirmation.")
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Write
@@ -187,12 +209,15 @@ impl LumardTool for ClickUpUpdateTaskStatusTool {
             required_str(&input, "taskId"),
             required_str(&input, "status"),
         ) else {
-            return invalid_input("taskId e status são obrigatórios.");
+            return invalid_input(tr(
+                "taskId e status são obrigatórios.",
+                "taskId and status are required.",
+            ));
         };
         match self.client.update_task_status(task_id, status).await {
             Ok(task) => ToolOutcome::ok(
                 json!({ "task": summarize_task(&task) }),
-                format!("Tarefa movida para {status}"),
+                trf!("Tarefa movida para {status}", "Task moved to {status}"),
             ),
             Err(_) => request_failed(),
         }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t, type MessageKey } from "../i18n/index.js";
 import Ele from "./mascot/Ele.vue";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { FitAddon } from "@xterm/addon-fit";
@@ -27,7 +28,7 @@ const selectedRepoId = ref("");
 const repos = ref<ProjectRepo[]>([]);
 const host = ref<HTMLElement | null>(null);
 const error = ref("");
-const connectionStatus = ref("Desconectado");
+const connectionStatus = ref<MessageKey>("terminal.disconnected");
 const loading = ref(false);
 const selectedTerminal = computed(() => terminals.value.find((item) => item.id === selectedTerminalId.value));
 const selectedProject = computed(() => props.projects.find((item) => item.id === selectedProjectId.value));
@@ -44,7 +45,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${props.coreUrl}${url}`, { ...init, headers: { ...headers(init?.body !== undefined), ...init?.headers } });
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as { message?: string };
-    throw new Error(body.message ?? `Falha na solicitação (${response.status}).`);
+    throw new Error(body.message ?? t("terminal.requestFailed", { status: response.status }));
   }
   return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
@@ -57,7 +58,7 @@ async function loadTerminals() {
     const preferred = props.focusTerminalId || selectedTerminalId.value;
     selectedTerminalId.value = terminals.value.some((item) => item.id === preferred) ? preferred : terminals.value.at(-1)?.id ?? "";
     error.value = "";
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : "Não foi possível carregar os terminais."; }
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : t("terminal.listFailed"); }
   finally { loading.value = false; }
 }
 
@@ -77,7 +78,7 @@ async function createTerminal(kind: TerminalDescriptor["kind"]) {
     const created = await request<TerminalDescriptor>("/v1/terminals", { method: "POST", body: JSON.stringify({ kind, ...(selectedProjectId.value ? { projectId: selectedProjectId.value } : {}), ...(selectedProjectId.value && selectedRepoId.value ? { repoId: selectedRepoId.value } : {}) }) });
     terminals.value.push(created);
     selectedTerminalId.value = created.id;
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : "Não foi possível iniciar o terminal."; }
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : t("terminal.startFailed"); }
   finally { loading.value = false; }
 }
 
@@ -86,7 +87,7 @@ async function closeTerminal(item: TerminalDescriptor) {
     await request<void>(`/v1/terminals/${encodeURIComponent(item.id)}`, { method: "DELETE" });
     terminals.value = terminals.value.filter((candidate) => candidate.id !== item.id);
     if (selectedTerminalId.value === item.id) selectedTerminalId.value = terminals.value.at(-1)?.id ?? "";
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : "Não foi possível encerrar o terminal."; }
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : t("terminal.stopFailed"); }
 }
 
 async function focusHandoff(terminalId: string) {
@@ -133,18 +134,18 @@ async function attachTerminal(item: TerminalDescriptor | undefined) {
   const wsUrl = `${props.coreUrl.replace(/^http/, "ws")}/v1/terminals/${encodeURIComponent(item.id)}/stream`;
   const connection = new WebSocket(wsUrl, [`lumard-token.${props.token}`]);
   socket = connection;
-  connectionStatus.value = "Conectando…";
+  connectionStatus.value = "terminal.connecting";
   connection.onopen = () => {
-    connectionStatus.value = "Conectado";
+    connectionStatus.value = "terminal.connected";
     fitAddon.fit();
     sendControl({ type: "resize", cols: instance.cols, rows: instance.rows });
   };
-  connection.onclose = () => { connectionStatus.value = "Desconectado"; };
-  connection.onerror = () => { connectionStatus.value = "Falha na conexão"; };
+  connection.onclose = () => { connectionStatus.value = "terminal.disconnected"; };
+  connection.onerror = () => { connectionStatus.value = "terminal.connectionFailed"; };
   connection.onmessage = (event) => {
     const message = JSON.parse(event.data) as { type?: string; data?: string; message?: string };
     if (message.type === "output" && typeof message.data === "string") instance.write(message.data);
-    if (message.type === "error") instance.write(`\r\n\x1b[31m${message.message ?? "Erro no terminal."}\x1b[0m\r\n`);
+    if (message.type === "error") instance.write(`\r\n\x1b[31m${message.message ?? t("terminal.error")}\x1b[0m\r\n`);
   };
   inputSubscription = instance.onData((data) => sendControl({ type: "input", data }));
   resizeObserver = new ResizeObserver(() => {
@@ -164,7 +165,7 @@ watch(() => props.focusTerminalId, (id) => {
 watch(() => props.projectId, (id) => { if (id) selectedProjectId.value = id; });
 watch(() => props.enabled, (enabled) => {
   if (enabled) void loadTerminals();
-  else { teardownTerminal(); terminals.value = []; selectedTerminalId.value = ""; connectionStatus.value = "Desativado"; }
+  else { teardownTerminal(); terminals.value = []; selectedTerminalId.value = ""; connectionStatus.value = "terminal.disabled"; }
 });
 
 watch(selectedProjectId, () => { void loadRepos(); });
@@ -175,24 +176,24 @@ onUnmounted(() => teardownTerminal());
 
 <template>
   <div class="section-heading terminal-heading">
-    <label class="terminal-project-picker">Local<select class="select" v-model="selectedProjectId" :disabled="!enabled"><option value="">Scratchpad do Lumard</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select></label>
-    <label v-if="repos.length" class="terminal-project-picker">Repositório<select class="select" v-model="selectedRepoId" :disabled="!enabled"><option value="">Raiz (todos os repos)</option><option v-for="repo in repos" :key="repo.id" :value="repo.id">{{ repo.name }}</option></select></label>
+    <label class="terminal-project-picker">{{ t("terminal.place") }}<select class="select" v-model="selectedProjectId" :disabled="!enabled"><option value="">{{ t("terminal.scratchpad") }}</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select></label>
+    <label v-if="repos.length" class="terminal-project-picker">{{ t("git.repository") }}<select class="select" v-model="selectedRepoId" :disabled="!enabled"><option value="">{{ t("terminal.rootAllRepos") }}</option><option v-for="repo in repos" :key="repo.id" :value="repo.id">{{ repo.name }}</option></select></label>
   </div>
 
-  <div v-if="!enabled" class="empty-panel page-empty"><Ele mood="curious" :size="56" /><strong>Controle local desativado</strong><span>Ative em Configurações para abrir shells e agentes locais.</span></div>
+  <div v-if="!enabled" class="empty-panel page-empty"><Ele mood="curious" :size="56" /><strong>{{ t("terminal.localControlOff") }}</strong><span>{{ t("terminal.localControlHint") }}</span></div>
   <template v-else>
     <AgentDelegateForm :projects="projects" :project-id="selectedProjectId" :repos="repos" :repo-id="selectedRepoId" :agents="availableAgents" @started="refreshRuns" />
     <AgentRunIso v-if="latestRun" :run="latestRun" />
     <AgentRunHistory @view="viewedRun = $event" />
     <AgentRunReview v-if="reviewRun" :run="reviewRun" :available-agents="availableAgents" @changed="refreshRuns" @handed-off="focusHandoff" />
     <div class="terminal-toolbar">
-      <div class="terminal-actions"><button class="panel-action primary-action" type="button" :disabled="loading" @click="createTerminal('shell')"><i class="icon-[lucide--plus]" /> Novo shell</button><button class="panel-action" type="button" :disabled="loading" @click="createTerminal('claude')"><i class="icon-[lucide--code]" /> Claude Code</button><button class="panel-action" type="button" :disabled="loading" @click="createTerminal('codex')"><i class="icon-[lucide--code]" /> Codex</button><button class="panel-action" type="button" :disabled="loading" @click="createTerminal('opencode')"><i class="icon-[lucide--code]" /> OpenCode</button><button class="panel-action" type="button" :disabled="loading" @click="createTerminal('agy')"><i class="icon-[lucide--code]" /> Antigravity</button></div>
-      <span class="terminal-connection" :class="{ connected: connectionStatus === 'Conectado' }"><i class="icon-[lucide--circle]" />{{ connectionStatus }}</span>
+      <div class="terminal-actions"><button class="panel-action primary-action" type="button" :disabled="loading" @click="createTerminal('shell')"><i class="icon-[lucide--plus]" /> {{ t("terminal.newShell") }}</button><button class="panel-action" type="button" :disabled="loading" @click="createTerminal('claude')"><i class="icon-[lucide--code]" /> Claude Code</button><button class="panel-action" type="button" :disabled="loading" @click="createTerminal('codex')"><i class="icon-[lucide--code]" /> Codex</button><button class="panel-action" type="button" :disabled="loading" @click="createTerminal('opencode')"><i class="icon-[lucide--code]" /> OpenCode</button><button class="panel-action" type="button" :disabled="loading" @click="createTerminal('agy')"><i class="icon-[lucide--code]" /> Antigravity</button></div>
+      <span class="terminal-connection" :class="{ connected: connectionStatus === 'terminal.connected' }"><i class="icon-[lucide--circle]" />{{ t(connectionStatus) }}</span>
     </div>
     <p v-if="error" class="page-error">{{ error }}</p>
-    <div v-if="terminals.length" class="terminal-tabs"><div v-for="item in terminals" :key="item.id" :class="['terminal-tab', { active: selectedTerminalId === item.id }] "><button type="button" class="terminal-tab-select" @click="selectedTerminalId = item.id"><span>{{ item.title }}</span><small>{{ projects.find((project) => project.id === item.projectId)?.name ?? 'Scratchpad' }}{{ item.running ? '' : ' · encerrado' }}</small></button><button type="button" class="terminal-tab-close" :aria-label="`Encerrar ${item.title}`" @click="closeTerminal(item)"><i class="icon-[lucide--x]" /></button></div></div>
-    <div v-if="selectedTerminal" ref="host" class="terminal-host" aria-label="Terminal interativo" />
-    <div v-else class="empty-panel page-empty terminal-empty"><Ele mood="curious" :size="56" /><strong>Nenhum terminal aberto</strong><span>Abra uma CLI no scratchpad ou em um projeto.</span></div>
+    <div v-if="terminals.length" class="terminal-tabs"><div v-for="item in terminals" :key="item.id" :class="['terminal-tab', { active: selectedTerminalId === item.id }] "><button type="button" class="terminal-tab-select" @click="selectedTerminalId = item.id"><span>{{ item.title }}</span><small>{{ projects.find((project) => project.id === item.projectId)?.name ?? 'Scratchpad' }}{{ item.running ? '' : t("terminal.endedSuffix") }}</small></button><button type="button" class="terminal-tab-close" :aria-label="t('terminal.endNamed', { title: item.title })" @click="closeTerminal(item)"><i class="icon-[lucide--x]" /></button></div></div>
+    <div v-if="selectedTerminal" ref="host" class="terminal-host" :aria-label="t('terminal.interactive')" />
+    <div v-else class="empty-panel page-empty terminal-empty"><Ele mood="curious" :size="56" /><strong>{{ t("terminal.none") }}</strong><span>{{ t("terminal.noneHint") }}</span></div>
   </template>
 </template>
 

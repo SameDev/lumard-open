@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -122,7 +123,7 @@ pub async fn remote_auth_middleware(
         return refuse(
             StatusCode::FORBIDDEN,
             "FORBIDDEN_NETWORK",
-            "Origem não permitida.",
+            tr("Origem não permitida.", "Origin not allowed."),
         );
     }
     if remote.guard.locked(ip, Instant::now()) {
@@ -130,7 +131,10 @@ pub async fn remote_auth_middleware(
         return refuse(
             StatusCode::TOO_MANY_REQUESTS,
             "LOCKED_OUT",
-            "Muitas tentativas erradas. Tente de novo em alguns minutos.",
+            tr(
+                "Muitas tentativas erradas. Tente de novo em alguns minutos.",
+                "Too many wrong attempts. Try again in a few minutes.",
+            ),
         );
     }
     let authorized =

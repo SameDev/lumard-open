@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use tokio::sync::mpsc;
 
 use crate::audio::{encode_wav, Mic, FRAME_SAMPLES};
@@ -54,17 +55,17 @@ pub async fn run(config: &EarConfig, seconds: u64, label: &str) -> Result<(), St
     let mut number = next_number(&dir, &label);
     let (frames_tx, mut frames) = mpsc::channel::<Vec<i16>>(512);
     let _mic = Mic::start(frames_tx)?;
-    println!("Gravando {seconds} s de \"{label}\" (isto NÃO deve chamar o Lumard). Faça o som de verdade: música tocando, palmas, estalos, conversa com outra pessoa, TV…");
+    println!("{}", trf!("Gravando {seconds} s de \"{label}\" (isto NÃO deve chamar o Lumard). Faça o som de verdade: música tocando, palmas, estalos, conversa com outra pessoa, TV…", "Recording {seconds} s of \"{label}\" (this must NOT call Lumard). Make the real sound: music playing, claps, snaps, talking to someone else, TV…"));
     let total_frames = (seconds * 1_000 / 16) as usize;
     let (mut seen, mut saved, mut skipped) = (0usize, 0usize, 0usize);
     let mut chunk: Vec<i16> = Vec::with_capacity(CHUNK_FRAMES * FRAME_SAMPLES);
     let mut peak = 0f32;
     let mut frames_in_chunk = 0usize;
     while seen < total_frames {
-        let frame = frames
-            .recv()
-            .await
-            .ok_or("o microfone parou de enviar áudio")?;
+        let frame = frames.recv().await.ok_or(tr(
+            "o microfone parou de enviar áudio",
+            "the microphone stopped sending audio",
+        ))?;
         peak = peak.max(frame_rms(&frame));
         chunk.extend_from_slice(&frame);
         frames_in_chunk += 1;
@@ -85,14 +86,22 @@ pub async fn run(config: &EarConfig, seconds: u64, label: &str) -> Result<(), St
         }
         if seen % 625 == 0 {
             println!(
-                "  {} s: {saved} trechos salvos, {skipped} silenciosos descartados",
-                seen / 62
+                "{}",
+                trf!(
+                    "  {} s: {saved} trechos salvos, {skipped} silenciosos descartados",
+                    "  {} s: {saved} excerpts saved, {skipped} silent ones dropped",
+                    seen / 62
+                )
             );
         }
     }
     println!(
-        "Pronto: {saved} trechos de \"{label}\" em {} ({skipped} descartados por silêncio).",
-        dir.display()
+        "{}",
+        trf!(
+            "Pronto: {saved} trechos de \"{label}\" em {} ({skipped} descartados por silêncio).",
+            "Done: {saved} excerpts of \"{label}\" in {} ({skipped} dropped because of silence).",
+            dir.display()
+        )
     );
     Ok(())
 }

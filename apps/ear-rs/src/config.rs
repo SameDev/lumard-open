@@ -1,3 +1,4 @@
+use lumard_language::trf;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -109,8 +110,9 @@ impl EarConfig {
             .ok()
             .filter(|token| !token.is_empty())
             .ok_or_else(|| {
-                format!(
+                trf!(
                     "token do Core não encontrado em {}; o Core já rodou alguma vez?",
+                    "Core token not found in {}; has the Core ever run?",
                     path.display()
                 )
             })

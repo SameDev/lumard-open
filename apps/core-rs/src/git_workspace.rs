@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -212,7 +213,11 @@ fn parse_conflict_regions(content: &str) -> Vec<ConflictRegion> {
 
 pub async fn conflict_hunks(repo: &str, path: &str) -> Result<GitConflictFile, String> {
     if !safe_conflict_path(path) {
-        return Err("Caminho de conflito inválido ou sensível.".to_string());
+        return Err(tr(
+            "Caminho de conflito inválido ou sensível.",
+            "Invalid or sensitive conflict path.",
+        )
+        .to_string());
     }
     let current = status(repo).await?;
     if !current
@@ -220,11 +225,19 @@ pub async fn conflict_hunks(repo: &str, path: &str) -> Result<GitConflictFile, S
         .iter()
         .any(|file| file.path == path && file.conflicted)
     {
-        return Err("Esse arquivo não está mais em conflito.".to_string());
+        return Err(tr(
+            "Esse arquivo não está mais em conflito.",
+            "That file is no longer in conflict.",
+        )
+        .to_string());
     }
     let target = conflict_target(repo, path)?;
-    let content = fs::read_to_string(&target)
-        .map_err(|error| format!("Não consegui ler o arquivo em conflito: {error}"))?;
+    let content = fs::read_to_string(&target).map_err(|error| {
+        trf!(
+            "Não consegui ler o arquivo em conflito: {error}",
+            "Could not read the conflicted file: {error}"
+        )
+    })?;
     let hunks = parse_conflict_regions(&content)
         .into_iter()
         .map(|mut region| {
@@ -248,13 +261,25 @@ pub async fn resolve_conflict_hunk(
     custom: Option<&str>,
 ) -> Result<GitSyncResult, String> {
     if !safe_conflict_path(path) {
-        return Err("Caminho de conflito inválido ou sensível.".to_string());
+        return Err(tr(
+            "Caminho de conflito inválido ou sensível.",
+            "Invalid or sensitive conflict path.",
+        )
+        .to_string());
     }
     if !matches!(choice, "ours" | "theirs" | "custom") {
-        return Err("Escolha inválida; use ours, theirs ou custom.".to_string());
+        return Err(tr(
+            "Escolha inválida; use ours, theirs ou custom.",
+            "Invalid choice; use ours, theirs or custom.",
+        )
+        .to_string());
     }
     if choice == "custom" && custom.is_none_or(|text| text.len() > 50_000) {
-        return Err("O texto do trecho precisa ter até 50 KB.".to_string());
+        return Err(tr(
+            "O texto do trecho precisa ter até 50 KB.",
+            "The hunk text must be up to 50 KB.",
+        )
+        .to_string());
     }
     let current = status(repo).await?;
     if !current
@@ -262,14 +287,26 @@ pub async fn resolve_conflict_hunk(
         .iter()
         .any(|file| file.path == path && file.conflicted)
     {
-        return Err("Esse arquivo não está mais em conflito.".to_string());
+        return Err(tr(
+            "Esse arquivo não está mais em conflito.",
+            "That file is no longer in conflict.",
+        )
+        .to_string());
     }
     let target = conflict_target(repo, path)?;
-    let content = fs::read_to_string(&target)
-        .map_err(|error| format!("Não consegui ler o arquivo em conflito: {error}"))?;
+    let content = fs::read_to_string(&target).map_err(|error| {
+        trf!(
+            "Não consegui ler o arquivo em conflito: {error}",
+            "Could not read the conflicted file: {error}"
+        )
+    })?;
     let regions = parse_conflict_regions(&content);
     let Some(region) = regions.get(index) else {
-        return Err("Esse trecho de conflito mudou; atualize a lista.".to_string());
+        return Err(tr(
+            "Esse trecho de conflito mudou; atualize a lista.",
+            "That conflict hunk changed; refresh the list.",
+        )
+        .to_string());
     };
     let lines: Vec<&str> = content.split_inclusive('\n').collect();
     let replacement = match choice {
@@ -301,18 +338,22 @@ pub async fn resolve_conflict_hunk(
         false
     };
     Ok(GitSyncResult {
-        output: format!(
+        output: trf!(
             "Trecho {} resolvido escolhendo {}. {}{}",
+            "Hunk {} resolved by picking {}. {}{}",
             index + 1,
             if choice == "ours" {
-                "nosso lado"
+                tr("nosso lado", "our side")
             } else {
-                "lado deles"
+                tr("lado deles", "their side")
             },
             if staged {
-                "Arquivo resolvido e staged. "
+                tr("Arquivo resolvido e staged. ", "File resolved and staged. ")
             } else {
-                "Ainda há conflitos neste arquivo. "
+                tr(
+                    "Ainda há conflitos neste arquivo. ",
+                    "There are still conflicts in this file. ",
+                )
             },
             format_args!("Backup: {}", backup.display())
         ),
@@ -361,7 +402,7 @@ fn is_safe_relative(path: &str) -> bool {
 fn check_paths(paths: &[String]) -> Result<(), String> {
     for path in paths {
         if !is_safe_relative(path) {
-            return Err("Caminho inválido.".to_string());
+            return Err(tr("Caminho inválido.", "Invalid path.").to_string());
         }
     }
     Ok(())
@@ -369,10 +410,11 @@ fn check_paths(paths: &[String]) -> Result<(), String> {
 
 fn check_not_sensitive(paths: &[String]) -> Result<(), String> {
     if paths.iter().any(|path| is_sensitive(Path::new(path))) {
-        return Err(
-            "Esse arquivo guarda segredos ou metadados do Git e não pode ser adicionado por aqui."
-                .to_string(),
-        );
+        return Err(tr(
+            "Esse arquivo guarda segredos ou metadados do Git e não pode ser adicionado por aqui.",
+            "That file holds secrets or Git metadata and cannot be added from here.",
+        )
+        .to_string());
     }
     Ok(())
 }
@@ -384,16 +426,26 @@ pub fn safe_conflict_path(path: &str) -> bool {
 fn conflict_target(repo: &str, path: &str) -> Result<PathBuf, String> {
     let root = fs::canonicalize(repo).map_err(|error| error.to_string())?;
     let target = root.join(path);
-    let metadata = fs::symlink_metadata(&target)
-        .map_err(|error| format!("Não consegui acessar o arquivo em conflito: {error}"))?;
+    let metadata = fs::symlink_metadata(&target).map_err(|error| {
+        trf!(
+            "Não consegui acessar o arquivo em conflito: {error}",
+            "Could not access the conflicted file: {error}"
+        )
+    })?;
     if metadata.file_type().is_symlink() || !metadata.is_file() {
-        return Err(
-            "O caminho de conflito precisa ser um arquivo regular, sem symlink.".to_string(),
-        );
+        return Err(tr(
+            "O caminho de conflito precisa ser um arquivo regular, sem symlink.",
+            "The conflict path must be a regular file, not a symlink.",
+        )
+        .to_string());
     }
     let canonical = fs::canonicalize(&target).map_err(|error| error.to_string())?;
     if !canonical.starts_with(&root) {
-        return Err("O arquivo de conflito saiu da raiz do repositório.".to_string());
+        return Err(tr(
+            "O arquivo de conflito saiu da raiz do repositório.",
+            "The conflicted file left the repository root.",
+        )
+        .to_string());
     }
     Ok(canonical)
 }
@@ -599,37 +651,74 @@ pub async fn status(repo: &str) -> Result<GitStatus, String> {
 fn resolve_tree_path(repo: &Path, relative: &str, allow_root: bool) -> Result<PathBuf, String> {
     let relative = relative.trim();
     if relative.is_empty() && allow_root {
-        return fs::canonicalize(repo).map_err(|_| "Caminho de repositório inválido.".to_string());
+        return fs::canonicalize(repo).map_err(|_| {
+            tr(
+                "Caminho de repositório inválido.",
+                "Invalid repository path.",
+            )
+            .to_string()
+        });
     }
     if relative.len() > 1_000 || relative.contains('\0') {
-        return Err("Caminho inválido.".to_string());
+        return Err(tr("Caminho inválido.", "Invalid path.").to_string());
     }
     let relative_path = Path::new(relative);
     if !is_safe_relative(relative) || is_sensitive(relative_path) {
-        return Err("Esse caminho é inválido ou guarda segredos.".to_string());
+        return Err(tr(
+            "Esse caminho é inválido ou guarda segredos.",
+            "That path is invalid or holds secrets.",
+        )
+        .to_string());
     }
-    let root =
-        fs::canonicalize(repo).map_err(|_| "Caminho de repositório inválido.".to_string())?;
+    let root = fs::canonicalize(repo).map_err(|_| {
+        tr(
+            "Caminho de repositório inválido.",
+            "Invalid repository path.",
+        )
+        .to_string()
+    })?;
     let mut current = root.clone();
     for component in relative_path.components() {
         let Component::Normal(name) = component else {
-            return Err("Caminho inválido.".to_string());
+            return Err(tr("Caminho inválido.", "Invalid path.").to_string());
         };
         current.push(name);
-        let metadata = fs::symlink_metadata(&current)
-            .map_err(|_| "Caminho inexistente ou inacessível.".to_string())?;
+        let metadata = fs::symlink_metadata(&current).map_err(|_| {
+            tr(
+                "Caminho inexistente ou inacessível.",
+                "Path missing or not accessible.",
+            )
+            .to_string()
+        })?;
         if metadata.file_type().is_symlink() {
-            return Err("Links simbólicos não podem ser abertos pela árvore.".to_string());
+            return Err(tr(
+                "Links simbólicos não podem ser abertos pela árvore.",
+                "Symbolic links cannot be opened from the tree.",
+            )
+            .to_string());
         }
     }
-    let resolved = fs::canonicalize(root.join(relative_path))
-        .map_err(|_| "Caminho inexistente ou inacessível.".to_string())?;
+    let resolved = fs::canonicalize(root.join(relative_path)).map_err(|_| {
+        tr(
+            "Caminho inexistente ou inacessível.",
+            "Path missing or not accessible.",
+        )
+        .to_string()
+    })?;
     if !resolved.starts_with(&root) {
-        return Err("O caminho sai da pasta do repositório.".to_string());
+        return Err(tr(
+            "O caminho sai da pasta do repositório.",
+            "The path leaves the repository folder.",
+        )
+        .to_string());
     }
     let inside = resolved.strip_prefix(&root).unwrap_or(&resolved);
     if is_sensitive(inside) {
-        return Err("Esse caminho guarda segredos e fica fora do alcance.".to_string());
+        return Err(tr(
+            "Esse caminho guarda segredos e fica fora do alcance.",
+            "That path holds secrets and is out of reach.",
+        )
+        .to_string());
     }
     Ok(resolved)
 }
@@ -637,17 +726,24 @@ fn resolve_tree_path(repo: &Path, relative: &str, allow_root: bool) -> Result<Pa
 /// Lists one directory at a time. Symlinks are shown but never traversed, and
 /// every returned path stays under the selected repository.
 pub async fn tree(repo: &str, relative: &str) -> Result<GitTree, String> {
-    let root =
-        fs::canonicalize(repo).map_err(|_| "Caminho de repositório inválido.".to_string())?;
+    let root = fs::canonicalize(repo).map_err(|_| {
+        tr(
+            "Caminho de repositório inválido.",
+            "Invalid repository path.",
+        )
+        .to_string()
+    })?;
     let dir = resolve_tree_path(&root, relative, true)?;
     if !dir.is_dir() {
-        return Err("O caminho não é uma pasta.".to_string());
+        return Err(tr("O caminho não é uma pasta.", "The path is not a folder.").to_string());
     }
     let inside = dir.strip_prefix(&root).unwrap_or(Path::new(""));
     let dir_name = if inside.as_os_str().is_empty() {
         "."
     } else {
-        inside.to_str().ok_or("Caminho inválido.")?
+        inside
+            .to_str()
+            .ok_or(tr("Caminho inválido.", "Invalid path."))?
     };
 
     let status = status(repo).await?;
@@ -681,9 +777,20 @@ pub async fn tree(repo: &str, relative: &str) -> Result<GitTree, String> {
 
     let mut entries = Vec::new();
     let mut truncated = false;
-    for item in fs::read_dir(&dir).map_err(|_| "Não foi possível listar esta pasta.".to_string())?
-    {
-        let item = item.map_err(|_| "Não foi possível ler esta pasta.".to_string())?;
+    for item in fs::read_dir(&dir).map_err(|_| {
+        tr(
+            "Não foi possível listar esta pasta.",
+            "Could not list this folder.",
+        )
+        .to_string()
+    })? {
+        let item = item.map_err(|_| {
+            tr(
+                "Não foi possível ler esta pasta.",
+                "Could not read this folder.",
+            )
+            .to_string()
+        })?;
         let name = item.file_name().to_string_lossy().into_owned();
         let relative_path = if inside.as_os_str().is_empty() {
             name.clone()
@@ -694,9 +801,13 @@ pub async fn tree(repo: &str, relative: &str) -> Result<GitTree, String> {
         if is_sensitive(path) {
             continue;
         }
-        let metadata = item
-            .file_type()
-            .map_err(|_| "Não foi possível ler esta pasta.".to_string())?;
+        let metadata = item.file_type().map_err(|_| {
+            tr(
+                "Não foi possível ler esta pasta.",
+                "Could not read this folder.",
+            )
+            .to_string()
+        })?;
         let kind = if metadata.is_dir() {
             "directory"
         } else if metadata.is_file() {
@@ -747,19 +858,49 @@ pub async fn tree(repo: &str, relative: &str) -> Result<GitTree, String> {
 /// Reads a small UTF-8 file after path and secret checks, redacting sensitive
 /// values before returning it to the desktop or CLI.
 pub async fn preview(repo: &str, relative: &str) -> Result<GitPreview, String> {
-    let root =
-        fs::canonicalize(repo).map_err(|_| "Caminho de repositório inválido.".to_string())?;
+    let root = fs::canonicalize(repo).map_err(|_| {
+        tr(
+            "Caminho de repositório inválido.",
+            "Invalid repository path.",
+        )
+        .to_string()
+    })?;
     let path = resolve_tree_path(&root, relative, false)?;
-    let metadata =
-        fs::metadata(&path).map_err(|_| "Arquivo inexistente ou inacessível.".to_string())?;
+    let metadata = fs::metadata(&path).map_err(|_| {
+        tr(
+            "Arquivo inexistente ou inacessível.",
+            "File missing or not accessible.",
+        )
+        .to_string()
+    })?;
     if !metadata.is_file() || metadata.len() > PREVIEW_MAX_BYTES as u64 {
-        return Err("O preview aceita apenas arquivos de até 200 KB.".to_string());
+        return Err(tr(
+            "O preview aceita apenas arquivos de até 200 KB.",
+            "The preview only takes files up to 200 KB.",
+        )
+        .to_string());
     }
-    let raw = fs::read(&path).map_err(|_| "Não foi possível ler este arquivo.".to_string())?;
+    let raw = fs::read(&path).map_err(|_| {
+        tr(
+            "Não foi possível ler este arquivo.",
+            "Could not read this file.",
+        )
+        .to_string()
+    })?;
     if raw.contains(&0) {
-        return Err("Não é possível pré-visualizar um arquivo binário.".to_string());
+        return Err(tr(
+            "Não é possível pré-visualizar um arquivo binário.",
+            "A binary file cannot be previewed.",
+        )
+        .to_string());
     }
-    let text = String::from_utf8(raw).map_err(|_| "O arquivo não é texto UTF-8.".to_string())?;
+    let text = String::from_utf8(raw).map_err(|_| {
+        tr(
+            "O arquivo não é texto UTF-8.",
+            "The file is not UTF-8 text.",
+        )
+        .to_string()
+    })?;
     let redacted = redact_sensitive_text(&text);
     let truncated = redacted.len() > PREVIEW_MAX_BYTES;
     let mut end = redacted.len().min(PREVIEW_MAX_BYTES);
@@ -790,7 +931,11 @@ fn clip(text: String) -> (String, bool) {
 
 fn as_added_lines(content: &str) -> String {
     let lines: Vec<&str> = content.lines().collect();
-    let mut diff = format!("novo arquivo ({} linhas)\n", lines.len());
+    let mut diff = trf!(
+        "novo arquivo ({} linhas)\n",
+        "new file ({} lines)\n",
+        lines.len()
+    );
     for line in lines {
         diff.push('+');
         diff.push_str(line);
@@ -802,26 +947,39 @@ fn as_added_lines(content: &str) -> String {
 pub async fn diff(repo: &str, path: &str, staged: bool) -> Result<GitDiff, String> {
     check_paths(&[path.to_string()])?;
     if is_sensitive(Path::new(path)) {
-        return Err("Esse arquivo guarda segredos e fica fora do alcance.".to_string());
+        return Err(tr(
+            "Esse arquivo guarda segredos e fica fora do alcance.",
+            "That file holds secrets and is out of reach.",
+        )
+        .to_string());
     }
     let current = status(repo).await?;
     let Some(file) = current.files.iter().find(|file| file.path == path) else {
-        return Err("Este arquivo não tem mudanças.".to_string());
+        return Err(tr(
+            "Este arquivo não tem mudanças.",
+            "This file has no changes.",
+        )
+        .to_string());
     };
     let raw = if file.untracked {
         let root = std::fs::canonicalize(repo).map_err(|error| error.to_string())?;
-        let target = std::fs::canonicalize(root.join(path))
-            .map_err(|_| "O arquivo não existe mais.".to_string())?;
+        let target = std::fs::canonicalize(root.join(path)).map_err(|_| {
+            tr("O arquivo não existe mais.", "The file no longer exists.").to_string()
+        })?;
         if !target.starts_with(&root) {
-            return Err("Caminho inválido.".to_string());
+            return Err(tr("Caminho inválido.", "Invalid path.").to_string());
         }
         let metadata = std::fs::metadata(&target).map_err(|error| error.to_string())?;
         if metadata.len() > MAX_UNTRACKED_BYTES {
-            "arquivo grande demais para o preview".to_string()
+            tr(
+                "arquivo grande demais para o preview",
+                "file too large for the preview",
+            )
+            .to_string()
         } else {
             match String::from_utf8(std::fs::read(&target).map_err(|error| error.to_string())?) {
                 Ok(text) => as_added_lines(&text),
-                Err(_) => "arquivo binário".to_string(),
+                Err(_) => tr("arquivo binário", "binary file").to_string(),
             }
         }
     } else if staged {
@@ -892,8 +1050,9 @@ async fn run_pathspec(repo: &str, base: &[&str], paths: &[String]) -> Result<(),
 fn validate_message(message: &str) -> Result<String, String> {
     let message = message.trim();
     if message.is_empty() || message.chars().count() > MAX_MESSAGE_CHARS || message.contains('\0') {
-        return Err(format!(
-            "A mensagem deve ter entre 1 e {MAX_MESSAGE_CHARS} caracteres."
+        return Err(trf!(
+            "A mensagem deve ter entre 1 e {MAX_MESSAGE_CHARS} caracteres.",
+            "The message must have between 1 and {MAX_MESSAGE_CHARS} characters."
         ));
     }
     Ok(message.to_string())
@@ -905,10 +1064,18 @@ pub async fn commit(repo: &str, message: &str) -> Result<GitCommit, String> {
     let message = validate_message(message)?;
     let current = status(repo).await?;
     if current.files.iter().any(|file| file.conflicted) {
-        return Err("Há conflitos sem resolver neste repositório.".to_string());
+        return Err(tr(
+            "Há conflitos sem resolver neste repositório.",
+            "There are unresolved conflicts in this repository.",
+        )
+        .to_string());
     }
     if !current.files.iter().any(|file| file.staged) {
-        return Err("Nada na área de stage para commitar.".to_string());
+        return Err(tr(
+            "Nada na área de stage para commitar.",
+            "Nothing staged to commit.",
+        )
+        .to_string());
     }
     git(repo, &["commit", "-m", &message], COMMIT_TIMEOUT).await?;
     let summary = git(repo, &["log", "-1", "--format=%h%x00%s"], READ_TIMEOUT).await?;
@@ -1000,7 +1167,7 @@ pub fn parse_name_status(raw: &str) -> Vec<GitCommitFile> {
 
 pub async fn commit_files(repo: &str, hash: &str) -> Result<GitCommitFiles, String> {
     if !is_commit_hash(hash) {
-        return Err("Hash de commit inválido.".to_string());
+        return Err(tr("Hash de commit inválido.", "Invalid commit hash.").to_string());
     }
     let raw = git(
         repo,
@@ -1023,11 +1190,15 @@ pub async fn commit_files(repo: &str, hash: &str) -> Result<GitCommitFiles, Stri
 
 pub async fn commit_diff(repo: &str, hash: &str, path: &str) -> Result<GitDiff, String> {
     if !is_commit_hash(hash) {
-        return Err("Hash de commit inválido.".to_string());
+        return Err(tr("Hash de commit inválido.", "Invalid commit hash.").to_string());
     }
     check_paths(&[path.to_string()])?;
     if is_sensitive(Path::new(path)) {
-        return Err("Esse arquivo guarda segredos e fica fora do alcance.".to_string());
+        return Err(tr(
+            "Esse arquivo guarda segredos e fica fora do alcance.",
+            "That file holds secrets and is out of reach.",
+        )
+        .to_string());
     }
     let raw = git(
         repo,
@@ -1046,12 +1217,12 @@ pub async fn commit_diff(repo: &str, hash: &str, path: &str) -> Result<GitDiff, 
 async fn valid_branch_name(repo: &str, name: &str) -> Result<(), String> {
     let name = name.trim();
     if name.is_empty() || name.len() > 200 || name.contains('\0') || name.starts_with('-') {
-        return Err("Nome de branch inválido.".to_string());
+        return Err(tr("Nome de branch inválido.", "Invalid branch name.").to_string());
     }
     git(repo, &["check-ref-format", "--branch", name], READ_TIMEOUT)
         .await
         .map(|_| ())
-        .map_err(|_| "Nome de branch inválido.".to_string())
+        .map_err(|_| tr("Nome de branch inválido.", "Invalid branch name.").to_string())
 }
 
 pub async fn branches(repo: &str) -> Result<Vec<GitBranch>, String> {
@@ -1092,7 +1263,11 @@ pub async fn switch_branch(repo: &str, name: &str) -> Result<(), String> {
         .iter()
         .any(|branch| branch.name == name)
     {
-        return Err("Essa branch não existe neste repositório.".to_string());
+        return Err(tr(
+            "Essa branch não existe neste repositório.",
+            "That branch does not exist in this repository.",
+        )
+        .to_string());
     }
     git(repo, &["switch", name], READ_TIMEOUT).await.map(|_| ())
 }
@@ -1116,10 +1291,18 @@ pub async fn fetch(repo: &str) -> Result<GitSyncResult, String> {
 pub async fn pull(repo: &str) -> Result<GitSyncResult, String> {
     let current = status(repo).await?;
     if current.detached || current.branch.is_none() {
-        return Err("Não há branch atual para atualizar.".to_string());
+        return Err(tr(
+            "Não há branch atual para atualizar.",
+            "There is no current branch to update.",
+        )
+        .to_string());
     }
     if current.upstream.is_none() {
-        return Err("A branch atual não tem upstream configurado.".to_string());
+        return Err(tr(
+            "A branch atual não tem upstream configurado.",
+            "The current branch has no upstream configured.",
+        )
+        .to_string());
     }
     git(repo, &["pull", "--ff-only"], NETWORK_TIMEOUT)
         .await
@@ -1133,14 +1316,24 @@ pub async fn pull(repo: &str) -> Result<GitSyncResult, String> {
 pub async fn push(repo: &str) -> Result<GitSyncResult, String> {
     let current = status(repo).await?;
     let Some(branch) = current.branch.clone().filter(|_| !current.detached) else {
-        return Err("Não há branch atual para enviar.".to_string());
+        return Err(tr(
+            "Não há branch atual para enviar.",
+            "There is no current branch to push.",
+        )
+        .to_string());
     };
     let output = if current.upstream.is_some() {
         git(repo, &["push"], NETWORK_TIMEOUT).await?
     } else {
         git(repo, &["remote", "get-url", "origin"], READ_TIMEOUT)
             .await
-            .map_err(|_| "Não há remote origin para publicar a branch.".to_string())?;
+            .map_err(|_| {
+                tr(
+                    "Não há remote origin para publicar a branch.",
+                    "There is no origin remote to publish the branch.",
+                )
+                .to_string()
+            })?;
         git(
             repo,
             &["push", "--set-upstream", "origin", &branch],
@@ -1156,7 +1349,11 @@ pub async fn push(repo: &str) -> Result<GitSyncResult, String> {
 pub async fn operation_action(repo: &str, action: &str) -> Result<GitSyncResult, String> {
     let current = status(repo).await?;
     let Some(operation) = current.operation.as_deref() else {
-        return Err("Não há merge ou rebase em andamento.".into());
+        return Err(tr(
+            "Não há merge ou rebase em andamento.",
+            "There is no merge or rebase in progress.",
+        )
+        .into());
     };
     let args: &[&str] = match (action, operation) {
         ("continue", "merge") => &["-c", "core.editor=true", "merge", "--continue"],
@@ -1167,7 +1364,13 @@ pub async fn operation_action(repo: &str, action: &str) -> Result<GitSyncResult,
         ("abort", "rebase") => &["rebase", "--abort"],
         ("abort", "cherry-pick") => &["cherry-pick", "--abort"],
         ("abort", "revert") => &["revert", "--abort"],
-        _ => return Err("Ação inválida para a operação Git atual.".into()),
+        _ => {
+            return Err(tr(
+                "Ação inválida para a operação Git atual.",
+                "Invalid action for the current Git operation.",
+            )
+            .into())
+        }
     };
     git(repo, args, COMMIT_TIMEOUT)
         .await
@@ -1204,12 +1407,20 @@ fn backup_dir() -> PathBuf {
 fn copy_backup_file(repo: &Path, backup: &Path, relative: &str) -> Result<(), String> {
     let relative_path = Path::new(relative);
     if !is_safe_relative(relative) || is_sensitive(relative_path) {
-        return Err("O descarte inclui caminho inválido ou sensível; nada foi apagado.".into());
+        return Err(tr(
+            "O descarte inclui caminho inválido ou sensível; nada foi apagado.",
+            "The discard includes an invalid or sensitive path; nothing was deleted.",
+        )
+        .into());
     }
     let source = repo.join(relative_path);
     let metadata = fs::symlink_metadata(&source).map_err(|error| error.to_string())?;
     if metadata.file_type().is_symlink() {
-        return Err("O descarte inclui link simbólico; nada foi apagado.".into());
+        return Err(tr(
+            "O descarte inclui link simbólico; nada foi apagado.",
+            "The discard includes a symbolic link; nothing was deleted.",
+        )
+        .into());
     }
     if metadata.is_file() {
         let target = backup.join("files").join(relative_path);
@@ -1231,11 +1442,19 @@ fn copy_backup_file(repo: &Path, backup: &Path, relative: &str) -> Result<(), St
 pub async fn discard(repo: &str) -> Result<GitSyncResult, String> {
     let current = status(repo).await?;
     if current.operation.is_some() {
-        return Err("Finalize ou aborte o merge/rebase antes de descartar.".into());
+        return Err(tr(
+            "Finalize ou aborte o merge/rebase antes de descartar.",
+            "Finish or abort the merge/rebase before discarding.",
+        )
+        .into());
     }
     if current.files.is_empty() {
         return Ok(GitSyncResult {
-            output: "Não havia mudanças para descartar.".into(),
+            output: tr(
+                "Não havia mudanças para descartar.",
+                "There were no changes to discard.",
+            )
+            .into(),
         });
     }
     let root = fs::canonicalize(repo).map_err(|error| error.to_string())?;
@@ -1255,8 +1474,9 @@ pub async fn discard(repo: &str) -> Result<GitSyncResult, String> {
     git(repo, &["reset", "--hard", "HEAD"], COMMIT_TIMEOUT).await?;
     git(repo, &["clean", "-fd"], COMMIT_TIMEOUT).await?;
     Ok(GitSyncResult {
-        output: format!(
+        output: trf!(
             "Mudanças descartadas. Backup recuperável em {}",
+            "Changes discarded. Recoverable backup in {}",
             backup.display()
         ),
     })
@@ -1264,7 +1484,10 @@ pub async fn discard(repo: &str) -> Result<GitSyncResult, String> {
 
 pub fn conflict_context(repo: &str, status: &GitStatus) -> String {
     let root = Path::new(repo);
-    let mut context = String::from("Arquivos em conflito e conteúdo com marcadores atuais:\n");
+    let mut context = String::from(tr(
+        "Arquivos em conflito e conteúdo com marcadores atuais:\n",
+        "Conflicted files and content with the current markers:\n",
+    ));
     for file in status.files.iter().filter(|file| file.conflicted) {
         if is_sensitive(Path::new(&file.path)) || !is_safe_relative(&file.path) {
             continue;

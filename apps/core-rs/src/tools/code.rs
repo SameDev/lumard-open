@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -28,7 +29,12 @@ const RUN_DEFAULT_SECONDS: u64 = 180;
 const RUN_MAX_SECONDS: u64 = 540;
 const RUN_MAX_ARGS: usize = 12;
 const RUN_MAX_ARG_CHARS: usize = 200;
-const PROJECT_PARAM: &str = "id, slug ou nome do projeto cadastrado";
+fn project_param() -> &'static str {
+    tr(
+        "id, slug ou nome do projeto cadastrado",
+        "id, slug or name of the registered project",
+    )
+}
 
 pub struct CodeReadTool {
     pub db: Db,
@@ -74,7 +80,10 @@ fn project_root(db: &Db, project: &str) -> Result<PathBuf, ToolOutcome> {
     let Some(path) = path else {
         return Err(failure(
             "PROJECT_NOT_FOUND",
-            "Projeto não cadastrado. Peça o nome de um projeto existente.",
+            tr(
+                "Projeto não cadastrado. Peça o nome de um projeto existente.",
+                "Project not registered. Ask for the name of an existing project.",
+            ),
         ));
     };
     validate_project_path(&path)
@@ -82,7 +91,10 @@ fn project_root(db: &Db, project: &str) -> Result<PathBuf, ToolOutcome> {
         .map_err(|_| {
             failure(
                 "PROJECT_PATH_NOT_ALLOWED",
-                "O caminho do projeto não é válido.",
+                tr(
+                    "O caminho do projeto não é válido.",
+                    "The project path is not valid.",
+                ),
             )
         })
 }
@@ -114,34 +126,49 @@ fn resolve_in_project(root: &Path, relative: &str) -> Result<PathBuf, ToolOutcom
     if relative.is_empty() || relative.len() > 1_000 || relative.contains('\0') {
         return Err(failure(
             "CODE_PATH_INVALID",
-            "Informe um caminho relativo ao projeto.",
+            tr(
+                "Informe um caminho relativo ao projeto.",
+                "Give a path relative to the project.",
+            ),
         ));
     }
     let relative_path = Path::new(relative);
     if relative_path.is_absolute() {
         return Err(failure(
             "CODE_PATH_INVALID",
-            "Use caminho relativo ao projeto.",
+            tr(
+                "Use caminho relativo ao projeto.",
+                "Use a path relative to the project.",
+            ),
         ));
     }
     if is_sensitive(relative_path) {
         return Err(failure(
             "CODE_PATH_SENSITIVE",
-            "Esse arquivo guarda segredos ou metadados do Git e fica fora do alcance.",
+            tr(
+                "Esse arquivo guarda segredos ou metadados do Git e fica fora do alcance.",
+                "That file holds secrets or Git metadata and is out of reach.",
+            ),
         ));
     }
     let resolved = validate_allowed_path(&root.join(relative_path), &[root.to_path_buf()])
         .map_err(|_| {
             failure(
                 "CODE_PATH_OUTSIDE_PROJECT",
-                "O caminho sai da pasta do projeto.",
+                tr(
+                    "O caminho sai da pasta do projeto.",
+                    "The path leaves the project folder.",
+                ),
             )
         })?;
     let inside = resolved.strip_prefix(root).unwrap_or(&resolved);
     if is_sensitive(inside) {
         return Err(failure(
             "CODE_PATH_SENSITIVE",
-            "Esse arquivo guarda segredos ou metadados do Git e fica fora do alcance.",
+            tr(
+                "Esse arquivo guarda segredos ou metadados do Git e fica fora do alcance.",
+                "That file holds secrets or Git metadata and is out of reach.",
+            ),
         ));
     }
     Ok(resolved)
@@ -177,8 +204,8 @@ async fn run_capture(
         .stderr(std::process::Stdio::piped())
         .kill_on_drop(true);
     let mut child = command.spawn().map_err(|error| error.to_string())?;
-    let mut stdout = child.stdout.take().ok_or("sem stdout")?;
-    let mut stderr = child.stderr.take().ok_or("sem stderr")?;
+    let mut stdout = child.stdout.take().ok_or(tr("sem stdout", "no stdout"))?;
+    let mut stderr = child.stderr.take().ok_or(tr("sem stderr", "no stderr"))?;
     let read_out = tokio::spawn(async move {
         let mut buffer = Vec::new();
         let _ = (&mut stdout).take(2_000_000).read_to_end(&mut buffer).await;
@@ -226,7 +253,7 @@ impl LumardTool for CodeReadTool {
     }
 
     fn description(&self) -> &'static str {
-        "Lê um arquivo de código de um projeto cadastrado, com números de linha. Caminho relativo ao projeto; offset/limit escolhem o trecho. Arquivos de segredo (.env, chaves, .git) ficam fora do alcance."
+        tr("Lê um arquivo de código de um projeto cadastrado, com números de linha. Caminho relativo ao projeto; offset/limit escolhem o trecho. Arquivos de segredo (.env, chaves, .git) ficam fora do alcance.", "Reads a code file of a registered project, with line numbers. Path relative to the project; offset/limit pick the excerpt. Secret files (.env, keys, .git) are out of reach.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -249,9 +276,9 @@ impl LumardTool for CodeReadTool {
         json!({
             "type": "object",
             "properties": {
-                "project": { "type": "string", "description": PROJECT_PARAM },
+                "project": { "type": "string", "description": project_param() },
                 "path": { "type": "string", "maxLength": 1000 },
-                "offset": { "type": "integer", "minimum": 1, "description": "primeira linha (padrão 1)" },
+                "offset": { "type": "integer", "minimum": 1, "description": tr("primeira linha (padrão 1)", "first line (default 1)") },
                 "limit": { "type": "integer", "minimum": 1, "maximum": READ_MAX_LINES }
             },
             "required": ["project", "path"],
@@ -276,12 +303,21 @@ impl LumardTool for CodeReadTool {
             _ => {
                 return failure(
                     "CODE_READ_FAILED",
-                    "Arquivo inexistente, grande demais ou inválido.",
+                    tr(
+                        "Arquivo inexistente, grande demais ou inválido.",
+                        "File missing, too large or invalid.",
+                    ),
                 )
             }
         }
         let Ok(raw) = tokio::fs::read_to_string(&path).await else {
-            return failure("CODE_READ_FAILED", "Não é um arquivo de texto legível.");
+            return failure(
+                "CODE_READ_FAILED",
+                tr(
+                    "Não é um arquivo de texto legível.",
+                    "Not a readable text file.",
+                ),
+            );
         };
         let offset = input
             .get("offset")
@@ -314,7 +350,12 @@ impl LumardTool for CodeReadTool {
                 "linesShown": shown,
                 "truncated": clipped || offset - 1 + shown < total,
             }),
-            format!("Lido {} ({} linhas)", relative.display(), shown),
+            trf!(
+                "Lido {} ({} linhas)",
+                "Read {} ({} lines)",
+                relative.display(),
+                shown
+            ),
         )
     }
 }
@@ -326,7 +367,7 @@ impl LumardTool for CodeSearchTool {
     }
 
     fn description(&self) -> &'static str {
-        "Procura um texto (regex) nos arquivos versionados de um projeto cadastrado, ou lista arquivos por nome. Respeita o .gitignore; nunca entra em arquivos de segredo."
+        tr("Procura um texto (regex) nos arquivos versionados de um projeto cadastrado, ou lista arquivos por nome. Respeita o .gitignore; nunca entra em arquivos de segredo.", "Searches a text (regex) in the versioned files of a registered project, or lists files by name. Respects .gitignore; never goes into secret files.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -349,10 +390,10 @@ impl LumardTool for CodeSearchTool {
         json!({
             "type": "object",
             "properties": {
-                "project": { "type": "string", "description": PROJECT_PARAM },
-                "pattern": { "type": "string", "maxLength": 300, "description": "regex a procurar no conteúdo" },
-                "files": { "type": "string", "maxLength": 200, "description": "em vez de conteúdo, lista arquivos cujo caminho contém este trecho" },
-                "glob": { "type": "string", "maxLength": 100, "description": "restringe o conteúdo a um padrão de caminho, ex.: *.rs" }
+                "project": { "type": "string", "description": project_param() },
+                "pattern": { "type": "string", "maxLength": 300, "description": tr("regex a procurar no conteúdo", "regex to look for in the content") },
+                "files": { "type": "string", "maxLength": 200, "description": tr("em vez de conteúdo, lista arquivos cujo caminho contém este trecho", "instead of content, lists files whose path contains this text") },
+                "glob": { "type": "string", "maxLength": 100, "description": tr("restringe o conteúdo a um padrão de caminho, ex.: *.rs", "restricts the content to a path pattern, e.g. *.rs") }
             },
             "required": ["project"],
             "additionalProperties": false
@@ -405,7 +446,10 @@ impl LumardTool for CodeSearchTool {
                 args.push(".".into());
             }
         } else {
-            return failure("INVALID_TOOL_INPUT", "Informe pattern ou files.");
+            return failure(
+                "INVALID_TOOL_INPUT",
+                tr("Informe pattern ou files.", "Give pattern or files."),
+            );
         }
         args.extend(exclusions.iter().map(|value| value.to_string()));
         let mut full = vec!["-C".to_string(), root.to_string_lossy().into_owned()];
@@ -428,9 +472,15 @@ impl LumardTool for CodeSearchTool {
             }
             Ok((_, output, _)) => {
                 let (message, _) = tail(&output, 400);
-                failure("CODE_SEARCH_FAILED", format!("Busca falhou: {message}"))
+                failure(
+                    "CODE_SEARCH_FAILED",
+                    trf!("Busca falhou: {message}", "Search failed: {message}"),
+                )
             }
-            Err(error) => failure("CODE_SEARCH_FAILED", format!("Busca falhou: {error}")),
+            Err(error) => failure(
+                "CODE_SEARCH_FAILED",
+                trf!("Busca falhou: {error}", "Search failed: {error}"),
+            ),
         }
     }
 }
@@ -442,7 +492,7 @@ impl LumardTool for CodeEditTool {
     }
 
     fn description(&self) -> &'static str {
-        "Edita um arquivo de código de um projeto cadastrado trocando um trecho exato (oldString → newString). oldString precisa existir uma única vez (ou use replaceAll). Com oldString vazio e arquivo inexistente, cria o arquivo com newString. Leia o trecho com code.read antes. Nunca comita."
+        tr("Edita um arquivo de código de um projeto cadastrado trocando um trecho exato (oldString → newString). oldString precisa existir uma única vez (ou use replaceAll). Com oldString vazio e arquivo inexistente, cria o arquivo com newString. Leia o trecho com code.read antes. Nunca comita.", "Edits a code file of a registered project by replacing an exact excerpt (oldString → newString). oldString must exist exactly once (or use replaceAll). With an empty oldString and a missing file, creates the file with newString. Read the excerpt with code.read first. Never commits.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -465,7 +515,7 @@ impl LumardTool for CodeEditTool {
         json!({
             "type": "object",
             "properties": {
-                "project": { "type": "string", "description": PROJECT_PARAM },
+                "project": { "type": "string", "description": project_param() },
                 "path": { "type": "string", "maxLength": 1000 },
                 "oldString": { "type": "string", "maxLength": EDIT_MAX_TEXT_CHARS },
                 "newString": { "type": "string", "maxLength": EDIT_MAX_TEXT_CHARS },
@@ -495,7 +545,13 @@ impl LumardTool for CodeEditTool {
             .and_then(Value::as_bool)
             .unwrap_or(false);
         if old.chars().count() > EDIT_MAX_TEXT_CHARS || new.chars().count() > EDIT_MAX_TEXT_CHARS {
-            return failure("CODE_EDIT_FAILED", "O trecho excede o limite por edição.");
+            return failure(
+                "CODE_EDIT_FAILED",
+                tr(
+                    "O trecho excede o limite por edição.",
+                    "The excerpt is over the limit per edit.",
+                ),
+            );
         }
         let relative = path.strip_prefix(&root).unwrap_or(&path).to_path_buf();
         let existing = tokio::fs::metadata(&path).await;
@@ -504,15 +560,24 @@ impl LumardTool for CodeEditTool {
             if existing.is_ok() {
                 return failure(
                     "CODE_EDIT_FAILED",
-                    "O arquivo já existe: informe oldString para editar um trecho.",
+                    tr(
+                        "O arquivo já existe: informe oldString para editar um trecho.",
+                        "The file already exists: give oldString to edit an excerpt.",
+                    ),
                 );
             }
             if self.undo.write(self.name(), &path, new).await.is_err() {
-                return failure("CODE_EDIT_FAILED", "Não foi possível criar o arquivo.");
+                return failure(
+                    "CODE_EDIT_FAILED",
+                    tr(
+                        "Não foi possível criar o arquivo.",
+                        "Could not create the file.",
+                    ),
+                );
             }
             return ToolOutcome::ok(
                 json!({ "path": relative, "created": true, "bytes": new.len() }),
-                format!("Arquivo criado: {}", relative.display()),
+                trf!("Arquivo criado: {}", "File created: {}", relative.display()),
             );
         }
 
@@ -521,25 +586,38 @@ impl LumardTool for CodeEditTool {
             _ => {
                 return failure(
                     "CODE_EDIT_FAILED",
-                    "Arquivo inexistente, grande demais ou inválido.",
+                    tr(
+                        "Arquivo inexistente, grande demais ou inválido.",
+                        "File missing, too large or invalid.",
+                    ),
                 )
             }
         }
         let Ok(content) = tokio::fs::read_to_string(&path).await else {
-            return failure("CODE_EDIT_FAILED", "Não é um arquivo de texto legível.");
+            return failure(
+                "CODE_EDIT_FAILED",
+                tr(
+                    "Não é um arquivo de texto legível.",
+                    "Not a readable text file.",
+                ),
+            );
         };
         let occurrences = content.matches(old).count();
         if occurrences == 0 {
             return failure(
                 "CODE_EDIT_NO_MATCH",
-                "oldString não existe no arquivo. Releia com code.read.",
+                tr(
+                    "oldString não existe no arquivo. Releia com code.read.",
+                    "oldString does not exist in the file. Reread it with code.read.",
+                ),
             );
         }
         if occurrences > 1 && !replace_all {
             return failure(
                 "CODE_EDIT_AMBIGUOUS",
-                format!(
-                    "oldString aparece {occurrences} vezes: amplie o trecho ou use replaceAll."
+                trf!(
+                    "oldString aparece {occurrences} vezes: amplie o trecho ou use replaceAll.",
+                    "oldString appears {occurrences} times: widen the excerpt or use replaceAll."
                 ),
             );
         }
@@ -549,12 +627,22 @@ impl LumardTool for CodeEditTool {
             content.replacen(old, new, 1)
         };
         if self.undo.write(self.name(), &path, &updated).await.is_err() {
-            return failure("CODE_EDIT_FAILED", "Não foi possível gravar o arquivo.");
+            return failure(
+                "CODE_EDIT_FAILED",
+                tr(
+                    "Não foi possível gravar o arquivo.",
+                    "Could not write the file.",
+                ),
+            );
         }
         let replaced = if replace_all { occurrences } else { 1 };
         ToolOutcome::ok(
             json!({ "path": relative, "replacements": replaced }),
-            format!("Editado {} ({replaced} troca)", relative.display()),
+            trf!(
+                "Editado {} ({replaced} troca)",
+                "Edited {} ({replaced} replacement)",
+                relative.display()
+            ),
         )
     }
 }
@@ -581,7 +669,11 @@ pub fn validate_command(program: &str, args: &[String]) -> Result<(), String> {
             .any(|arg| arg.chars().count() > RUN_MAX_ARG_CHARS)
         || !plain_args(args)
     {
-        return Err("Argumentos inválidos ou longos demais.".into());
+        return Err(tr(
+            "Argumentos inválidos ou longos demais.",
+            "Invalid or overly long arguments.",
+        )
+        .into());
     }
     let first = args.first().map(String::as_str).unwrap_or("");
     let allowed = match program {
@@ -616,7 +708,7 @@ pub fn validate_command(program: &str, args: &[String]) -> Result<(), String> {
         Ok(())
     } else {
         Err(
-            "Comando fora da lista permitida: use npm test|run <script>, ng lint|build|test, cargo check|build|test|clippy|fmt|doc ou git status|diff|log|show|branch (só leitura). Sem install, publish nem comandos de rede."
+            tr("Comando fora da lista permitida: use npm test|run <script>, ng lint|build|test, cargo check|build|test|clippy|fmt|doc ou git status|diff|log|show|branch (só leitura). Sem install, publish nem comandos de rede.", "Command outside the allowed list: use npm test|run <script>, ng lint|build|test, cargo check|build|test|clippy|fmt|doc or git status|diff|log|show|branch (read only). No install, publish or network commands.")
             .to_string(),
         )
     }
@@ -629,7 +721,7 @@ impl LumardTool for CodeRunTool {
     }
 
     fn description(&self) -> &'static str {
-        "Roda lint, build ou testes na pasta de um projeto cadastrado e devolve código de saída e saída final: npm test|run <script>, ng lint|build|test, cargo check|build|test|clippy|fmt|doc, git status|diff|log|show|branch (só leitura). Sem shell, sem install/publish, ambiente sem as chaves do Lumard. Use depois de editar para conferir o resultado de verdade."
+        tr("Roda lint, build ou testes na pasta de um projeto cadastrado e devolve código de saída e saída final: npm test|run <script>, ng lint|build|test, cargo check|build|test|clippy|fmt|doc, git status|diff|log|show|branch (só leitura). Sem shell, sem install/publish, ambiente sem as chaves do Lumard. Use depois de editar para conferir o resultado de verdade.", "Runs lint, build or tests in the folder of a registered project and returns the exit code and final output: npm test|run <script>, ng lint|build|test, cargo check|build|test|clippy|fmt|doc, git status|diff|log|show|branch (read only). No shell, no install/publish, environment without Lumard's keys. Use it after editing to check the real result.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -652,7 +744,7 @@ impl LumardTool for CodeRunTool {
         json!({
             "type": "object",
             "properties": {
-                "project": { "type": "string", "description": PROJECT_PARAM },
+                "project": { "type": "string", "description": project_param() },
                 "program": { "type": "string", "enum": ["npm", "ng", "cargo", "git"] },
                 "args": { "type": "array", "items": { "type": "string", "maxLength": RUN_MAX_ARG_CHARS }, "maxItems": RUN_MAX_ARGS },
                 "timeoutSeconds": { "type": "integer", "minimum": 5, "maximum": RUN_MAX_SECONDS }
@@ -696,10 +788,14 @@ impl LumardTool for CodeRunTool {
                 let (output, clipped) = tail(&output, OUTPUT_MAX_CHARS);
                 let passed = !timed_out && code == Some(0);
                 let summary = if timed_out {
-                    format!("`{shown}` passou de {seconds}s e foi encerrado")
+                    trf!(
+                        "`{shown}` passou de {seconds}s e foi encerrado",
+                        "`{shown}` went over {seconds}s and was stopped"
+                    )
                 } else {
-                    format!(
+                    trf!(
                         "`{shown}` saiu com código {}",
+                        "`{shown}` exited with code {}",
                         code.map_or("?".to_string(), |c| c.to_string())
                     )
                 };
@@ -717,7 +813,10 @@ impl LumardTool for CodeRunTool {
             }
             Err(error) => failure(
                 "CODE_RUN_FAILED",
-                format!("Não foi possível iniciar `{program}`: {error}"),
+                trf!(
+                    "Não foi possível iniciar `{program}`: {error}",
+                    "Could not start `{program}`: {error}"
+                ),
             ),
         }
     }

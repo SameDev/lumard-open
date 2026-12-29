@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::time::Duration;
 
 use reqwest::{Client, Method};
@@ -48,10 +49,22 @@ impl Api {
             .get("message")
             .and_then(Value::as_str)
             .map(str::to_string)
-            .unwrap_or_else(|| format!("o servidor respondeu {status}"));
+            .unwrap_or_else(|| {
+                trf!(
+                    "o servidor respondeu {status}",
+                    "the server answered {status}"
+                )
+            });
         Err(match status.as_u16() {
-            401 => "Token recusado. Rode `lumard login` de novo.".to_string(),
-            403 => format!("Origem não permitida pelo servidor ({message})."),
+            401 => tr(
+                "Token recusado. Rode `lumard login` de novo.",
+                "Token refused. Run `lumard login` again.",
+            )
+            .to_string(),
+            403 => trf!(
+                "Origem não permitida pelo servidor ({message}).",
+                "Origin not allowed by the server ({message})."
+            ),
             429 => message,
             _ => message,
         })
@@ -87,10 +100,22 @@ impl Api {
             .get("message")
             .and_then(Value::as_str)
             .map(str::to_string)
-            .unwrap_or_else(|| format!("o servidor respondeu {status}"));
+            .unwrap_or_else(|| {
+                trf!(
+                    "o servidor respondeu {status}",
+                    "the server answered {status}"
+                )
+            });
         Err(match status.as_u16() {
-            401 => "Token recusado. Rode `lumard login` de novo.".to_string(),
-            403 => format!("Origem não permitida pelo servidor ({message})."),
+            401 => tr(
+                "Token recusado. Rode `lumard login` de novo.",
+                "Token refused. Run `lumard login` again.",
+            )
+            .to_string(),
+            403 => trf!(
+                "Origem não permitida pelo servidor ({message}).",
+                "Origin not allowed by the server ({message})."
+            ),
             429 => message,
             _ => message,
         })
@@ -99,7 +124,7 @@ impl Api {
 
 fn explain_network_error(error: &reqwest::Error) -> String {
     if error.is_connect() || error.is_timeout() {
-        "Não consegui falar com o Lumard. Confira se o Tailscale está ligado e se o core tem LUMARD_REMOTE_ADDRS.".to_string()
+        tr("Não consegui falar com o Lumard. Confira se o Tailscale está ligado e se o core tem LUMARD_REMOTE_ADDRS.", "I could not reach Lumard. Check that Tailscale is on and that the core has LUMARD_REMOTE_ADDRS.").to_string()
     } else {
         error.to_string()
     }
@@ -110,11 +135,13 @@ pub fn resolve_prefix(ids: &[String], prefix: &str) -> Result<String, String> {
     let matches: Vec<&String> = ids.iter().filter(|id| id.starts_with(prefix)).collect();
     match matches.as_slice() {
         [one] => Ok((*one).clone()),
-        [] => Err(format!(
-            "Nenhuma confirmação pendente começa com \"{prefix}\"."
+        [] => Err(trf!(
+            "Nenhuma confirmação pendente começa com \"{prefix}\".",
+            "No pending confirmation starts with \"{prefix}\"."
         )),
-        _ => Err(format!(
-            "Mais de uma confirmação começa com \"{prefix}\"; use mais caracteres."
+        _ => Err(trf!(
+            "Mais de uma confirmação começa com \"{prefix}\"; use mais caracteres.",
+            "More than one confirmation starts with \"{prefix}\"; use more characters."
         )),
     }
 }

@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::io::Write;
 use std::time::Duration;
 
@@ -94,7 +95,7 @@ pub async fn new_session(api: &Api) -> Result<String, String> {
         .get("id")
         .and_then(Value::as_str)
         .map(str::to_string)
-        .ok_or_else(|| "resposta sem id de sessão".to_string())
+        .ok_or_else(|| tr("resposta sem id de sessão", "answer without a session id").to_string())
 }
 
 pub struct Answer {
@@ -145,11 +146,16 @@ pub async fn ask_with(
         "authorization",
         format!("Bearer {}", api.settings.token)
             .parse()
-            .map_err(|_| "token inválido".to_string())?,
+            .map_err(|_| tr("token inválido", "invalid token").to_string())?,
     );
     let (mut socket, _) = tokio_tungstenite::connect_async(request)
         .await
-        .map_err(|error| format!("não consegui abrir o canal de eventos: {error}"))?;
+        .map_err(|error| {
+            trf!(
+                "não consegui abrir o canal de eventos: {error}",
+                "could not open the event channel: {error}"
+            )
+        })?;
 
     api.post(
         &format!("/v1/conversations/{session_id}/messages"),
@@ -168,11 +174,15 @@ pub async fn ask_with(
                 continue;
             }
             next = tokio::time::timeout_at(deadline, socket.next()) => {
-                next.map_err(|_| "o Lumard não terminou a resposta a tempo".to_string())?
+                next.map_err(|_| tr("o Lumard não terminou a resposta a tempo", "Lumard did not finish the answer in time").to_string())?
             }
         };
         let Some(message) = next else {
-            return Err("o canal de eventos fechou antes do fim da resposta".to_string());
+            return Err(tr(
+                "o canal de eventos fechou antes do fim da resposta",
+                "the event channel closed before the end of the answer",
+            )
+            .to_string());
         };
         let Message::Text(raw) = message.map_err(|error| error.to_string())? else {
             continue;
@@ -190,7 +200,10 @@ pub async fn ask_with(
                 return Ok(Answer { pending, content });
             }
             Step::Failed(message) => {
-                return Err(format!("o Lumard não conseguiu responder: {message}"))
+                return Err(trf!(
+                    "o Lumard não conseguiu responder: {message}",
+                    "Lumard could not answer: {message}"
+                ))
             }
             Step::Ignore => {}
         }
@@ -201,8 +214,9 @@ pub fn print_pending(answer: &Answer) {
     for (id, message) in &answer.pending {
         eprintln!(
             "{}",
-            dim(&format!(
+            dim(&trf!(
                 "⏳ aguardando GO ({}): {message}  →  lumard go {}",
+                "⏳ waiting for GO ({}): {message}  →  lumard go {}",
                 short_id(id),
                 short_id(id)
             ))

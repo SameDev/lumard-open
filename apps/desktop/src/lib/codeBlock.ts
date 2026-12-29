@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 import hljs from "highlight.js/lib/core";
 import bash from "highlight.js/lib/languages/bash";
 import css from "highlight.js/lib/languages/css";
@@ -53,14 +54,14 @@ export function formatCode(code: string, language: string | null): string {
 export function renderCodeBlock(code: string, lang: string | undefined): string {
   const languageName = (lang ?? "").trim().split(/\s+/)[0]?.toLowerCase();
   if (languageName === "chart" || languageName === "plot") {
-    return renderMathChart(code) ?? `<div class="chart-error">Gráfico inválido</div>`;
+    return renderMathChart(code) ?? `<div class="chart-error">${t("markdown.invalidChart")}</div>`;
   }
   const language = resolveLanguage(lang);
   const formatted = formatCode(code, language);
   const body = language ? hljs.highlight(formatted, { language, ignoreIllegals: true }).value : escapeHtml(formatted);
-  const label = language ? (labels[language] ?? language) : (lang?.trim().split(/\s+/)[0] || "texto");
+  const label = language ? (labels[language] ?? language) : (lang?.trim().split(/\s+/)[0] || t("markdown.text"));
   const lines = formatted.split("\n").length;
-  return `<div class="code-block"><div class="code-head"><span class="code-lang">${escapeHtml(label)}</span><span class="code-lines">${lines} ${lines === 1 ? "linha" : "linhas"}</span><button type="button" class="code-copy" aria-label="Copiar código">Copiar</button></div><pre><code class="hljs">${body}</code></pre></div>`;
+  return `<div class="code-block"><div class="code-head"><span class="code-lang">${escapeHtml(label)}</span><span class="code-lines">${lines} ${lines === 1 ? t("markdown.lineOne") : t("markdown.lineMany")}</span><button type="button" class="code-copy" aria-label="${t("markdown.copyCode")}">${t("common.copy")}</button></div><pre><code class="hljs">${body}</code></pre></div>`;
 }
 
 export function languageForPath(path: string): string | null {

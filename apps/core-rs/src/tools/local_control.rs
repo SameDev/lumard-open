@@ -1,3 +1,4 @@
+use lumard_language::{tr, trf};
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -72,7 +73,12 @@ pub(crate) async fn launch_detached(name: &str, argv: &[String]) -> Result<Optio
             .stderr(Stdio::null())
             .spawn()
             .map(|_| None)
-            .map_err(|error| format!("não consegui iniciar {name}: {error}")),
+            .map_err(|error| {
+                trf!(
+                    "não consegui iniciar {name}: {error}",
+                    "could not start {name}: {error}"
+                )
+            }),
     }
 }
 
@@ -93,7 +99,7 @@ async fn launch_failure(unit: &str) -> Option<String> {
     .unwrap_or_default();
     Some(
         last_meaningful_line(&journal)
-            .unwrap_or("saiu logo após abrir")
+            .unwrap_or(tr("saiu logo após abrir", "exited right after opening"))
             .to_string(),
     )
 }
@@ -119,10 +125,14 @@ async fn ensure_spotify_running() -> Result<(), String> {
     if spotify_on_bus().await {
         return Ok(());
     }
-    let spec = app_command("spotify").ok_or("Spotify fora da lista permitida.")?;
-    let argv = resolve_app(&spec)
-        .await
-        .ok_or("O Spotify não está instalado (nem binário nem Flatpak).")?;
+    let spec = app_command("spotify").ok_or(tr(
+        "Spotify fora da lista permitida.",
+        "Spotify is not in the allowed list.",
+    ))?;
+    let argv = resolve_app(&spec).await.ok_or(tr(
+        "O Spotify não está instalado (nem binário nem Flatpak).",
+        "Spotify is not installed (neither binary nor Flatpak).",
+    ))?;
     let unit = launch_detached("spotify", &argv).await?;
     for _ in 0..48 {
         tokio::time::sleep(Duration::from_millis(250)).await;
@@ -132,11 +142,18 @@ async fn ensure_spotify_running() -> Result<(), String> {
         }
         if let Some(unit) = &unit {
             if let Some(reason) = launch_failure(unit).await {
-                return Err(format!("O Spotify fechou ao abrir: {reason}"));
+                return Err(trf!(
+                    "O Spotify fechou ao abrir: {reason}",
+                    "Spotify closed while opening: {reason}"
+                ));
             }
         }
     }
-    Err("O Spotify abriu, mas não ficou pronto em 12 segundos.".to_string())
+    Err(tr(
+        "O Spotify abriu, mas não ficou pronto em 12 segundos.",
+        "Spotify opened, but was not ready in 12 seconds.",
+    )
+    .to_string())
 }
 
 fn is_playing(property_output: &str) -> bool {
@@ -292,7 +309,11 @@ pub(crate) async fn duck_spotify(source: DuckSource, active: bool) {
 async fn play_on_spotify(uri: &str) -> Result<(), String> {
     ensure_spotify_running().await?;
     if !mpris_call("OpenUri", &["s", uri]).await {
-        return Err("O Spotify não aceitou o pedido de reprodução (MPRIS OpenUri).".to_string());
+        return Err(tr(
+            "O Spotify não aceitou o pedido de reprodução (MPRIS OpenUri).",
+            "Spotify did not accept the playback request (MPRIS OpenUri).",
+        )
+        .to_string());
     }
     for attempt in 0..12 {
         tokio::time::sleep(Duration::from_millis(250)).await;
@@ -303,7 +324,7 @@ async fn play_on_spotify(uri: &str) -> Result<(), String> {
             mpris_call("Play", &[]).await;
         }
     }
-    Err("Pedi a faixa, mas o Spotify não começou a tocar. Ele pode estar sem dispositivo ativo ou deslogado.".to_string())
+    Err(tr("Pedi a faixa, mas o Spotify não começou a tocar. Ele pode estar sem dispositivo ativo ou deslogado.", "I asked for the track, but Spotify did not start playing. It may have no active device or be logged out.").to_string())
 }
 
 struct AppSpec {
@@ -401,7 +422,10 @@ impl LumardTool for DesktopOpenAppTool {
     }
 
     fn description(&self) -> &'static str {
-        "Abre um aplicativo permitido no computador quando o usuário pedir diretamente."
+        tr(
+            "Abre um aplicativo permitido no computador quando o usuário pedir diretamente.",
+            "Opens an allowed app on the computer when the user asks directly.",
+        )
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -432,15 +456,21 @@ impl LumardTool for DesktopOpenAppTool {
         let Some(spec) = app_command(app) else {
             return ToolOutcome::err(
                 "APP_NOT_ALLOWED",
-                "Esse aplicativo não está na lista permitida.",
-                "Aplicativo não permitido",
+                tr(
+                    "Esse aplicativo não está na lista permitida.",
+                    "That app is not in the allowed list.",
+                ),
+                tr("Aplicativo não permitido", "App not allowed"),
             );
         };
         let Some(argv) = resolve_app(&spec).await else {
             return ToolOutcome::err(
                 "APP_NOT_INSTALLED",
-                format!("{app} não está instalado neste computador (nem binário nem Flatpak)."),
-                "Aplicativo não instalado",
+                trf!(
+                    "{app} não está instalado neste computador (nem binário nem Flatpak).",
+                    "{app} is not installed on this computer (neither binary nor Flatpak)."
+                ),
+                tr("Aplicativo não instalado", "App not installed"),
             );
         };
         let unit = match launch_detached(spec.binary, &argv).await {
@@ -448,8 +478,11 @@ impl LumardTool for DesktopOpenAppTool {
             Err(_) => {
                 return ToolOutcome::err(
                     "APP_LAUNCH_FAILED",
-                    "Não foi possível abrir esse aplicativo neste computador.",
-                    "Falha ao abrir aplicativo",
+                    tr(
+                        "Não foi possível abrir esse aplicativo neste computador.",
+                        "Could not open that app on this computer.",
+                    ),
+                    tr("Falha ao abrir aplicativo", "Failed to open app"),
                 )
             }
         };
@@ -458,14 +491,17 @@ impl LumardTool for DesktopOpenAppTool {
             if let Some(reason) = launch_failure(&unit).await {
                 return ToolOutcome::err(
                     "APP_LAUNCH_FAILED",
-                    format!("{app} fechou logo ao abrir: {reason}"),
-                    "Aplicativo fechou ao abrir",
+                    trf!(
+                        "{app} fechou logo ao abrir: {reason}",
+                        "{app} closed right after opening: {reason}"
+                    ),
+                    tr("Aplicativo fechou ao abrir", "App closed while opening"),
                 );
             }
         }
         ToolOutcome::ok(
             json!({ "app": app.trim().to_ascii_lowercase() }),
-            format!("{app} aberto"),
+            trf!("{app} aberto", "{app} opened"),
         )
     }
 }
@@ -477,7 +513,7 @@ impl LumardTool for MediaPlayTrackTool {
     }
 
     fn description(&self) -> &'static str {
-        "Busca uma faixa no Spotify e solicita a reprodução no aplicativo local quando o usuário pedir diretamente."
+        tr("Busca uma faixa no Spotify e solicita a reprodução no aplicativo local quando o usuário pedir diretamente.", "Searches a track on Spotify and requests playback in the local app when the user asks directly.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -511,7 +547,7 @@ impl LumardTool for MediaPlayTrackTool {
                 return ToolOutcome::err(
                     "SPOTIFY_SEARCH_FAILED",
                     error.to_string(),
-                    "Faixa não encontrada",
+                    tr("Faixa não encontrada", "Track not found"),
                 )
             }
         };
@@ -522,11 +558,13 @@ impl LumardTool for MediaPlayTrackTool {
             ),
             Err(reason) => ToolOutcome::err(
                 "SPOTIFY_PLAYBACK_FAILED",
-                format!(
+                trf!(
                     "Encontrei {} — {}, mas não tocou. {reason}",
-                    track.name, track.artists
+                    "I found {} — {}, but it did not play. {reason}",
+                    track.name,
+                    track.artists
                 ),
-                "Spotify não tocou",
+                tr("Spotify não tocou", "Spotify did not play"),
             ),
         }
     }
@@ -539,7 +577,7 @@ impl LumardTool for MediaPlayPlaylistTool {
     }
 
     fn description(&self) -> &'static str {
-        "Toca no Spotify uma das playlists do usuário pelo nome (ou parte dele), quando ele pedir uma playlist diretamente."
+        tr("Toca no Spotify uma das playlists do usuário pelo nome (ou parte dele), quando ele pedir uma playlist diretamente.", "Plays on Spotify one of the user's playlists by name (or part of it), when they ask for a playlist directly.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -573,22 +611,27 @@ impl LumardTool for MediaPlayPlaylistTool {
                 return ToolOutcome::err(
                     "SPOTIFY_SEARCH_FAILED",
                     error.to_string(),
-                    "Playlist não encontrada",
+                    tr("Playlist não encontrada", "Playlist not found"),
                 )
             }
         };
         match play_on_spotify(&playlist.uri).await {
             Ok(()) => ToolOutcome::ok(
                 json!({ "name": playlist.name, "uri": playlist.uri, "playing": true }),
-                format!("Tocando a playlist {}", playlist.name),
+                trf!(
+                    "Tocando a playlist {}",
+                    "Playing the playlist {}",
+                    playlist.name
+                ),
             ),
             Err(reason) => ToolOutcome::err(
                 "SPOTIFY_PLAYBACK_FAILED",
-                format!(
+                trf!(
                     "Encontrei a playlist {}, mas não tocou. {reason}",
+                    "I found the playlist {}, but it did not play. {reason}",
                     playlist.name
                 ),
-                "Spotify não tocou",
+                tr("Spotify não tocou", "Spotify did not play"),
             ),
         }
     }
@@ -601,7 +644,7 @@ impl LumardTool for MediaControlTool {
     }
 
     fn description(&self) -> &'static str {
-        "Controla o Spotify que já está aberto: pausar, continuar, próxima ou faixa anterior, quando o usuário pedir diretamente."
+        tr("Controla o Spotify que já está aberto: pausar, continuar, próxima ou faixa anterior, quando o usuário pedir diretamente.", "Controls the already open Spotify: pause, resume, next or previous track, when the user asks directly.")
     }
 
     fn output_trust(&self) -> ContentTrust {
@@ -637,23 +680,29 @@ impl LumardTool for MediaControlTool {
             _ => {
                 return ToolOutcome::err(
                     "INVALID_TOOL_INPUT",
-                    "action deve ser pause, resume, next ou previous.",
-                    "Entrada inválida",
+                    tr(
+                        "action deve ser pause, resume, next ou previous.",
+                        "action must be pause, resume, next or previous.",
+                    ),
+                    tr("Entrada inválida", "Invalid input"),
                 )
             }
         };
         if !spotify_on_bus().await {
             return ToolOutcome::err(
                 "SPOTIFY_NOT_RUNNING",
-                "O Spotify não está aberto.",
-                "Spotify fechado",
+                tr("O Spotify não está aberto.", "Spotify is not open."),
+                tr("Spotify fechado", "Spotify closed"),
             );
         }
         if !mpris_call(method, &[]).await {
             return ToolOutcome::err(
                 "SPOTIFY_CONTROL_FAILED",
-                "O Spotify não aceitou o comando.",
-                "Spotify não respondeu",
+                tr(
+                    "O Spotify não aceitou o comando.",
+                    "Spotify did not accept the command.",
+                ),
+                tr("Spotify não respondeu", "Spotify did not answer"),
             );
         }
         tokio::time::sleep(Duration::from_millis(700)).await;

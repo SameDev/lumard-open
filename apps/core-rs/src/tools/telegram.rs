@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::tr;
 use serde_json::{json, Value};
 
 use crate::telegram::TelegramClient;
@@ -29,7 +30,10 @@ impl LumardTool for TelegramStatusTool {
         "telegram.status"
     }
     fn description(&self) -> &'static str {
-        "Verifica se o bot do Telegram está configurado e consulta sua identidade."
+        tr(
+            "Verifica se o bot do Telegram está configurado e consulta sua identidade.",
+            "Checks whether the Telegram bot is configured and reads its identity.",
+        )
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Read
@@ -39,14 +43,17 @@ impl LumardTool for TelegramStatusTool {
     }
     async fn execute(&self, _ctx: &ToolContext, _input: Value) -> ToolOutcome {
         if !self.client.configured {
-            return ToolOutcome::ok(json!({ "configured": false }), "Telegram não configurado");
+            return ToolOutcome::ok(
+                json!({ "configured": false }),
+                tr("Telegram não configurado", "Telegram not configured"),
+            );
         }
         match self.client.get_me().await {
             Ok(me) => ToolOutcome::ok(
                 json!({ "configured": true, "bot": me }),
-                "Telegram configurado",
+                tr("Telegram configurado", "Telegram configured"),
             ),
-            Err(error) => failure(error, "Telegram indisponível"),
+            Err(error) => failure(error, tr("Telegram indisponível", "Telegram unavailable")),
         }
     }
 }
@@ -57,7 +64,10 @@ impl LumardTool for TelegramUpdatesTool {
         "telegram.get_updates"
     }
     fn description(&self) -> &'static str {
-        "Lê atualizações recentes recebidas pelo bot do Telegram; não envia mensagens."
+        tr(
+            "Lê atualizações recentes recebidas pelo bot do Telegram; não envia mensagens.",
+            "Reads recent updates received by the Telegram bot; does not send messages.",
+        )
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Read
@@ -79,9 +89,12 @@ impl LumardTool for TelegramUpdatesTool {
         {
             Ok(updates) => ToolOutcome::ok(
                 json!({ "updates": updates }),
-                "Atualizações do Telegram lidas",
+                tr("Atualizações do Telegram lidas", "Telegram updates read"),
             ),
-            Err(error) => failure(error, "Leitura do Telegram falhou"),
+            Err(error) => failure(
+                error,
+                tr("Leitura do Telegram falhou", "Telegram read failed"),
+            ),
         }
     }
 }
@@ -92,7 +105,10 @@ impl LumardTool for TelegramSendTool {
         "telegram.send_message"
     }
     fn description(&self) -> &'static str {
-        "Envia uma mensagem para um chat do Telegram; exige confirmação."
+        tr(
+            "Envia uma mensagem para um chat do Telegram; exige confirmação.",
+            "Sends a message to a Telegram chat; requires confirmation.",
+        )
     }
     fn risk(&self) -> RiskLevel {
         RiskLevel::Write
@@ -117,16 +133,22 @@ impl LumardTool for TelegramSendTool {
         if chat_id.is_empty() || text.is_empty() || text.chars().count() > 4096 {
             return ToolOutcome::err(
                 "INVALID_TOOL_INPUT",
-                "chatId e text são obrigatórios.",
-                "Mensagem inválida",
+                tr(
+                    "chatId e text são obrigatórios.",
+                    "chatId and text are required.",
+                ),
+                tr("Mensagem inválida", "Invalid message"),
             );
         }
         match self.client.send_message(chat_id, text).await {
             Ok(message) => ToolOutcome::ok(
                 json!({ "message": message, "chatId": chat_id }),
-                "Mensagem enviada no Telegram",
+                tr("Mensagem enviada no Telegram", "Message sent on Telegram"),
             ),
-            Err(error) => failure(error, "Envio do Telegram falhou"),
+            Err(error) => failure(
+                error,
+                tr("Envio do Telegram falhou", "Telegram send failed"),
+            ),
         }
     }
 }

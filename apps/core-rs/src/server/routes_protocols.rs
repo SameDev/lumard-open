@@ -1,28 +1,50 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
+use lumard_language::tr;
 use serde_json::{json, Value};
 
 use super::error::ApiError;
 use super::SharedState;
 use crate::custom_protocols;
 
-const BUILTIN: [(&str, &str, &[&str]); 3] = [
-    ("foco", "Foco", &["protocolo foco", "modo foco"]),
-    (
-        "fim_de_expediente",
-        "Encerrar o dia",
-        &["encerrar o dia", "protocolo fim de expediente"],
-    ),
-    ("reuniao", "Reunião", &["protocolo reunião", "modo reunião"]),
-];
+type Builtin = (&'static str, &'static str, &'static [&'static str]);
+
+fn builtin() -> [Builtin; 3] {
+    [
+        (
+            "foco",
+            tr("Foco", "Focus"),
+            tr(
+                &["protocolo foco", "modo foco"],
+                &["focus protocol", "focus mode"],
+            ),
+        ),
+        (
+            "fim_de_expediente",
+            tr("Encerrar o dia", "End the day"),
+            tr(
+                &["encerrar o dia", "protocolo fim de expediente"],
+                &["end the day", "end of day protocol"],
+            ),
+        ),
+        (
+            "reuniao",
+            tr("Reunião", "Meeting"),
+            tr(
+                &["protocolo reunião", "modo reunião"],
+                &["meeting protocol", "meeting mode"],
+            ),
+        ),
+    ]
+}
 
 pub async fn list(State(state): State<SharedState>) -> Result<Json<Value>, ApiError> {
     let custom = {
         let conn = state.db.lock().expect("db mutex poisoned");
         custom_protocols::load(&conn)
     };
-    let builtin: Vec<Value> = BUILTIN
+    let builtin: Vec<Value> = builtin()
         .iter()
         .map(|(id, name, phrases)| json!({ "id": id, "name": name, "phrases": phrases }))
         .collect();
@@ -37,7 +59,10 @@ pub async fn run_custom(
         ApiError::new(
             StatusCode::NOT_FOUND,
             "PROTOCOL_NOT_FOUND",
-            "Não existe protocolo personalizado com esse id.",
+            tr(
+                "Não existe protocolo personalizado com esse id.",
+                "There is no custom protocol with that id.",
+            ),
         )
     })?;
     Ok(Json(json!({

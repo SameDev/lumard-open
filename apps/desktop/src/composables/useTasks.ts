@@ -1,3 +1,4 @@
+import { intlLocale, t } from "../i18n/index.js";
 import { computed, reactive, ref, type Ref } from "vue";
 import type { Project, Task } from "@lumard/contracts";
 import { request } from "../lib/api.js";
@@ -6,7 +7,7 @@ import { activity } from "../lib/activity.js";
 import { confirmDialog } from "../lib/confirm.js";
 
 function formatTaskDate(value: Date): string {
-  return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" }).format(value).replace(".", "");
+  return new Intl.DateTimeFormat(intlLocale.value, { day: "2-digit", month: "short" }).format(value).replace(".", "");
 }
 
 export type TaskBoardColumn = { key: string; label: string; icon: string; tone: string; tasks: Task[] };
@@ -24,7 +25,7 @@ export function useTasks(deps: UseTasksDeps) {
   const taskFilter = ref<"open" | "completed" | "all">("open");
   const taskSearch = ref("");
   const focusedTaskId = ref<string | null>(null);
-  const taskFilters = [{ value: "open", label: "Abertas" }, { value: "completed", label: "Concluídas" }, { value: "all", label: "Todas" }] as const;
+  const taskFilters = [{ value: "open", label: "tasks.filterOpen" }, { value: "completed", label: "tasks.filterCompleted" }, { value: "all", label: "tasks.filterAll" }] as const;
 
   const taskSearchTerm = computed(() => taskSearch.value.trim().toLocaleLowerCase("pt-BR"));
   const taskSprint = computed(() => {
@@ -37,7 +38,7 @@ export function useTasks(deps: UseTasksDeps) {
     const end = new Date(start);
     end.setDate(start.getDate() + 6);
     end.setHours(23, 59, 59, 999);
-    return { start, end, label: `${formatTaskDate(start)} a ${formatTaskDate(end)}` };
+    return { start, end, label: t("common.dateRange", { start: formatTaskDate(start), end: formatTaskDate(end) }) };
   });
   const taskActivityDate = (task: Task): Date => new Date(task.updatedAt || task.createdAt);
   const taskIsInSprint = (task: Task): boolean => {
@@ -63,14 +64,14 @@ export function useTasks(deps: UseTasksDeps) {
   const taskBoardColumns = computed<TaskBoardColumn[]>(() => {
     if (taskBoardGroup.value === "priority") {
       return [
-        { key: "high", label: "Alta prioridade", icon: "icon-[lucide--flame]", tone: "high", tasks: visibleTasks.value.filter((task) => task.priority === "high") },
-        { key: "normal", label: "Prioridade normal", icon: "icon-[lucide--minus]", tone: "normal", tasks: visibleTasks.value.filter((task) => task.priority === "normal") },
-        { key: "low", label: "Baixa prioridade", icon: "icon-[lucide--feather]", tone: "low", tasks: visibleTasks.value.filter((task) => task.priority === "low") }
+        { key: "high", label: t("tasks.highPriority"), icon: "icon-[lucide--flame]", tone: "high", tasks: visibleTasks.value.filter((task) => task.priority === "high") },
+        { key: "normal", label: t("tasks.normalPriority"), icon: "icon-[lucide--minus]", tone: "normal", tasks: visibleTasks.value.filter((task) => task.priority === "normal") },
+        { key: "low", label: t("tasks.lowPriority"), icon: "icon-[lucide--feather]", tone: "low", tasks: visibleTasks.value.filter((task) => task.priority === "low") }
       ];
     }
     return [
-      { key: "open", label: "A fazer", icon: "icon-[lucide--inbox]", tone: "open", tasks: visibleTasks.value.filter((task) => task.status === "open") },
-      { key: "completed", label: "Concluídas", icon: "icon-[lucide--circle-check]", tone: "completed", tasks: visibleTasks.value.filter((task) => task.status === "completed") }
+      { key: "open", label: t("tasks.todo"), icon: "icon-[lucide--inbox]", tone: "open", tasks: visibleTasks.value.filter((task) => task.status === "open") },
+      { key: "completed", label: t("tasks.filterCompleted"), icon: "icon-[lucide--circle-check]", tone: "completed", tasks: visibleTasks.value.filter((task) => task.status === "completed") }
     ];
   });
 
@@ -79,7 +80,7 @@ export function useTasks(deps: UseTasksDeps) {
       tasks.value = await request<Task[]>("/v1/tasks");
       pageError.value = "";
     } catch (error: unknown) {
-      pageError.value = error instanceof Error ? error.message : "Não foi possível carregar tarefas.";
+      pageError.value = error instanceof Error ? error.message : t("tasks.loadFailed");
     }
   }
 
@@ -94,7 +95,7 @@ export function useTasks(deps: UseTasksDeps) {
       taskForm.projectId = "";
       return true;
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível criar a tarefa.");
+      activity.value.push(error instanceof Error ? error.message : t("tasks.createFailed"));
       return false;
     }
   }
@@ -104,25 +105,25 @@ export function useTasks(deps: UseTasksDeps) {
       const updated = await request<Task>(`/v1/tasks/${task.id}`, { method: "PATCH", body: JSON.stringify({ status: task.status === "open" ? "completed" : "open" }) });
       tasks.value = tasks.value.map((item) => item.id === updated.id ? updated : item);
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível atualizar a tarefa.");
+      activity.value.push(error instanceof Error ? error.message : t("tasks.updateFailed"));
     }
   }
 
   function taskProjectName(task: Task): string {
-    return task.projectId ? deps.projects.value.find((project) => project.id === task.projectId)?.name ?? "Projeto removido" : "Pessoal";
+    return task.projectId ? deps.projects.value.find((project) => project.id === task.projectId)?.name ?? t("tasks.projectRemoved") : t("tasks.personal");
   }
 
   function taskPriorityLabel(priority: Task["priority"]): string {
-    return priority === "high" ? "Alta" : priority === "low" ? "Baixa" : "Normal";
+    return priority === "high" ? t("tasks.high") : priority === "low" ? t("tasks.low") : t("tasks.normal");
   }
 
   async function deleteTask(task: Task) {
-    if (!(await confirmDialog({ title: "Remover tarefa", message: `Remover a tarefa "${task.title}"?`, confirmLabel: "Remover", danger: true }))) return;
+    if (!(await confirmDialog({ title: t("tasks.removeTitle"), message: t("tasks.removeMessage", { title: task.title }), confirmLabel: t("common.remove"), danger: true }))) return;
     try {
       await request<void>(`/v1/tasks/${task.id}`, { method: "DELETE" });
       tasks.value = tasks.value.filter((item) => item.id !== task.id);
     } catch (error: unknown) {
-      activity.value.push(error instanceof Error ? error.message : "Não foi possível remover a tarefa.");
+      activity.value.push(error instanceof Error ? error.message : t("tasks.removeFailed"));
     }
   }
 

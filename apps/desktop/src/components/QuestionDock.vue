@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../i18n/index.js";
 import { computed, reactive, ref } from "vue";
 import type { ChatQuestion } from "@lumard/contracts";
 import { formatAnswers, type QuestionAnswer } from "../lib/questions.js";
@@ -45,10 +46,10 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <section class="question-dock" tabindex="-1" aria-label="Pergunta do Lumard" @keydown="onKeydown">
+  <section class="question-dock" tabindex="-1" :aria-label="t('questions.label')" @keydown="onKeydown">
     <header>
-      <span class="question-step">{{ question?.header ?? "Pergunta" }} · {{ step + 1 }}/{{ questions.length }}</span>
-      <button type="button" class="question-close" aria-label="Dispensar perguntas" title="Dispensar (Esc)" @click="emit('dismiss')"><i class="icon-[lucide--x]" /></button>
+      <span class="question-step">{{ question?.header ?? t("questions.title") }} · {{ step + 1 }}/{{ questions.length }}</span>
+      <button type="button" class="question-close" :aria-label="t('questions.dismissLabel')" :title="t('questions.dismiss')" @click="emit('dismiss')"><i class="icon-[lucide--x]" /></button>
     </header>
     <p class="question-text">{{ question?.question }}</p>
     <div class="question-options">
@@ -58,9 +59,9 @@ function onKeydown(event: KeyboardEvent) {
       </button>
     </div>
     <footer>
-      <input v-if="answer" v-model="answer.other" type="text" maxlength="400" placeholder="Outra resposta…" aria-label="Outra resposta" @input="onOtherInput" @keydown.enter.prevent="advance" />
-      <button v-if="step > 0" type="button" class="secondary" @click="step -= 1">Voltar</button>
-      <button v-if="isLast || question?.multiSelect || answer?.other.trim()" type="button" :disabled="!answered" @click="advance">{{ isLast ? "Enviar" : "Próxima" }}</button>
+      <input v-if="answer" v-model="answer.other" type="text" maxlength="400" :placeholder="t('questions.otherPlaceholder')" :aria-label="t('questions.other')" @input="onOtherInput" @keydown.enter.prevent="advance" />
+      <button v-if="step > 0" type="button" class="secondary" @click="step -= 1">{{ t("questions.back") }}</button>
+      <button v-if="isLast || question?.multiSelect || answer?.other.trim()" type="button" :disabled="!answered" @click="advance">{{ isLast ? t("common.send") : t("questions.next") }}</button>
     </footer>
   </section>
 </template>

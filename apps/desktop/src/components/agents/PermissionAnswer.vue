@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../i18n/index.js";
 import { onUnmounted, ref, watch } from "vue";
 import type { AgentPermission } from "@lumard/contracts";
 import { request } from "../../lib/api.js";
@@ -32,7 +33,7 @@ async function answer(allow: boolean) {
     await request(`/v1/agent-sessions/${props.pid}/permission`, { method: "POST", body: JSON.stringify({ id: props.permission.id, allow }) });
     emit("answered");
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Não foi possível responder ao agente.";
+    error.value = cause instanceof Error ? cause.message : t("agents.answerFailed");
   } finally {
     busy.value = false;
     confirming.value = false;
@@ -44,12 +45,12 @@ async function answer(allow: boolean) {
   <div class="permission">
     <p v-if="permission.blocked">{{ permission.blocked }}</p>
     <template v-else>
-      <pre tabindex="0" :aria-label="`O que o agente quer fazer com ${permission.tool}`">{{ permission.text }}</pre>
+      <pre tabindex="0" :aria-label="t('agents.permissionLabel', { tool: permission.tool })">{{ permission.text }}</pre>
       <div class="answers">
-        <button type="button" class="action-primary" :disabled="disabled || busy || !armed" @click="answer(true)">{{ confirming ? "Permitir mesmo" : "Permitir" }}</button>
-        <button type="button" class="action-secondary" :disabled="disabled || busy || !armed" @click="answer(false)">Negar</button>
+        <button type="button" class="action-primary" :disabled="disabled || busy || !armed" @click="answer(true)">{{ confirming ? t("agents.allowAnyway") : t("agents.allow") }}</button>
+        <button type="button" class="action-secondary" :disabled="disabled || busy || !armed" @click="answer(false)">{{ t("agents.deny") }}</button>
         <span v-if="error" role="alert">{{ error }}</span>
-        <span v-else-if="confirming">Altera ou publica algo. Confirma?</span>
+        <span v-else-if="confirming">{{ t("agents.carefulPrompt") }}</span>
       </div>
     </template>
   </div>

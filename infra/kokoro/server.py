@@ -14,7 +14,7 @@ HOST = "127.0.0.1"
 PORT = int(os.environ.get("KOKORO_PORT", "7350"))
 DEFAULT_VOICE = os.environ.get("KOKORO_VOICE", "pm_alex")
 DEFAULT_SPEED = float(os.environ.get("KOKORO_SPEED", "1.0"))
-LANG = "pt-br"
+DEFAULT_LANG = "pt-br"
 MAX_TEXT = 4000
 
 kokoro = Kokoro(MODEL, VOICES)
@@ -30,8 +30,8 @@ def resolve_voice(spec):
     return sum(kokoro.get_voice_style(part[0].strip()) * (weight / total) for part, weight in zip(parts, weights))
 
 
-def synthesize(text, voice, speed):
-    samples, rate = kokoro.create(text, voice=resolve_voice(voice), speed=speed, lang=LANG)
+def synthesize(text, voice, speed, lang):
+    samples, rate = kokoro.create(text, voice=resolve_voice(voice), speed=speed, lang=lang)
     buffer = io.BytesIO()
     soundfile.write(buffer, samples, rate, format="WAV", subtype="PCM_16")
     return buffer.getvalue()
@@ -63,7 +63,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, b'{"error":"text vazio"}')
             voice = str(payload.get("voice") or DEFAULT_VOICE)
             speed = float(payload.get("speed") or DEFAULT_SPEED)
-            self.reply(200, synthesize(text, voice, speed), "audio/wav")
+            lang = str(payload.get("lang") or DEFAULT_LANG)
+            self.reply(200, synthesize(text, voice, speed, lang), "audio/wav")
         except Exception as failure:
             print(f"falha na síntese: {failure}", file=sys.stderr, flush=True)
             self.reply(500, b'{"error":"falha na sintese"}')

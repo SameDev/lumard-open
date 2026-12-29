@@ -1,5 +1,9 @@
+<script setup lang="ts">
+import { t } from "../i18n/index.js";
+</script>
+
 <template>
-  <span class="bauhaus-loader" role="status" aria-label="Carregando">
+  <span class="bauhaus-loader" role="status" :aria-label="t('common.loading')">
     <svg viewBox="0 0 48 16" aria-hidden="true">
       <circle class="b1" cx="8" cy="8" r="5" />
       <rect class="b2" x="19" y="3" width="10" height="10" />

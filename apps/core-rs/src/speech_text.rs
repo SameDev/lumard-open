@@ -1,3 +1,4 @@
+use lumard_language::{is_english, tr};
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
@@ -18,6 +19,8 @@ static MONEY: LazyLock<Regex> = LazyLock::new(|| pattern(r"R\$\s*(\d+(?:[.,]\d+)
 
 fn clock(hour: &str, minute: &str, whole: &str) -> String {
     match (hour.parse::<u32>(), minute.parse::<u32>()) {
+        // "3:30 pm" already reads well; only the 24-hour form needs help.
+        (Ok(1..=12), _) if is_english() => whole.to_string(),
         (Ok(hour), Ok(minute)) if hour < 24 && minute < 60 => spoken_time(hour, minute),
         _ => whole.to_string(),
     }
@@ -36,11 +39,20 @@ pub fn for_speech(text: &str) -> String {
     let text = BARE_URL.replace_all(&text, "link");
     let text = LIST_MARKER.replace_all(&text, "");
     let text = CLOCK.replace_all(&text, |caps: &Captures| clock(&caps[1], &caps[2], &caps[0]));
-    let text = HOUR_H.replace_all(&text, |caps: &Captures| {
-        clock(&caps[1], caps.get(2).map_or("0", |m| m.as_str()), &caps[0])
-    });
+    let text = if is_english() {
+        text
+    } else {
+        HOUR_H
+            .replace_all(&text, |caps: &Captures| {
+                clock(&caps[1], caps.get(2).map_or("0", |m| m.as_str()), &caps[0])
+            })
+            .into_owned()
+            .into()
+    };
     let text = MONEY.replace_all(&text, "$1 reais");
-    let text = text.replace('%', " por cento ").replace('&', " e ");
+    let text = text
+        .replace('%', tr(" por cento ", " percent "))
+        .replace('&', tr(" e ", " and "));
     let text: String = text
         .chars()
         .filter(|c| !is_decoration(*c))

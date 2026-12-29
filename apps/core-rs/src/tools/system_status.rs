@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use lumard_language::tr;
 use serde_json::json;
 use tokio::process::Command;
 
@@ -92,7 +93,10 @@ impl LumardTool for SystemGetStatusTool {
         "system.get_status"
     }
     fn description(&self) -> &'static str {
-        "Consulta informações básicas da máquina local."
+        tr(
+            "Consulta informações básicas da máquina local.",
+            "Checks basic information about the local machine.",
+        )
     }
     fn output_trust(&self) -> ContentTrust {
         ContentTrust::Local
@@ -118,6 +122,9 @@ impl LumardTool for SystemGetStatusTool {
             "memory": { "freeBytes": free_bytes, "totalBytes": total_bytes },
             "dockerContainers": docker,
         });
-        ToolOutcome::ok(data, "Status da máquina consultado")
+        ToolOutcome::ok(
+            data,
+            tr("Status da máquina consultado", "Machine status checked"),
+        )
     }
 }

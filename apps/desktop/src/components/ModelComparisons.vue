@@ -1,35 +1,41 @@
 <script setup lang="ts">
+import { t, type MessageKey } from "../i18n/index.js";
 import type { ActivityStats } from "@lumard/contracts";
 
 defineProps<{ rows: ActivityStats["byRequestType"] }>();
-const labels: Record<string, string> = {
-  image: "Com imagem", analysis: "Análise", tools: "Com ferramentas",
-  short_chat: "Conversa curta", conversation: "Conversa"
+const labels: Partial<Record<string, MessageKey>> = {
+  image: "comparisons.image", analysis: "comparisons.analysis", tools: "comparisons.tools",
+  short_chat: "comparisons.shortChat", conversation: "comparisons.conversation"
 };
+
+function requestLabel(type: string): string {
+  const key = labels[type];
+  return key ? t(key) : type;
+}
 </script>
 
 <template>
   <section class="activity-breakdown comparison">
-    <h3>Modelos por tipo de pedido (7 dias)</h3>
-    <p>Compare o mesmo tipo, canal e modo solicitado. Os tempos vão do início do processamento à resposta; na voz, não medem o primeiro som. Avaliações são votos seus e podem ter viés.</p>
-    <p v-if="!rows.length">Ainda não há pedidos com essas medições. Novas respostas aparecerão aqui.</p>
+    <h3>{{ t("comparisons.title") }}</h3>
+    <p>{{ t("comparisons.intro") }}</p>
+    <p v-if="!rows.length">{{ t("comparisons.empty") }}</p>
     <div v-else class="table-scroll">
       <table>
-        <thead><tr><th>Pedido / canal</th><th>Modo solicitado → usado</th><th>Modelo</th><th>Respostas</th><th>Tempo médio</th><th>Úteis / incorretas</th><th>Sem avaliação</th></tr></thead>
+        <thead><tr><th>{{ t("comparisons.requestColumn") }}</th><th>{{ t("comparisons.modeColumn") }}</th><th>{{ t("common.model") }}</th><th>{{ t("comparisons.repliesColumn") }}</th><th>{{ t("comparisons.timeColumn") }}</th><th>{{ t("comparisons.ratingColumn") }}</th><th>{{ t("comparisons.unratedColumn") }}</th></tr></thead>
         <tbody>
           <tr v-for="row in rows" :key="[row.requestType, row.channel, row.requestedMode, row.resolvedMode, row.provider, row.model].join(':')">
-            <td>{{ labels[row.requestType] ?? row.requestType }} / {{ row.channel }}</td>
+            <td>{{ requestLabel(row.requestType) }} / {{ row.channel }}</td>
             <td>{{ row.requestedMode }} → {{ row.resolvedMode }}</td>
             <td>{{ row.provider }} · {{ row.model }}</td>
             <td>{{ row.replies }}</td>
-            <td>{{ row.avgTurnMs === null ? '—' : `${(row.avgTurnMs / 1000).toFixed(1)} s` }} <small>({{ row.timedReplies }} medições)</small></td>
+            <td>{{ row.avgTurnMs === null ? '—' : `${(row.avgTurnMs / 1000).toFixed(1)} s` }} <small>{{ t("comparisons.measurements", { count: row.timedReplies }) }}</small></td>
             <td>{{ row.useful }} / {{ row.incorrect }}</td>
             <td>{{ row.replies - row.useful - row.incorrect }}</td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p>Respostas antigas sem classificação e turnos que misturaram modelos ficam fora desta comparação. Nenhuma rota é alterada por esses números.</p>
+    <p>{{ t("comparisons.footnote") }}</p>
   </section>
 </template>
 

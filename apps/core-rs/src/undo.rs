@@ -1,3 +1,4 @@
+use lumard_language::tr;
 use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -18,15 +19,39 @@ static STORE_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Error)]
 pub enum UndoError {
-    #[error("Não há alteração do Lumard para desfazer.")]
+    #[error(
+        "{}",
+        tr(
+            "Não há alteração do Lumard para desfazer.",
+            "There is no Lumard change to undo."
+        )
+    )]
     NotFound,
-    #[error("O arquivo mudou depois dessa alteração. Se o Lumard mexeu nele de novo, desfaça a alteração mais nova primeiro.")]
+    #[error("{}", tr("O arquivo mudou depois dessa alteração. Se o Lumard mexeu nele de novo, desfaça a alteração mais nova primeiro.", "The file changed after that change. If Lumard touched it again, undo the newest change first."))]
     Changed,
-    #[error("O arquivo atual é grande demais para guardar uma cópia; nada foi escrito.")]
+    #[error(
+        "{}",
+        tr(
+            "O arquivo atual é grande demais para guardar uma cópia; nada foi escrito.",
+            "The current file is too large to keep a copy; nothing was written."
+        )
+    )]
     TooLarge,
-    #[error("O caminho não é um arquivo comum; nada foi escrito.")]
+    #[error(
+        "{}",
+        tr(
+            "O caminho não é um arquivo comum; nada foi escrito.",
+            "The path is not a regular file; nothing was written."
+        )
+    )]
     NotAFile,
-    #[error("Falha ao acessar o arquivo ou a cópia de segurança.")]
+    #[error(
+        "{}",
+        tr(
+            "Falha ao acessar o arquivo ou a cópia de segurança.",
+            "Could not access the file or its backup copy."
+        )
+    )]
     Io(#[from] io::Error),
 }
 

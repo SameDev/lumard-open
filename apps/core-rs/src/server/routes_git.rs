@@ -1,5 +1,6 @@
 use axum::extract::{Path, Query, State};
 use axum::Json;
+use lumard_language::tr;
 use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -88,7 +89,12 @@ pub(super) fn resolve_repo(
             |row| row.get(0),
         )
         .optional()?
-        .ok_or_else(|| ApiError::not_found("PROJECT_NOT_FOUND", "Projeto não encontrado."))?;
+        .ok_or_else(|| {
+            ApiError::not_found(
+                "PROJECT_NOT_FOUND",
+                tr("Projeto não encontrado.", "Project not found."),
+            )
+        })?;
     match repo.map(str::trim).filter(|value| !value.is_empty()) {
         Some(reference) => find_project_repo(&conn, project_id, reference).map(|(_, path)| path),
         None => validate_project_path(&root).ok(),
@@ -96,14 +102,23 @@ pub(super) fn resolve_repo(
     .ok_or_else(|| {
         ApiError::not_found(
             "REPO_NOT_FOUND",
-            "Repositório não encontrado ou com caminho inválido.",
+            tr(
+                "Repositório não encontrado ou com caminho inválido.",
+                "Repository not found or with an invalid path.",
+            ),
         )
     })
 }
 
 fn git_error(code: &'static str, message: String) -> ApiError {
     if message == "NOT_A_GIT_REPO" {
-        return ApiError::bad_request("NOT_A_GIT_REPO", "Este diretório não é um repositório Git.");
+        return ApiError::bad_request(
+            "NOT_A_GIT_REPO",
+            tr(
+                "Este diretório não é um repositório Git.",
+                "This directory is not a Git repository.",
+            ),
+        );
     }
     ApiError::bad_request(code, message)
 }
@@ -285,7 +300,10 @@ fn require_confirm(confirm: bool) -> Result<(), ApiError> {
     }
     Err(ApiError::bad_request(
         "CONFIRMATION_REQUIRED",
-        "Esta operação precisa de confirmação explícita (confirm: true).",
+        tr(
+            "Esta operação precisa de confirmação explícita (confirm: true).",
+            "This operation needs explicit confirmation (confirm: true).",
+        ),
     ))
 }
 
@@ -489,7 +507,10 @@ pub async fn resolve_with_agent(
     if !status.files.iter().any(|file| file.conflicted) {
         return Err(ApiError::bad_request(
             "NO_CONFLICTS",
-            "Não há arquivos em conflito neste repositório.",
+            tr(
+                "Não há arquivos em conflito neste repositório.",
+                "There are no conflicted files in this repository.",
+            ),
         ));
     }
     let agent = body.get("agent").and_then(Value::as_str).unwrap_or("codex");
@@ -507,7 +528,10 @@ pub async fn resolve_with_agent(
     if conflict_paths.is_empty() {
         return Err(ApiError::bad_request(
             "NO_SAFE_CONFLICTS",
-            "Não há arquivos de conflito seguros para delegar.",
+            tr(
+                "Não há arquivos de conflito seguros para delegar.",
+                "There are no conflicted files that are safe to delegate.",
+            ),
         ));
     }
     let mut input = json!({
@@ -515,8 +539,8 @@ pub async fn resolve_with_agent(
         "agent": agent,
         "isolated": isolated,
         "conflictPaths": if isolated { conflict_paths.clone() } else { Vec::new() },
-        "objective": if isolated { "Resolva os conflitos Git no worktree isolado. Os arquivos com marcadores foram copiados para esse worktree; use-os como fonte e edite os arquivos para preservar a intenção dos dois lados." } else { "Resolva os conflitos Git na árvore atual. Edite os arquivos mantendo a intenção dos dois lados e remova os marcadores." },
-        "acceptance": ["Todos os marcadores de conflito foram removidos", "A resolução preserva as mudanças válidas dos dois lados", "Não finalize o merge/rebase nem faça push ou deploy"],
+        "objective": if isolated { tr("Resolva os conflitos Git no worktree isolado. Os arquivos com marcadores foram copiados para esse worktree; use-os como fonte e edite os arquivos para preservar a intenção dos dois lados.", "Resolve the Git conflicts in the isolated worktree. The files with markers were copied to that worktree; use them as the source and edit the files to preserve the intent of both sides.") } else { tr("Resolva os conflitos Git na árvore atual. Edite os arquivos mantendo a intenção dos dois lados e remova os marcadores.", "Resolve the Git conflicts in the current tree. Edit the files keeping the intent of both sides and remove the markers.") },
+        "acceptance": [tr("Todos os marcadores de conflito foram removidos", "All conflict markers were removed"), tr("A resolução preserva as mudanças válidas dos dois lados", "The resolution preserves the valid changes of both sides"), tr("Não finalize o merge/rebase nem faça push ou deploy", "Do not finish the merge/rebase and do not push or deploy")],
         "context": context,
         "autoChecks": false
     });
@@ -529,7 +553,10 @@ pub async fn resolve_with_agent(
         return Err(ApiError::new(
             axum::http::StatusCode::NOT_FOUND,
             "TOOL_NOT_FOUND",
-            "A delegação não está disponível.",
+            tr(
+                "A delegação não está disponível.",
+                "Delegation is not available.",
+            ),
         ));
     };
     match outcome {
