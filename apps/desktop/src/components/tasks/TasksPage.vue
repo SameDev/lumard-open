@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import Ele from "../mascot/Ele.vue";
-import { ref } from "vue";
+import { computed } from "vue";
 import type { Project, Task } from "@lumard/contracts";
 import type { TaskBoardColumn } from "../../composables/useTasks.js";
 import { pageError } from "../../lib/pageError.js";
 
-defineProps<{
+const props = defineProps<{
   projects: Project[];
   taskForm: { title: string; details: string; priority: Task["priority"]; projectId: string };
   taskView: "list" | "board";
@@ -36,24 +36,16 @@ const emit = defineEmits<{
   delete: [task: Task];
 }>();
 
-const taskTitleInput = ref<HTMLInputElement | null>(null);
-function focusTaskCapture() {
-  taskTitleInput.value?.focus();
-}
+const drafting = computed(() => Boolean(props.taskForm.title.trim() || props.taskForm.details.trim()));
 </script>
 
 <template>
-  <div class="task-hero">
-    <div><p>Organize o que importa, escolha a próxima ação e avance sem perder o fio.</p></div>
-    <button class="panel-action primary-action" type="button" @click="focusTaskCapture"><i class="icon-[lucide--plus]" /> Capturar tarefa</button>
-  </div>
-  <p class="ledger"><span><b>{{ taskStats.open }}</b> em aberto<template v-if="taskStats.high"> ({{ taskStats.high }} de prioridade alta)</template></span><span><b>{{ taskStats.completed }}</b> concluídas</span><span><b>{{ taskStats.sprint }}</b> na sprint atual · {{ taskSprint.label }}</span><span><b>{{ taskStats.projectCount }}</b> {{ taskStats.projectCount === 1 ? 'projeto' : 'projetos' }}</span></p>
+  <p class="ledger"><span><b>{{ taskStats.open }}</b> em aberto<template v-if="taskStats.high"> ({{ taskStats.high }} de prioridade alta)</template></span><span><b>{{ taskStats.completed }}</b> {{ taskStats.completed === 1 ? 'concluída' : 'concluídas' }}</span><span><b>{{ taskStats.sprint }}</b> na sprint atual · {{ taskSprint.label }}</span><span><b>{{ taskStats.projectCount }}</b> {{ taskStats.projectCount === 1 ? 'projeto' : 'projetos' }}</span></p>
   <section class="task-capture">
-    <div class="task-capture-heading"><div><h2>Qual é a próxima pequena vitória?</h2></div><span class="task-capture-hint">Enter para salvar</span></div>
     <form class="task-capture-form" @submit.prevent="emit('create')">
-      <div class="task-capture-row"><input ref="taskTitleInput" v-model="taskForm.title" required maxlength="180" aria-label="Título da tarefa" placeholder="Ex.: revisar proposta do cliente" /><button class="panel-action primary-action" type="submit"><i class="icon-[lucide--plus]" /> Adicionar</button></div>
-      <textarea v-model="taskForm.details" maxlength="4000" rows="2" aria-label="Detalhes da tarefa" placeholder="Contexto, próximo passo ou uma nota rápida (opcional)" />
-      <div class="task-capture-controls">
+      <div class="task-capture-row"><input v-model="taskForm.title" required maxlength="180" aria-label="Título da tarefa" placeholder="Nova tarefa, como revisar a proposta do cliente" /><button class="panel-action primary-action" type="submit"><i class="icon-[lucide--plus]" /> Adicionar</button></div>
+      <textarea v-if="drafting" v-model="taskForm.details" maxlength="4000" rows="2" aria-label="Detalhes da tarefa" placeholder="Contexto, próximo passo ou uma nota rápida (opcional)" />
+      <div v-if="drafting" class="task-capture-controls">
         <label><span>Prioridade</span><select v-model="taskForm.priority" class="select" aria-label="Prioridade"><option value="low">Baixa</option><option value="normal">Normal</option><option value="high">Alta</option></select></label>
         <label><span>Projeto</span><select v-model="taskForm.projectId" class="select" aria-label="Projeto"><option value="">Pessoal</option><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option></select></label>
       </div>
