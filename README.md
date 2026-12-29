@@ -22,6 +22,8 @@ The same summary sits in a small pill on top of your windows, with an orange out
 
 Lumard learns what a session is doing from hooks in that agent's configuration. You install and remove them on the Agentes page, and your own hooks stay as they are. The hooks write small files in memory on your machine and send nothing over the network.
 
+If an agent waits for you for 3 minutes, Lumard tells you by voice and on Telegram, when you have them set up. The alert names the project, the agent and the time, never the question. Change the time with `LUMARD_AGENT_WAIT_MINUTES` (0 turns it off).
+
 | Agent | Working / done | Permission prompts | Questions |
 | --- | --- | --- | --- |
 | Claude Code | yes | yes | yes |

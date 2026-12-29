@@ -37,6 +37,8 @@ pub struct Config {
     pub spotify_client_secret: String,
     pub spotify_user_id: String,
     pub proactive_enabled: bool,
+    /// Minutes an agent waits for the user before an alert; 0 turns it off.
+    pub agent_wait_minutes: u64,
     /// Set when a `.env` exists but could not be loaded: dotenvy stops at the
     /// first bad line, so none of its variables are in effect.
     pub env_file_error: Option<String>,
@@ -235,6 +237,10 @@ impl Config {
             spotify_client_secret: env_or("SPOTIFY_CLIENT_SECRET", ""),
             spotify_user_id: env_or("SPOTIFY_USER_ID", ""),
             proactive_enabled: env_or("LUMARD_PROACTIVE", "true") != "false",
+            agent_wait_minutes: env_or("LUMARD_AGENT_WAIT_MINUTES", "3")
+                .parse()
+                .unwrap_or(3)
+                .min(24 * 60),
             env_file_error,
             whisper_cpp_path: env_or("WHISPER_CPP_PATH", ""),
             whisper_model_path: env_or("WHISPER_MODEL_PATH", ""),
@@ -347,6 +353,7 @@ impl Config {
             spotify_client_secret: String::new(),
             spotify_user_id: String::new(),
             proactive_enabled: false,
+            agent_wait_minutes: 3,
             env_file_error: None,
             whisper_cpp_path: String::new(),
             whisper_model_path: String::new(),

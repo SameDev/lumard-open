@@ -6,6 +6,7 @@ pub mod agent_review;
 pub mod agent_runs;
 pub mod agent_sessions;
 pub mod agent_usage;
+pub mod agent_wait_watch;
 pub mod agent_watch;
 pub mod browser;
 pub mod clickup;

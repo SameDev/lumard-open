@@ -131,6 +131,8 @@ Ao pedir por voz que Claude Code, Codex ou OpenCode investigue um alerta recente
 
 Proatividade (`apps/core-rs/src/proactive.rs`, desligável com `LUMARD_PROACTIVE=false`): o Core lê um resumo da manhã uma vez por dia e avisa, falando e no Telegram, sobre problemas de infraestrutura (container parado, disco cheio, temperatura) e, com `GITHUB_TOKEN`, sobre PRs novos e CI com falha. PRs, CI e container parado não interrompem: saem juntos em um único "Resumo" às 09:30 e às 18:00.
 
+Se um agente que você abriu fica 3 minutos esperando a sua resposta, o Lumard avisa uma vez, falando e no Telegram. O aviso diz só o projeto, o agente e o tempo; a pergunta não sai da máquina. Mude o tempo com `LUMARD_AGENT_WAIT_MINUTES` no `.env` (0 desliga). Precisa dos hooks do agente, e o Antigravity só informa as perguntas, não os pedidos de permissão.
+
 Modelos: com `OPENAI_API_KEY`, os modos `auto`, `fast` e `think` usam a nuvem primeiro e o Ollama local como reserva; o modo `private` usa só o Ollama.
 
 Lembretes com horário (`reminders.rs`): "me lembra às 15h de ligar pro cliente", "me lembra daqui a 20 minutos de tirar a comida", "me lembra amanhã às 9 de revisar o PR" (também sexta, meio-dia, "às 3 da tarde"). Funciona por voz e por mensagem no Telegram; o Lumard responde na hora ("Combinado, te lembro às 15 horas: ligar pro cliente") e, no horário, avisa falando e no Telegram. Se o Core estiver desligado na hora, o aviso sai quando ele voltar, dizendo que estava atrasado (até 24 h). Os próximos lembretes aparecem no log de Hoje, com "cancelar". Sem horário ("me lembra de revisar o PR"), vira pendência na memória. "Anota pra mim: …" (inclusive listas coladas no Telegram) salva uma memória.

@@ -91,7 +91,7 @@ async function changeHooks(targets: AgentHooks[], install: boolean) {
   const names = targets.map((item) => agentNames[item.agent] ?? item.agent).join(", ");
   const paths = targets.map((item) => item.path).join(", ");
   const confirmed = await confirmDialog(install
-    ? { title: `Acompanhar ${names}?`, message: `O Lumard adiciona hooks em ${paths}, sem mexer nos seus, e guarda antes uma cópia do que já existir. Eles anotam só nesta máquina, em memória, quando cada sessão começa, trabalha, pergunta e termina, com o texto do seu último pedido.${targets.some((item) => item.agent === "claude") ? " No Claude Code, a sua status line passa por um comando do Lumard que lê os limites de 5h e 7d; o que ela mostra não muda." : ""} Nada vai para a rede.`, confirmLabel: "Acompanhar" }
+    ? { title: `Acompanhar ${names}?`, message: `O Lumard adiciona hooks em ${paths}, sem mexer nos seus, e guarda antes uma cópia do que já existir. Eles anotam só nesta máquina, em memória, quando cada sessão começa, trabalha, pergunta e termina, com o texto do seu último pedido.${targets.some((item) => item.agent === "claude") ? " No Claude Code, a sua status line passa por um comando do Lumard que lê os limites de 5h e 7d; o que ela mostra não muda." : ""} Os hooks não enviam nada para a rede. Se o Telegram estiver conectado, o Lumard avisa por lá quando um agente espera demais, só com o projeto, o agente e o tempo.`, confirmLabel: "Acompanhar" }
     : { title: `Parar de acompanhar ${names}?`, message: `Só os hooks do Lumard saem de ${paths}. As sessões continuam aparecendo, sem detalhe do que estão fazendo.`, confirmLabel: "Remover", danger: true });
   if (!confirmed) return;
   hooksBusy.value = true;

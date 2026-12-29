@@ -19,6 +19,8 @@ use crate::tools::run_git;
 const AGENTS: [&str; 4] = ["claude", "codex", "opencode", "agy"];
 const MAX_TEXT_CHARS: usize = 160;
 const MAX_ANCESTORS: usize = 32;
+/// Hooks and status lines also start children, but those end right away.
+const COMMAND_MIN_AGE: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -360,7 +362,29 @@ fn known_projects(db: &Arc<Mutex<Connection>>) -> Vec<(String, String)> {
         .collect()
 }
 
+/// An approved command keeps `ask` as the newest signal until it ends. It shows
+/// up as a child of the agent that started after the question.
+fn runs_since(
+    processes: &HashMap<u32, Process>,
+    pid: u32,
+    since: SystemTime,
+    boot: u64,
+    now: SystemTime,
+) -> bool {
+    processes
+        .values()
+        .filter(|process| process.parent == pid)
+        .map(|process| started_at(process, boot))
+        .any(|started| {
+            started > since
+                && now
+                    .duration_since(started)
+                    .is_ok_and(|age| age >= COMMAND_MIN_AGE)
+        })
+}
+
 struct Found {
+    running: bool,
     agent: &'static str,
     pid: u32,
     cwd: String,
@@ -388,7 +412,11 @@ fn scan(dir: &Path) -> Vec<Found> {
             let started = started_at(process, boot);
             let mut signals = read_signals(dir, process.pid, started);
             keep_task(tasks, process.pid, process.start_ticks, &mut signals);
+            let running = signals.since.is_some_and(|since| {
+                runs_since(&processes, process.pid, since, boot, SystemTime::now())
+            });
             Some(Found {
+                running,
                 agent,
                 pid: process.pid,
                 cwd: std::fs::read_link(format!("/proc/{}/cwd", process.pid))
@@ -445,6 +473,43 @@ pub async fn list(db: &Arc<Mutex<Connection>>) -> Vec<AgentSession> {
         }
     }))
     .await
+}
+
+/// A session stopped on a question, without the Git details of `list`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WaitingSession {
+    pub pid: u32,
+    pub agent: &'static str,
+    pub project: String,
+    pub since: SystemTime,
+    /// A command is running, so the question may already be answered.
+    pub running: bool,
+}
+
+pub async fn waiting(db: &Arc<Mutex<Connection>>) -> Vec<WaitingSession> {
+    let Some(dir) = signal_dir() else {
+        return Vec::new();
+    };
+    let mut found = tokio::task::spawn_blocking(move || scan(&dir))
+        .await
+        .unwrap_or_default();
+    found.retain(|found| found.signals.state == SessionState::NeedsYou);
+    if found.is_empty() {
+        return Vec::new();
+    }
+    let known = known_projects(db);
+    found
+        .into_iter()
+        .filter_map(|found| {
+            Some(WaitingSession {
+                pid: found.pid,
+                agent: found.agent,
+                project: project_label(&known, &found.cwd),
+                since: found.signals.since?,
+                running: found.running,
+            })
+        })
+        .collect()
 }
 
 fn parse_branch(status: &str) -> Option<String> {
@@ -513,6 +578,24 @@ mod tests {
             .unwrap()
             .set_modified(SystemTime::now() - Duration::from_secs(age_seconds))
             .unwrap();
+    }
+
+    #[test]
+    fn a_command_started_after_the_question_means_it_was_answered() {
+        let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as u64;
+        let at = |seconds: u64| UNIX_EPOCH + Duration::from_secs(1_000 + seconds);
+        let child = |parent: u32, seconds: u64| {
+            let (pid, mut process) = process(20, parent, 0, "bash");
+            process.start_ticks = seconds * ticks;
+            HashMap::from([(pid, process)])
+        };
+        let runs = |processes: &HashMap<u32, Process>, now: u64| {
+            runs_since(processes, 10, at(100), 1_000, at(now))
+        };
+        assert!(runs(&child(10, 110), 200));
+        assert!(!runs(&child(10, 90), 200));
+        assert!(!runs(&child(10, 198), 200));
+        assert!(!runs(&child(11, 110), 200));
     }
 
     fn long_ago() -> SystemTime {
