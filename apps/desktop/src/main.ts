@@ -12,6 +12,8 @@ import "./pages.css";
 
 startTheme();
 
-const isPill = new URLSearchParams(window.location.search).get("mode") === "pill";
+const windowMode = new URLSearchParams(window.location.search).get("mode");
+const isPill = windowMode === "pill";
+if (windowMode) document.documentElement.dataset.window = windowMode;
 
 createApp(isPill ? AgentPill : App).use(createPinia()).mount("#app");

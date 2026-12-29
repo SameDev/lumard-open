@@ -45,6 +45,7 @@
 .file-picker small { color: var(--text-faint); }
 .file-picker input[type="file"] { position: absolute; inset: 0; width: 100%; cursor: pointer; opacity: 0; }
 .file-picker-value { color: var(--accent-soft); font-size: 14px; }
+html[data-window] vite-error-overlay { display: none; }
 .launcher-shell { display: grid; width: 100vw; height: 100vh; place-items: end; overflow: hidden; padding: 0 24px 24px 0; user-select: none; background: transparent; }
 .launcher-button { display: grid; width: 50px; height: 50px; place-items: center; padding: 0; border: 1.5px solid var(--text-dim); border-radius: 50%; background: var(--bg); cursor: pointer; transition: background .12s var(--ease), border-color .12s var(--ease); touch-action: none; }
 .launcher-button.launcher-thinking, .launcher-button.launcher-speaking { border-radius: var(--r-md); }
