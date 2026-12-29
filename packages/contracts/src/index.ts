@@ -646,7 +646,8 @@ export const agentSessionSchema = z.object({
   startedAt: z.string(),
   task: z.string().nullable(),
   question: z.string().nullable(),
-  permission: agentPermissionSchema.nullable()
+  permission: agentPermissionSchema.nullable(),
+  conflict: z.object({ agents: z.array(z.string()), files: z.array(z.string()) }).nullable()
 });
 export type AgentSession = z.infer<typeof agentSessionSchema>;
 export const agentSessionsResponseSchema = z.object({ sessions: z.array(agentSessionSchema) });

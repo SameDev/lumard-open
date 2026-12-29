@@ -22,6 +22,8 @@ The same summary sits in a small pill on top of your windows, with an orange out
 
 Lumard learns what a session is doing from hooks in that agent's configuration. You install and remove them on the Agentes page, and your own hooks stay as they are. The hooks write small files in memory on your machine and send nothing over the network.
 
+If two agents edit the same file while both are still working, Lumard warns you and shows which file. It sees edits made with the editing tools of Claude Code, Codex and OpenCode, not files changed by shell commands. Separate worktrees never count as a conflict.
+
 When an agent finishes, the page shows what changed since your last request: its final message (Claude Code and Codex), commits, files and diffs. For Claude Code it also lists the tests Lumard saw running, and says they passed only when the exit code proves it.
 
 You can also answer Claude Code's permission prompts from the pill or the page. This is off by default. The full command is shown with allow and deny buttons, each answer counts for that one request, and commands that delete or publish something take a second click. The prompt stays open in the terminal too, and the first answer wins.

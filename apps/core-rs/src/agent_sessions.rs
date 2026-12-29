@@ -11,7 +11,9 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::agent_conflicts::{self, ActiveSession, Conflict};
 use crate::agent_permissions::{self, PermissionRequest};
+use crate::agent_turns;
 use crate::local::kwin::WindowInfo;
 use crate::local::project_path::git_targets;
 use crate::security::redaction::redact_sensitive_text;
@@ -53,6 +55,7 @@ pub struct AgentSession {
     pub question: Option<String>,
     /// The oldest tool call waiting for a yes or a no that Lumard can send.
     pub permission: Option<PermissionRequest>,
+    pub conflict: Option<Conflict>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -497,18 +500,64 @@ fn iso(at: SystemTime) -> String {
     DateTime::<Utc>::from(at).to_rfc3339()
 }
 
+fn active_of(dir: &Path, found: &[Found], known: &[(String, String)]) -> Vec<ActiveSession> {
+    found
+        .iter()
+        .filter(|found| {
+            matches!(
+                found.signals.state,
+                SessionState::Working | SessionState::NeedsYou
+            )
+        })
+        .map(|found| {
+            let since = agent_turns::prompted_at(found.pid)
+                .or_else(|| {
+                    std::fs::metadata(dir.join(format!("{}.prompt", found.pid)))
+                        .ok()?
+                        .modified()
+                        .ok()
+                })
+                .unwrap_or(found.started);
+            ActiveSession {
+                pid: found.pid,
+                agent: found.agent,
+                project: project_label(known, &found.cwd),
+                root: agent_conflicts::checkout_root(&found.cwd),
+                edited: agent_conflicts::edited_since(dir, found.pid, &found.cwd, since),
+            }
+        })
+        .collect()
+}
+
+/// The sessions in the middle of a turn, with what each one edited in it.
+pub async fn active(db: &Arc<Mutex<Connection>>) -> Vec<ActiveSession> {
+    let Some(dir) = signal_dir() else {
+        return Vec::new();
+    };
+    let known = known_projects(db);
+    tokio::task::spawn_blocking(move || active_of(&dir, &scan(&dir), &known))
+        .await
+        .unwrap_or_default()
+}
+
 /// Every agent CLI open in the user's own terminals. Any agent is found by its
 /// process; what it is doing comes only from hooks, never guessed.
 pub async fn list(db: &Arc<Mutex<Connection>>) -> Vec<AgentSession> {
     let Some(dir) = signal_dir() else {
         return Vec::new();
     };
-    let found = tokio::task::spawn_blocking(move || scan(&dir))
-        .await
-        .unwrap_or_default();
     let known = known_projects(db);
+    let labels = known.clone();
+    let (found, active) = tokio::task::spawn_blocking(move || {
+        let found = scan(&dir);
+        let active = active_of(&dir, &found, &labels);
+        (found, active)
+    })
+    .await
+    .unwrap_or_default();
     join_all(found.into_iter().map(|found| {
         let project = project_label(&known, &found.cwd);
+        let conflict = agent_conflicts::conflict_of(&active, found.pid);
         async move {
             // Without optional locks, so this never gets in the way of the
             // agent's own git commands.
@@ -533,6 +582,7 @@ pub async fn list(db: &Arc<Mutex<Connection>>) -> Vec<AgentSession> {
                 task: found.signals.task,
                 question: found.signals.question,
                 permission: found.permission,
+                conflict,
             }
         }
     }))

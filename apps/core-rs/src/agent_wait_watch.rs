@@ -20,7 +20,7 @@ fn overdue(waiting: &[WaitingSession], after: Duration, now: SystemTime) -> Vec<
         .collect()
 }
 
-fn agent_label(agent: &str) -> &str {
+pub(crate) fn agent_label(agent: &str) -> &str {
     match agent {
         "claude" => "Claude Code",
         "codex" => "Codex",

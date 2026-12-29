@@ -11,7 +11,7 @@ const run = (overrides: Partial<AgentRun> = {}): AgentRun => ({
 
 const session = (overrides: Partial<AgentSession> = {}): AgentSession => ({
   pid: 42, agent: "claude", project: "Loja", cwd: "/p/loja", branch: "main", changedFiles: 2, state: "working",
-  since: "2026-12-28T14:30:00Z", startedAt: "2026-12-28T13:00:00Z", task: "corrige o CI", question: null, permission: null, ...overrides
+  since: "2026-12-28T14:30:00Z", startedAt: "2026-12-28T13:00:00Z", task: "corrige o CI", question: null, permission: null, conflict: null, ...overrides
 });
 
 const terminal = (overrides: Partial<TerminalDescriptor> = {}): TerminalDescriptor => ({
@@ -97,6 +97,17 @@ describe("pill", () => {
     expect(pillSize(true, 6, true, 2, 132).height).toBe(600);
     expect(tightestUsage([])).toBeNull();
     expect(tightestUsage([plan("claude", 20, 41), plan("codex", 60, 5), plan("agy")])?.agent).toBe("codex");
+  });
+
+  it("warns about the same file and only notes the same folder", () => {
+    const mission = (conflict: AgentSession["conflict"]) => buildMission([], [session({ conflict })], [], now);
+    const clash = mission({ agents: ["codex"], files: ["src/a.ts", "b.ts"] });
+    expect(clash.working[0]?.clash).toBe("Codex também mudou src/a.ts e b.ts");
+    expect(pillHeadline(clash)).toBe("conflito em Loja");
+    expect(mission({ agents: ["claude"], files: ["a.ts"] }).working[0]?.clash).toBe("outra sessão do Claude Code também mudou a.ts");
+    const shared = mission({ agents: ["codex"], files: [] });
+    expect(shared.working[0]).toMatchObject({ clash: "", detail: "main · 2 arquivos alterados · mesma pasta que Codex" });
+    expect(pillHeadline(shared)).toBe("1 rodando");
   });
 
   it("never calls a check passed when that was not seen", () => {
